@@ -26,7 +26,7 @@ class BitcoinOnchainPaymentListener {
      *
      * <p>Intentionally not wrapped in a surrounding transaction: Every payment request is
      * reevaluated in its own transaction, so that a failure does not roll back the others and
-     * the (single) database connection is not held while waiting for the bitcoin api.
+     * the (single) database connection is not held across the whole loop.
      */
     @Async
     @TransactionalEventListener
