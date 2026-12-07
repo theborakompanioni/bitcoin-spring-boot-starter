@@ -62,7 +62,7 @@ public class BitcoinJsonRpcCacheAutoConfiguration {
     @ConditionalOnBean(BitcoinClient.class)
     @ConditionalOnMissingBean(RawTransactionInfoCache.class)
     RawTransactionInfoCache bitcoinJsonRpcRawTransactionInfoCache(BitcoinClient bitcoinClient) {
-        LoadingCache<Sha256Hash, RawTransactionInfo> cache = CacheBuilder.from(properties.getTransaction().getCacheBuilderSpec())
+        LoadingCache<Sha256Hash, RawTransactionInfo> cache = CacheBuilder.from(properties.getRawTransactionInfo().getCacheBuilderSpec())
                 .build(CacheLoader.from((key) -> {
                     try {
                         return bitcoinClient.getRawTransactionInfo(key);
@@ -77,7 +77,7 @@ public class BitcoinJsonRpcCacheAutoConfiguration {
     @ConditionalOnBean(BitcoinClient.class)
     @ConditionalOnMissingBean(BlockCache.class)
     BlockCache bitcoinJsonRpcBlockCache(BitcoinClient bitcoinClient) {
-        LoadingCache<Sha256Hash, Block> cache = CacheBuilder.from(properties.getTransaction().getCacheBuilderSpec())
+        LoadingCache<Sha256Hash, Block> cache = CacheBuilder.from(properties.getBlock().getCacheBuilderSpec())
                 .build(CacheLoader.from((key) -> {
                     try {
                         return bitcoinClient.getBlock(key);
@@ -92,7 +92,7 @@ public class BitcoinJsonRpcCacheAutoConfiguration {
     @ConditionalOnBean(BitcoinClient.class)
     @ConditionalOnMissingBean(BlockInfoCache.class)
     BlockInfoCache bitcoinJsonRpcBlockInfoCache(BitcoinClient bitcoinClient) {
-        LoadingCache<Sha256Hash, BlockInfo> cache = CacheBuilder.from(properties.getTransaction().getCacheBuilderSpec())
+        LoadingCache<Sha256Hash, BlockInfo> cache = CacheBuilder.from(properties.getBlockInfo().getCacheBuilderSpec())
                 .build(CacheLoader.from((key) -> {
                     try {
                         return bitcoinClient.getBlockInfo(key);

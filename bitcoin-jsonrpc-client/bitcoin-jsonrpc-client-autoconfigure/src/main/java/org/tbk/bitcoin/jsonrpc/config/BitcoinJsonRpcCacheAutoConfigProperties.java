@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.ConstructorBinding;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 
 import java.util.Objects;
 
@@ -54,12 +55,19 @@ public class BitcoinJsonRpcCacheAutoConfigProperties {
     }
 
     @Getter
-    @AllArgsConstructor(onConstructor = @__(@ConstructorBinding))
     public static class CacheBuilderSpecOption {
 
-        boolean enabled = true;
+        // field initializers are ignored by constructor binding - use @DefaultValue,
+        // otherwise a cache is disabled if only its specification is configured.
+        private final boolean enabled;
 
-        String specification = "";
+        private final String specification;
+
+        @ConstructorBinding
+        public CacheBuilderSpecOption(@DefaultValue("true") boolean enabled, String specification) {
+            this.enabled = enabled;
+            this.specification = specification;
+        }
 
         public CacheBuilderSpec getCacheBuilderSpec() {
             return enabled && specification != null ? CacheBuilderSpec.parse(specification) : CacheBuilderSpec.disableCaching();
