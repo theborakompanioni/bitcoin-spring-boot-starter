@@ -93,14 +93,14 @@ public class ElectrumWalletWatchLoop extends AbstractScheduledService {
         }
 
         List<String> addresses = client.listAddresses(ListAddressParams.all(walletParams.getWalletPath()));
-        log.info("start watching {} addresses in {}: {} [...]", addresses.size(), walletParams.getWalletPath(), addresses.subList(0, 3));
+        log.info("start watching {} addresses in {}: {} [...]", addresses.size(), walletParams.getWalletPath(), addresses.subList(0, Math.min(3, addresses.size())));
 
     }
 
     @Override
     protected void shutDown() {
         List<String> addresses = client.listAddresses(ListAddressParams.all(walletParams.getWalletPath()));
-        log.info("stop watching {} addresses in {}: {} [...]", addresses.size(), walletParams.getWalletPath(), addresses.subList(0, 3));
+        log.info("stop watching {} addresses in {}: {} [...]", addresses.size(), walletParams.getWalletPath(), addresses.subList(0, Math.min(3, addresses.size())));
     }
 
     @Override
