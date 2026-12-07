@@ -42,8 +42,20 @@ public class ElectrumClientImpl implements ElectrumClient {
 
     private final ElectrumDaemonRpcService delegate;
 
+    @Nullable
+    private final AutoCloseable transportResource;
+
     public ElectrumClientImpl(ElectrumDaemonRpcService delegate) {
+        this(delegate, null);
+    }
+
+    /**
+     * @param delegate          the rpc service
+     * @param transportResource a resource used by the rpc service (e.g. an http client) that will be closed with this client
+     */
+    public ElectrumClientImpl(ElectrumDaemonRpcService delegate, @Nullable AutoCloseable transportResource) {
         this.delegate = requireNonNull(delegate);
+        this.transportResource = transportResource;
     }
 
 
@@ -582,6 +594,14 @@ public class ElectrumClientImpl implements ElectrumClient {
         boolean executorShutdownSuccessful = shutdownAndAwaitTermination(taskExecutor, Duration.ofSeconds(10));
         if (!executorShutdownSuccessful) {
             log.warn("unclean shutdown of executor service");
+        }
+
+        if (transportResource != null) {
+            try {
+                transportResource.close();
+            } catch (Exception e) {
+                log.warn("Error while closing transport resource", e);
+            }
         }
     }
 }

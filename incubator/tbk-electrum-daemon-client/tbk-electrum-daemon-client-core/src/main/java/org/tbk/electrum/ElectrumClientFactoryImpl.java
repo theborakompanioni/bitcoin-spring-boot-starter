@@ -26,7 +26,7 @@ public class ElectrumClientFactoryImpl implements ElectrumClientFactory {
         Transport transport = transport(httpClient, uri, username, password);
         ElectrumDaemonRpcService delegate = electrumDaemonRpcService(transport);
 
-        return new ElectrumClientImpl(delegate);
+        return new ElectrumClientImpl(delegate, httpClient);
     }
 
     private ElectrumDaemonRpcService electrumDaemonRpcService(Transport transport) {
