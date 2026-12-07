@@ -1,5 +1,6 @@
 package org.tbk.bitcoin.jsonrpc.config;
 
+import com.google.common.cache.CacheBuilderSpec;
 import com.google.common.cache.LoadingCache;
 import org.bitcoinj.base.Sha256Hash;
 import org.bitcoinj.core.Block;
@@ -57,6 +58,20 @@ class BitcoinJsonRpcCacheSpecificationIntegrationTest {
         ).run(context -> {
             assertThat(sizeAfterLoadingEntries(context.getBean(TransactionCache.class)), is((long) LOADED_ENTRIES));
             assertThat(sizeAfterLoadingEntries(context.getBean(BlockCache.class)), is(0L));
+        });
+    }
+
+    @Test
+    void itShouldApplyDefaultSpecificationIfOnlyEnabledIsConfigured() {
+        this.contextRunner.withPropertyValues(
+                "org.tbk.bitcoin.jsonrpc-cache.block-info.enabled=true"
+        ).run(context -> {
+            BitcoinJsonRpcCacheAutoConfigProperties properties = context.getBean(BitcoinJsonRpcCacheAutoConfigProperties.class);
+            assertThat(properties.isEnabled(), is(true));
+            assertThat(properties.getBlockInfo().getCacheBuilderSpec(),
+                    is(CacheBuilderSpec.parse("recordStats,maximumSize=1000,expireAfterAccess=30m")));
+
+            assertThat(sizeAfterLoadingEntries(context.getBean(BlockInfoCache.class)), is((long) LOADED_ENTRIES));
         });
     }
 

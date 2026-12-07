@@ -1,20 +1,17 @@
 package org.tbk.bitcoin.jsonrpc.config;
 
 import com.google.common.cache.CacheBuilderSpec;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
-import java.util.Objects;
 
 @ConfigurationProperties(
         prefix = "org.tbk.bitcoin.jsonrpc-cache",
         ignoreUnknownFields = false
 )
 @Getter
-@AllArgsConstructor(onConstructor = @__(@ConstructorBinding))
 public class BitcoinJsonRpcCacheAutoConfigProperties {
     private static final CacheBuilderSpec defaultTransactionCacheSpec = CacheBuilderSpec.parse("""
             recordStats,maximumSize=10000,expireAfterAccess=30m
@@ -29,29 +26,53 @@ public class BitcoinJsonRpcCacheAutoConfigProperties {
             recordStats,maximumSize=1000,expireAfterAccess=30m
             """);
 
-    private boolean enabled = true;
+    private final boolean enabled;
 
-    private CacheBuilderSpecOption transaction;
-    private CacheBuilderSpecOption rawTransactionInfo;
-    private CacheBuilderSpecOption block;
-    private CacheBuilderSpecOption blockInfo;
+    private final CacheBuilderSpecOption transaction;
+    private final CacheBuilderSpecOption rawTransactionInfo;
+    private final CacheBuilderSpecOption block;
+    private final CacheBuilderSpecOption blockInfo;
+
+    @ConstructorBinding
+    public BitcoinJsonRpcCacheAutoConfigProperties(@DefaultValue("true") boolean enabled,
+                                                   CacheBuilderSpecOption transaction,
+                                                   CacheBuilderSpecOption rawTransactionInfo,
+                                                   CacheBuilderSpecOption block,
+                                                   CacheBuilderSpecOption blockInfo) {
+        this.enabled = enabled;
+        this.transaction = transaction;
+        this.rawTransactionInfo = rawTransactionInfo;
+        this.block = block;
+        this.blockInfo = blockInfo;
+    }
 
     public CacheBuilderSpecOption getTransaction() {
-        return Objects.requireNonNullElseGet(transaction, () -> new CacheBuilderSpecOption(true, defaultTransactionCacheSpec.toParsableString()));
+        return withDefaultSpecification(transaction, defaultTransactionCacheSpec);
     }
 
     public CacheBuilderSpecOption getRawTransactionInfo() {
-        return Objects.requireNonNullElseGet(rawTransactionInfo, () -> new CacheBuilderSpecOption(true, defaultRawTransactionInfoCacheSpec.toParsableString()));
-
+        return withDefaultSpecification(rawTransactionInfo, defaultRawTransactionInfoCacheSpec);
     }
 
     public CacheBuilderSpecOption getBlock() {
-        return Objects.requireNonNullElseGet(block, () -> new CacheBuilderSpecOption(true, defaultBlockCacheSpec.toParsableString()));
-
+        return withDefaultSpecification(block, defaultBlockCacheSpec);
     }
 
     public CacheBuilderSpecOption getBlockInfo() {
-        return Objects.requireNonNullElseGet(blockInfo, () -> new CacheBuilderSpecOption(true, defaultBlockInfoCacheSpec.toParsableString()));
+        return withDefaultSpecification(blockInfo, defaultBlockInfoCacheSpec);
+    }
+
+    /**
+     * Applies the default specification if none is configured (e.g. only 'enabled' is set).
+     */
+    private static CacheBuilderSpecOption withDefaultSpecification(CacheBuilderSpecOption option, CacheBuilderSpec defaultSpec) {
+        if (option == null) {
+            return new CacheBuilderSpecOption(true, defaultSpec.toParsableString());
+        }
+        if (option.getSpecification() == null) {
+            return new CacheBuilderSpecOption(option.isEnabled(), defaultSpec.toParsableString());
+        }
+        return option;
     }
 
     @Getter
