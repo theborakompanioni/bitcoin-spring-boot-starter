@@ -1,31 +1,19 @@
 package org.tbk.bitcoin.example.payreq.payment;
 
-import org.bitcoinj.base.Address;
-import org.jmolecules.ddd.types.Association;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.PagingAndSortingRepository;
-import org.tbk.bitcoin.example.payreq.order.Order;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
-import java.util.Optional;
 
 interface BitcoinOnchainPaymentRequests extends CrudRepository<BitcoinOnchainPaymentRequest, PaymentRequest.PaymentRequestId>,
         PagingAndSortingRepository<BitcoinOnchainPaymentRequest, PaymentRequest.PaymentRequestId> {
 
     /**
-     * Returns the payment registered for the given {@link Order}.
+     * Returns the ids of all onchain payment requests in the given status.
+     * Only ids are selected, as callers reevaluate each payment request in its own transaction.
      */
-    default Optional<BitcoinOnchainPaymentRequest> findByOrder(Order.OrderId id) {
-        return findByOrder(Association.forId(id));
-    }
-
-    Optional<BitcoinOnchainPaymentRequest> findByOrder(Association<Order, Order.OrderId> order);
-
-    List<BitcoinOnchainPaymentRequest> findByStatus(PaymentRequest.Status status);
-
-    default Optional<LndInvoicePaymentRequest> findByAddress(Address address) {
-        return findByAddress(address.toString());
-    }
-
-    Optional<LndInvoicePaymentRequest> findByAddress(String address);
+    @Query("SELECT p.id FROM BitcoinOnchainPaymentRequest p WHERE p.status = :status")
+    List<PaymentRequest.PaymentRequestId> findIdsByStatus(@Param("status") PaymentRequest.Status status);
 }
