@@ -116,6 +116,7 @@
             <trusting group="org.apache.activemq" name="activemq-bom" version="6.1.8"/>
             <trusting group="org.apache.activemq" name="activemq-bom" version="6.2.10"/>
             <trusting group="org.apache.activemq" name="activemq-bom" version="6.2.6"/>
+            <trusting group="org.apache.activemq" name="activemq-bom" version="6.3.3"/>
          </trusted-key>
          <trusted-key id="1CE75171AC34E8E0FB1002D357376543CEF65875" group="com.datastax.oss" name="java-driver-bom" version="4.17.0"/>
          <trusted-key id="1D04A424F505394DBED15D451D0690E353BE126D" group="net.minidev"/>
@@ -161,6 +162,8 @@
          <trusted-key id="2F39E2A1EB9BC4E78F403B22F6BC09712C8DF6EC" group="net.minidev"/>
          <trusted-key id="2F8B75551BAF4A693C1A7F9A8C7B8F00E43F742E" group="eu.neilalexander" name="jnacl" version="1.0.0"/>
          <trusted-key id="2FC53E6B1F681184F4CCD637F5C81DE10A0B8ECC">
+            <trusting group="org.snakeyaml"/>
+            <trusting group="org.yaml"/>
             <trusting group="org.yaml" name="snakeyaml" version="2.3"/>
             <trusting group="org.yaml" name="snakeyaml" version="2.4"/>
             <trusting group="org.yaml" name="snakeyaml" version="2.6"/>
@@ -168,7 +171,10 @@
          <trusted-key id="32118CF76C9EC5D918E54967CA80D1F0EB6CA4BA" group="org.codehaus.mojo"/>
          <trusted-key id="32367341F8FA8F7D97AE36B9C9ACA61E87A79929" group="org.mongodb"/>
          <trusted-key id="3262A061C42FC4C7BBB5C25C1CF0293FA53CA458" group="org.apache.tomcat.embed"/>
-         <trusted-key id="328B1E61822CF53DB1EA7C47F461A32102C936BB" group="org.seleniumhq.selenium" name="selenium-bom" version="4.43.0"/>
+         <trusted-key id="328B1E61822CF53DB1EA7C47F461A32102C936BB">
+            <trusting group="org.seleniumhq.selenium" name="selenium-bom" version="4.43.0"/>
+            <trusting group="org.seleniumhq.selenium" name="selenium-bom" version="4.51.0"/>
+         </trusted-key>
          <trusted-key id="33FD4BFD33554634053D73C0C2148900BCD3C2AF" group="org.jetbrains" name="annotations" version="23.0.0"/>
          <trusted-key id="34441E504A937F43EB0DAEF96A65176A0FB1CD0B">
             <trusting group="org.apache.groovy"/>
@@ -214,6 +220,7 @@
             <trusting group="com.jayway.jsonpath" name="json-path" version="2.7.0"/>
             <trusting group="com.jayway.jsonpath" name="json-path" version="2.8.0"/>
             <trusting group="com.jayway.jsonpath" name="json-path" version="2.9.0"/>
+            <trusting group="com.jayway.jsonpath" name="json-path" version="3.0.0"/>
          </trusted-key>
          <trusted-key id="44FBDBBC1A00FE414F1C1873586654072EAD6677" group="org.sonatype.oss" name="oss-parent" version="9"/>
          <trusted-key id="47063E8BA7A6450E4A52E7AE466CAED6E0747D50" group="net.java.dev.jna" name="platform" version="3.4.0"/>
@@ -417,6 +424,7 @@
             <trusting group="info.picocli" name="picocli" version="4.7.7"/>
          </trusted-key>
          <trusted-key id="AA70C7C433D501636392EC02153E7A3C2B4E5118" group="org.eclipse.ee4j" name="project"/>
+         <trusted-key id="AAFF13A8DFBFEAF186D88C420E849FF9C04EC97D" group="org.jboss.weld"/>
          <trusted-key id="B02137D875D833D9B23392ECAE5A7FB608A0221C">
             <trusting group="org.apache.maven" name="maven" version="3.6.3"/>
             <trusting group="org.codehaus.plexus" name="plexus-classworlds" version="2.6.0"/>
