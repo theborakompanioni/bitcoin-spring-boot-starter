@@ -63,7 +63,8 @@ jobs:
         run: ./gradlew autoLintGradle --no-parallel
 
       - name: Build project
-        run: ./gradlew build -x test ${RELEASE_VERSION:+"-Prelease.version=$RELEASE_VERSION"}
+        # javadoc is required for deployments: build it here to detect errors before a release
+        run: ./gradlew build -x test -PjavadocEnabled ${RELEASE_VERSION:+"-Prelease.version=$RELEASE_VERSION"}
 
       - name: Unit Test
         run: ./gradlew test ${RELEASE_VERSION:+"-Prelease.version=$RELEASE_VERSION"}
