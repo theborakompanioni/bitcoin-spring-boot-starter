@@ -39,12 +39,30 @@ public interface LnurlAuth {
 
         public static Action parse(String value) {
             return Arrays.stream(Action.values())
-                    .filter(it -> it.getValue().equalsIgnoreCase(value))
+                    .filter(it -> equalsIgnoreAsciiCase(it.getValue(), value))
                     .findFirst()
                     .orElseThrow(() -> {
                         String errorMessage = String.format("Unknown value for lnurl-auth action: '%s'", value);
                         return new IllegalArgumentException(errorMessage);
                     });
+        }
+
+        // only ASCII letters are compared case-insensitive: unlike `String#equalsIgnoreCase`, non-ASCII
+        // characters like KELVIN SIGN (U+212A) are not considered equal to their ASCII counterparts ('k').
+        private static boolean equalsIgnoreAsciiCase(String a, String b) {
+            if (a == null || b == null || a.length() != b.length()) {
+                return false;
+            }
+            for (int i = 0; i < a.length(); i++) {
+                if (toLowerAscii(a.charAt(i)) != toLowerAscii(b.charAt(i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static char toLowerAscii(char c) {
+            return c >= 'A' && c <= 'Z' ? (char) (c + ('a' - 'A')) : c;
         }
     }
 }

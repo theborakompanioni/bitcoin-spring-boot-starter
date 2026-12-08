@@ -187,22 +187,12 @@
     </Match>
 
     <Match>
-        <!-- lnurl-auth actions are ASCII constants: parsing them case-insensitively is intended -->
-        <Class name="org.tbk.lnurl.auth.LnurlAuth$Action"/>
-        <Method name="lambda$parse$0"/>
-        <Bug pattern="IMPROPER_UNICODE"/>
-    </Match>
-
-    <Match>
         <!--
             mirrors spring security's DefaultLoginPageGeneratingFilter: the query string is only compared with
-            the configured urls, and the filter is only applied in http servlet filter chains.
+            the configured urls.
         -->
         <Class name="org.tbk.spring.lnurl.security.ui.LnurlAuthLoginPageGeneratingFilter"/>
-        <Or>
-            <Bug pattern="SERVLET_QUERY_STRING"/>
-            <Bug pattern="BC_UNCONFIRMED_CAST"/>
-        </Or>
+        <Bug pattern="SERVLET_QUERY_STRING"/>
     </Match>
 
     <Match>

@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - regtest: use configured `server-timeout` for the regtest miner
 - lnurl: respond with 401 (instead of 500) to wallet requests with signatures that cannot be parsed for verification
 - lnurl: a k1 can only be used in one of multiple concurrent wallet authentication attempts
+- lnurl: parse lnurl-auth actions case-insensitive for ASCII letters only (e.g. `lin\u212A` is no longer parsed as `link`)
 
 ## [0.16.0] - 2025-04-13
 
