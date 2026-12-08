@@ -2,7 +2,9 @@ package org.tbk.lightning.lnd.grpc.config;
 
 import com.google.common.base.Throwables;
 import com.google.common.collect.ImmutableMap;
+import io.grpc.ManagedChannel;
 import org.junit.jupiter.api.Test;
+import org.lightningj.lnd.wrapper.API;
 import org.lightningj.lnd.wrapper.AsynchronousLndAPI;
 import org.lightningj.lnd.wrapper.autopilot.AsynchronousAutopilotAPI;
 import org.lightningj.lnd.wrapper.chainkit.AsynchronousChainKitAPI;
@@ -17,9 +19,11 @@ import org.lightningj.lnd.wrapper.watchtower.AsynchronousWatchtowerAPI;
 import org.lightningj.lnd.wrapper.wtclient.AsynchronousWatchtowerClientAPI;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.security.cert.CertificateException;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
@@ -59,6 +63,46 @@ class LndClientAutoConfigurationTest {
                         assertThat(context.getBean(clazz), is(notNullValue()));
                     });
                 });
+    }
+
+    @Test
+    void apiBeansShareSingleChannel() {
+        this.contextRunner.withUserConfiguration(LndClientAutoConfiguration.class)
+                .withPropertyValues(
+                        "org.tbk.lightning.lnd.grpc.host=localhost",
+                        "org.tbk.lightning.lnd.grpc.port=10001",
+                        "org.tbk.lightning.lnd.grpc.macaroon-file-path=/dev/null",
+                        "org.tbk.lightning.lnd.grpc.cert-file-path=src/test/resources/lnd/tls-test.cert"
+                )
+                .run(context -> {
+                    assertThat(context.getBeansOfType(ManagedChannel.class).keySet(),
+                            contains(LndClientAutoConfiguration.LND_RPC_CHANNEL_BEAN_NAME));
+                    ManagedChannel channel = context.getBean(LndClientAutoConfiguration.LND_RPC_CHANNEL_BEAN_NAME, ManagedChannel.class);
+
+                    Map<String, API> apis = context.getBeansOfType(API.class);
+                    assertThat(apis.size(), is(24));
+                    apis.forEach((name, api) -> assertThat(name, ReflectionTestUtils.getField(api, "channel"), is(sameInstance(channel))));
+                });
+    }
+
+    @Test
+    void channelIsShutdownWhenContextIsClosed() {
+        AtomicReference<ManagedChannel> channelRef = new AtomicReference<>();
+
+        this.contextRunner.withUserConfiguration(LndClientAutoConfiguration.class)
+                .withPropertyValues(
+                        "org.tbk.lightning.lnd.grpc.host=localhost",
+                        "org.tbk.lightning.lnd.grpc.port=10001",
+                        "org.tbk.lightning.lnd.grpc.macaroon-file-path=/dev/null",
+                        "org.tbk.lightning.lnd.grpc.cert-file-path=src/test/resources/lnd/tls-test.cert"
+                )
+                .run(context -> {
+                    ManagedChannel channel = context.getBean(LndClientAutoConfiguration.LND_RPC_CHANNEL_BEAN_NAME, ManagedChannel.class);
+                    assertThat(channel.isShutdown(), is(false));
+                    channelRef.set(channel);
+                });
+
+        assertThat(channelRef.get().isShutdown(), is(true));
     }
 
     @Test
