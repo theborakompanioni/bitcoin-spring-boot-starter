@@ -33,6 +33,7 @@ plugins {
     alias(libs.plugins.spring.boot) apply false
     alias(libs.plugins.lombok) apply false
     alias(libs.plugins.bytebuddy) apply false
+    alias(libs.plugins.jreleaser)
     // TODO: enable on demand - currently unused
     // alias(libs.plugins.graalvm.buildtools.native) apply false
 }
@@ -386,36 +387,6 @@ subprojects {
     }
 }
 
-// Artifacts uploaded with 'maven-publish' to the OSSRH Staging API are not visible in the Central Portal
-// until they are transferred, see https://central.sonatype.org/publish/publish-portal-ossrh-staging-api/
-// Must be run from the same IP address as the upload. Releasing to Maven Central is then done in the Central Portal.
-tasks.register('uploadToCentralPortal') {
-    group = 'publishing'
-    description = 'Transfers the uploaded release artifacts from the OSSRH Staging API to the Central Portal.'
-
-    def username = providers.gradleProperty('ossrhUsername')
-    def password = providers.gradleProperty('ossrhPassword')
-    def namespace = project.group.toString()
-
-    doLast {
-        if (!username.isPresent() || !password.isPresent()) {
-            throw new GradleException("Properties 'ossrhUsername' and 'ossrhPassword' (Central Portal user token) are required.")
-        }
-        def token = Base64.encoder.encodeToString("${username.get()}:${password.get()}".getBytes(java.nio.charset.StandardCharsets.UTF_8))
-        def uri = URI.create("https://ossrh-staging-api.central.sonatype.com/manual/upload/defaultRepository/${namespace}")
-        def request = java.net.http.HttpRequest.newBuilder(uri)
-                .header('Authorization', "Bearer ${token}")
-                .POST(java.net.http.HttpRequest.BodyPublishers.noBody())
-                .build()
-        def response = java.net.http.HttpClient.newHttpClient()
-                .send(request, java.net.http.HttpResponse.BodyHandlers.ofString())
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new GradleException("Upload to Central Portal failed (${response.statusCode()}): ${response.body()}")
-        }
-        logger.lifecycle("Uploaded namespace '${namespace}' to Central Portal - release it at https://central.sonatype.com/publishing")
-    }
-}
-
 // enable publishing for all subproject except for "example applications"
 configure(subprojects.findAll { project ->
     project.subprojects.isEmpty() &&
@@ -424,3 +395,6 @@ configure(subprojects.findAll { project ->
 }) {
     apply from: "${project.rootDir}/publish.gradle"
 }
+
+apply from: "${project.rootDir}/deploy.gradle"
+

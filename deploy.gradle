@@ -1,0 +1,62 @@
+// Deploys all published modules with JReleaser, see deploy.md
+//
+// All modules publish to a single staging repository in the root project's build directory
+// (task 'publishNebulaPublicationToStagingDeployRepository'), which is deployed in one go:
+// - release versions: one deployment to the Central Portal, which must be published manually in the Portal
+// - snapshot versions: uploaded to the Central Portal snapshot repository
+def stagingDeployDir = layout.buildDirectory.dir('staging-deploy').get().asFile
+
+jreleaser {
+    gitRootSearch = true
+    strict = true
+
+    project {
+        description = 'Write enterprise Bitcoin applications with Spring Boot.'
+        links {
+            homepage = 'https://github.com/theborakompanioni/bitcoin-spring-boot-starter'
+        }
+        license = 'Apache-2.0'
+        inceptionYear = '2020'
+        authors = ['theborakompanioni']
+    }
+
+    signing {
+        active = 'NEVER' // artifacts are signed with gradle's signing plugin (see publish.gradle)
+    }
+
+    release {
+        github {
+            // releases and tags are created manually - no token with write access required
+            skipTag = true
+            skipRelease = true
+        }
+    }
+
+    deploy {
+        maven {
+            mavenCentral {
+                'release-deploy' {
+                    active = 'RELEASE'
+                    url = 'https://central.sonatype.com/api/v1/publisher'
+                    // upload and validate only: the deployment must be published manually in the Central Portal
+                    stage = 'UPLOAD'
+                    sign = false // done with gradle's signing plugin
+                    stagingRepository(stagingDeployDir.path)
+                }
+            }
+            nexus2 {
+                'snapshot-deploy' {
+                    active = 'SNAPSHOT'
+                    url = 'https://central.sonatype.com/repository/maven-snapshots/'
+                    snapshotUrl = 'https://central.sonatype.com/repository/maven-snapshots/'
+                    snapshotSupported = true
+                    applyMavenCentralRules = true
+                    sign = false // snapshots are not required to be signed
+                    closeRepository = true
+                    releaseRepository = true
+                    stagingRepository(stagingDeployDir.path)
+                }
+            }
+        }
+    }
+}

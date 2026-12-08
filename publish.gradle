@@ -2,13 +2,22 @@ apply plugin: 'signing'
 apply plugin: 'com.netflix.nebula.maven-publish'
 apply plugin: 'com.netflix.nebula.publish-verification'
 
+// Signing with an ascii-armored key from properties 'signingKey' and 'signingPassword' (e.g. in CI via env
+// variables ORG_GRADLE_PROJECT_signingKey and ORG_GRADLE_PROJECT_signingPassword) or else with a local keyring
+// configured by 'signing.keyId', 'signing.secretKeyRingFile' and 'signing.password'.
+def inMemorySigningKey = findProperty('signingKey')
+def signingEnabled = inMemorySigningKey != null || hasProperty('signing.password')
+
 signing {
     // https://docs.gradle.org/current/userguide/signing_plugin.html#sec:signatory_credentials
+    if (inMemorySigningKey != null) {
+        useInMemoryPgpKeys(inMemorySigningKey as String, findProperty('signingPassword') as String)
+    }
     sign publishing.publications.nebula
 }
 
 tasks.withType(Sign).configureEach {
-    onlyIf { project.hasProperty('signing.password') }
+    onlyIf { signingEnabled }
 }
 
 publishing {
@@ -31,17 +40,10 @@ publishing {
 
     repositories {
         maven {
-            def isReleaseVersion = rootProject.version.toString().matches('^([0-9]+)\\.([0-9]+)\\.([0-9]+)$')
-            // OSSRH has been sunset, see https://central.sonatype.org/publish/publish-portal-ossrh-staging-api/
-            // Releases must be transferred to the Central Portal afterwards with task 'uploadToCentralPortal'.
-            def releaseRepo = 'https://ossrh-staging-api.central.sonatype.com/service/local/staging/deploy/maven2/'
-            def snapshotRepo = 'https://central.sonatype.com/repository/maven-snapshots/'
-            url = isReleaseVersion ? releaseRepo : snapshotRepo
-            // Central Portal user token (OSSRH tokens are rejected)
-            credentials {
-                username = project.hasProperty('ossrhUsername') ? ossrhUsername : 'Unknown user'
-                password = project.hasProperty('ossrhPassword') ? ossrhPassword : 'Unknown password'
-            }
+            // creates task 'publishNebulaPublicationToStagingDeployRepository'
+            // all modules publish to the same staging repository, which is deployed with jreleaser (see deploy.gradle)
+            name = 'StagingDeploy'
+            url = rootProject.layout.buildDirectory.dir('staging-deploy')
         }
     }
 }

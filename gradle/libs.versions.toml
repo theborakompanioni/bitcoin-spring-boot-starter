@@ -138,6 +138,7 @@ spring-boot = { id = "org.springframework.boot", version.ref = "springBootPlugin
 lombok = { id = "io.freefair.lombok", version = "9.8.3" }
 bytebuddy = { id = "net.bytebuddy.byte-buddy-gradle-plugin", version.ref = "bytebuddyPlugin" }
 graalvm-buildtools-native = { id = "org.graalvm.buildtools.native", version = "0.11.3" }
+jreleaser = { id = "org.jreleaser", version = "1.27.0" }
 
 [bundles]
 acinq-bitcoin = [
