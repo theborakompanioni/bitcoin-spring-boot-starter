@@ -8,6 +8,7 @@ import io.grpc.netty.shaded.io.netty.handler.ssl.SslContext;
 import io.grpc.netty.shaded.io.netty.handler.ssl.SslContextBuilder;
 import io.grpc.netty.shaded.io.netty.handler.ssl.SslProvider;
 import lombok.SneakyThrows;
+import lombok.extern.slf4j.Slf4j;
 import org.lightningj.lnd.wrapper.AsynchronousLndAPI;
 import org.lightningj.lnd.wrapper.MacaroonClientInterceptor;
 import org.lightningj.lnd.wrapper.MacaroonContext;
@@ -34,6 +35,7 @@ import org.lightningj.lnd.wrapper.watchtower.AsynchronousWatchtowerAPI;
 import org.lightningj.lnd.wrapper.watchtower.SynchronousWatchtowerAPI;
 import org.lightningj.lnd.wrapper.wtclient.AsynchronousWatchtowerClientAPI;
 import org.lightningj.lnd.wrapper.wtclient.SynchronousWatchtowerClientAPI;
+import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.*;
@@ -47,8 +49,10 @@ import org.tbk.lightning.lnd.grpc.LndRpcConfigImpl;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.concurrent.TimeUnit;
 
 import static com.google.common.base.Preconditions.checkArgument;
 import static java.util.Objects.requireNonNull;
@@ -176,26 +180,65 @@ public class LndClientAutoConfiguration {
     }
 
     /**
-     * A single channel shared by all API beans.
+     * Owns the single channel shared by all API beans and shuts it down gracefully.
      *
      * <p>gRPC channels are designed to be shared: one channel multiplexes all calls (including
      * streaming calls) over a single HTTP/2 connection. Previously, every API bean created its own
      * channel, resulting in more than 20 connections to the same node.
      *
      * <p>The channel is configured exactly like the channels LightningJ creates internally
-     * (TLS, macaroon interceptor and max inbound message size). The API beans do not close the
-     * channel themselves (closing one of them would shut down the channel for all others) - the
-     * channel is shut down gracefully when this bean is destroyed, i.e. after all API beans depending on it.
+     * (TLS, macaroon interceptor and max inbound message size).
+     *
+     * <p>The channel bean depends on this bean, and all API beans depend on the channel bean - hence,
+     * this bean is destroyed last, after all API beans. The API beans do not close the channel
+     * themselves, as closing one of them would shut down the channel for all others.
      */
-    @Bean(name = LND_RPC_CHANNEL_BEAN_NAME, destroyMethod = "shutdown")
+    @Bean
     @ConditionalOnMissingBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     @ConditionalOnBean(LndRpcConfig.class)
-    ManagedChannel lndRpcChannel(LndRpcConfig rpcConfig) {
-        return NettyChannelBuilder.forAddress(rpcConfig.getHost(), rpcConfig.getPort())
+    LndRpcChannelOwner lndRpcChannelOwner(LndRpcConfig rpcConfig) {
+        ManagedChannel channel = NettyChannelBuilder.forAddress(rpcConfig.getHost(), rpcConfig.getPort())
                 .sslContext(rpcConfig.getSslContext())
                 .maxInboundMessageSize(LND_RPC_MAX_INBOUND_MESSAGE_SIZE)
                 .intercept(new MacaroonClientInterceptor(rpcConfig.getMacaroonContext()))
                 .build();
+        return new LndRpcChannelOwner(channel, Duration.ofSeconds(5));
+    }
+
+    @Bean(name = LND_RPC_CHANNEL_BEAN_NAME, destroyMethod = "")
+    @ConditionalOnMissingBean(name = LND_RPC_CHANNEL_BEAN_NAME)
+    @ConditionalOnBean(LndRpcChannelOwner.class)
+    ManagedChannel lndRpcChannel(LndRpcChannelOwner lndRpcChannelOwner) {
+        return lndRpcChannelOwner.getChannel();
+    }
+
+    @Slf4j
+    static final class LndRpcChannelOwner implements DisposableBean {
+        private final ManagedChannel channel;
+        private final Duration shutdownTimeout;
+
+        LndRpcChannelOwner(ManagedChannel channel, Duration shutdownTimeout) {
+            this.channel = requireNonNull(channel);
+            this.shutdownTimeout = requireNonNull(shutdownTimeout);
+        }
+
+        ManagedChannel getChannel() {
+            return channel;
+        }
+
+        @Override
+        public void destroy() {
+            channel.shutdown();
+            try {
+                if (!channel.awaitTermination(shutdownTimeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                    log.warn("Lnd rpc channel did not terminate within {} - forcing shutdown", shutdownTimeout);
+                    channel.shutdownNow();
+                }
+            } catch (InterruptedException e) {
+                channel.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 
     // ----------- API beans ------------
@@ -204,14 +247,14 @@ public class LndClientAutoConfiguration {
     // ----------- Lightning API beans
     @Bean(name = "synchronousLndAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     SynchronousLndAPI synchronousLndAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new SynchronousLndAPI(lndRpcChannel);
     }
 
     @Bean(name = "lndAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     AsynchronousLndAPI lndAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new AsynchronousLndAPI(lndRpcChannel);
     }
@@ -219,14 +262,14 @@ public class LndClientAutoConfiguration {
     // ----------- Wallet API beans
     @Bean(name = "synchronousLndWalletUnlockerAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     SynchronousWalletUnlockerAPI synchronousLndWalletUnlockerAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new SynchronousWalletUnlockerAPI(lndRpcChannel);
     }
 
     @Bean(name = "lndWalletUnlockerAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     AsynchronousWalletUnlockerAPI lndWalletUnlockerAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new AsynchronousWalletUnlockerAPI(lndRpcChannel);
     }
@@ -234,14 +277,14 @@ public class LndClientAutoConfiguration {
     // ----------- Autopilot API beans
     @Bean(name = "synchronousLndAutopilotAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     SynchronousAutopilotAPI synchronousLndAutopilotAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new SynchronousAutopilotAPI(lndRpcChannel);
     }
 
     @Bean(name = "lndAutopilotAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     AsynchronousAutopilotAPI lndAutopilotAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new AsynchronousAutopilotAPI(lndRpcChannel);
     }
@@ -249,14 +292,14 @@ public class LndClientAutoConfiguration {
     // ----------- ChainKit API beans
     @Bean(name = "synchronousLndChainKit", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     SynchronousChainKitAPI synchronousLndChainKit(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new SynchronousChainKitAPI(lndRpcChannel);
     }
 
     @Bean(name = "lndChainKitAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     AsynchronousChainKitAPI lndChainKitAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new AsynchronousChainKitAPI(lndRpcChannel);
     }
@@ -264,14 +307,14 @@ public class LndClientAutoConfiguration {
     // ----------- ChainNotifier API beans
     @Bean(name = "synchronousLndChainNotifierAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     SynchronousChainNotifierAPI synchronousLndChainNotifierAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new SynchronousChainNotifierAPI(lndRpcChannel);
     }
 
     @Bean(name = "lndChainNotifierAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     AsynchronousChainNotifierAPI lndChainNotifierAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new AsynchronousChainNotifierAPI(lndRpcChannel);
     }
@@ -279,14 +322,14 @@ public class LndClientAutoConfiguration {
     // ----------- Invoices API beans
     @Bean(name = "synchronousLndInvoiceAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     SynchronousInvoicesAPI synchronousLndInvoiceAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new SynchronousInvoicesAPI(lndRpcChannel);
     }
 
     @Bean(name = "lndInvoiceAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     AsynchronousInvoicesAPI lndInvoiceAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new AsynchronousInvoicesAPI(lndRpcChannel);
     }
@@ -294,14 +337,14 @@ public class LndClientAutoConfiguration {
     // ----------- Router API beans
     @Bean(name = "synchronousLndRouterAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     SynchronousRouterAPI synchronousLndRouterAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new SynchronousRouterAPI(lndRpcChannel);
     }
 
     @Bean(name = "lndRouterAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     AsynchronousRouterAPI lndRouterAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new AsynchronousRouterAPI(lndRpcChannel);
     }
@@ -309,14 +352,14 @@ public class LndClientAutoConfiguration {
     // ----------- Signer API beans
     @Bean(name = "synchronousLndSignerAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     SynchronousSignerAPI synchronousLndSignerAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new SynchronousSignerAPI(lndRpcChannel);
     }
 
     @Bean(name = "lndSignerAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     AsynchronousSignerAPI lndSignerAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new AsynchronousSignerAPI(lndRpcChannel);
     }
@@ -324,14 +367,14 @@ public class LndClientAutoConfiguration {
     // ----------- WalletKit API beans
     @Bean(name = "synchronousLndWalletKitAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     SynchronousWalletKitAPI synchronousLndWalletKitAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new SynchronousWalletKitAPI(lndRpcChannel);
     }
 
     @Bean(name = "lndWalletKitAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     AsynchronousWalletKitAPI lndWalletKitAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new AsynchronousWalletKitAPI(lndRpcChannel);
     }
@@ -339,14 +382,14 @@ public class LndClientAutoConfiguration {
     // ----------- Watchtower API beans
     @Bean(name = "synchronousLndWatchtowerAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     SynchronousWatchtowerAPI synchronousLndWatchtowerAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new SynchronousWatchtowerAPI(lndRpcChannel);
     }
 
     @Bean(name = "lndWatchtowerAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     AsynchronousWatchtowerAPI lndWatchtowerAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new AsynchronousWatchtowerAPI(lndRpcChannel);
     }
@@ -354,14 +397,14 @@ public class LndClientAutoConfiguration {
     // ----------- Watchtower Client API beans
     @Bean(name = "synchronousLndWatchtowerClientAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     SynchronousWatchtowerClientAPI synchronousLndWatchtowerClientAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new SynchronousWatchtowerClientAPI(lndRpcChannel);
     }
 
     @Bean(name = "lndWatchtowerClientAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     AsynchronousWatchtowerClientAPI lndWatchtowerClientAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new AsynchronousWatchtowerClientAPI(lndRpcChannel);
     }
@@ -369,14 +412,14 @@ public class LndClientAutoConfiguration {
     // ----------- Versioning API beans
     @Bean(name = "synchronousLndVersionerAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     SynchronousVersionerAPI synchronousLndVersionerAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new SynchronousVersionerAPI(lndRpcChannel);
     }
 
     @Bean(name = "lndVersionerAPI", destroyMethod = "")
     @ConditionalOnMissingBean
-    @ConditionalOnBean(LndRpcConfig.class)
+    @ConditionalOnBean(name = LND_RPC_CHANNEL_BEAN_NAME)
     AsynchronousVersionerAPI lndVersionerAPI(@Qualifier(LND_RPC_CHANNEL_BEAN_NAME) ManagedChannel lndRpcChannel) {
         return new AsynchronousVersionerAPI(lndRpcChannel);
     }

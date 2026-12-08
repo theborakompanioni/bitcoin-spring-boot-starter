@@ -3,6 +3,7 @@ package org.tbk.lightning.lnd.grpc.config;
 import com.google.common.base.Throwables;
 import com.google.common.collect.ImmutableMap;
 import io.grpc.ManagedChannel;
+import io.grpc.ManagedChannelBuilder;
 import org.junit.jupiter.api.Test;
 import org.lightningj.lnd.wrapper.API;
 import org.lightningj.lnd.wrapper.AsynchronousLndAPI;
@@ -22,12 +23,16 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.security.cert.CertificateException;
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.*;
 
 class LndClientAutoConfigurationTest {
 
@@ -76,7 +81,7 @@ class LndClientAutoConfigurationTest {
                 )
                 .run(context -> {
                     assertThat(context.getBeansOfType(ManagedChannel.class).keySet(),
-                            contains(LndClientAutoConfiguration.LND_RPC_CHANNEL_BEAN_NAME));
+                            org.hamcrest.Matchers.contains(LndClientAutoConfiguration.LND_RPC_CHANNEL_BEAN_NAME));
                     ManagedChannel channel = context.getBean(LndClientAutoConfiguration.LND_RPC_CHANNEL_BEAN_NAME, ManagedChannel.class);
 
                     Map<String, API> apis = context.getBeansOfType(API.class);
@@ -103,6 +108,53 @@ class LndClientAutoConfigurationTest {
                 });
 
         assertThat(channelRef.get().isShutdown(), is(true));
+    }
+
+    @Test
+    void apiBeansUseUserProvidedChannel() {
+        ManagedChannel userChannel = ManagedChannelBuilder.forAddress("localhost", 10001).usePlaintext().build();
+        try {
+            this.contextRunner.withUserConfiguration(LndClientAutoConfiguration.class)
+                    .withBean(LndClientAutoConfiguration.LND_RPC_CHANNEL_BEAN_NAME, ManagedChannel.class, () -> userChannel)
+                    .withPropertyValues(
+                            "org.tbk.lightning.lnd.grpc.host=localhost",
+                            "org.tbk.lightning.lnd.grpc.port=10001",
+                            "org.tbk.lightning.lnd.grpc.macaroon-file-path=/dev/null",
+                            "org.tbk.lightning.lnd.grpc.cert-file-path=src/test/resources/lnd/tls-test.cert"
+                    )
+                    .run(context -> {
+                        assertThat(context.getBeansOfType(LndClientAutoConfiguration.LndRpcChannelOwner.class).isEmpty(), is(true));
+                        assertThat(context.getBeansOfType(ManagedChannel.class).size(), is(1));
+
+                        Map<String, API> apis = context.getBeansOfType(API.class);
+                        assertThat(apis.size(), is(24));
+                        apis.forEach((name, api) -> assertThat(name, ReflectionTestUtils.getField(api, "channel"), is(sameInstance(userChannel))));
+                    });
+        } finally {
+            userChannel.shutdownNow();
+        }
+    }
+
+    @Test
+    void channelOwnerForcesShutdownIfChannelDoesNotTerminateInTime() throws InterruptedException {
+        ManagedChannel channel = mock(ManagedChannel.class);
+        when(channel.awaitTermination(anyLong(), any())).thenReturn(false);
+
+        new LndClientAutoConfiguration.LndRpcChannelOwner(channel, Duration.ofMillis(1)).destroy();
+
+        verify(channel).shutdown();
+        verify(channel).shutdownNow();
+    }
+
+    @Test
+    void channelOwnerDoesNotForceShutdownIfChannelTerminatesInTime() throws InterruptedException {
+        ManagedChannel channel = mock(ManagedChannel.class);
+        when(channel.awaitTermination(anyLong(), any())).thenReturn(true);
+
+        new LndClientAutoConfiguration.LndRpcChannelOwner(channel, Duration.ofSeconds(1)).destroy();
+
+        verify(channel).shutdown();
+        verify(channel, never()).shutdownNow();
     }
 
     @Test
