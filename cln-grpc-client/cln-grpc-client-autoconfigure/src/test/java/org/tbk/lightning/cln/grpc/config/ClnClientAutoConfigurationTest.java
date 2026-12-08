@@ -9,11 +9,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.tbk.lightning.cln.grpc.ClnRpcConfig;
 import org.tbk.lightning.cln.grpc.client.NodeGrpc;
 
 import java.security.cert.CertificateException;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
@@ -172,5 +175,65 @@ class ClnClientAutoConfigurationTest {
                     Throwable rootCause = Throwables.getRootCause(startupFailure);
                     assertThat(rootCause.getMessage(), is("Illegal base64 character 24"));
                 });
+    }
+
+    private static final String[] VALID_PROPERTIES = {
+            "org.tbk.lightning.cln.grpc.host=localhost",
+            "org.tbk.lightning.cln.grpc.port=10001",
+            "org.tbk.lightning.cln.grpc.ca-cert-file-path=src/test/resources/cln/test-ca.pem",
+            "org.tbk.lightning.cln.grpc.client-cert-file-path=src/test/resources/cln/test-client.pem",
+            "org.tbk.lightning.cln.grpc.client-key-file-path=src/test/resources/cln/test-client-key.pem"
+    };
+
+    private static final AtomicReference<Boolean> channelShutdownOnStubUserDestroy = new AtomicReference<>();
+
+    /**
+     * A bean using a stub - registered before the auto-configuration (like any application bean).
+     */
+    @Configuration(proxyBeanMethods = false)
+    static class StubUserConfiguration {
+        @Bean
+        DisposableBean stubUser(NodeGrpc.NodeBlockingStub stub) {
+            return () -> channelShutdownOnStubUserDestroy.set(((ManagedChannel) stub.getChannel()).isShutdown());
+        }
+    }
+
+    @Test
+    void channelIsShutdownAfterBeansUsingIt() {
+        channelShutdownOnStubUserDestroy.set(null);
+
+        this.contextRunner.withUserConfiguration(StubUserConfiguration.class, ClnClientAutoConfiguration.class)
+                .withPropertyValues(VALID_PROPERTIES)
+                .run(context -> {
+                    assertThat(context.getStartupFailure(), is(nullValue()));
+                    ManagedChannel channel = context.getBean("clnChannel", ManagedChannel.class);
+                    assertThat(channel.isShutdown(), is(false));
+
+                    context.close();
+
+                    assertThat(channelShutdownOnStubUserDestroy.get(), is(false));
+                    assertThat(channel.isTerminated(), is(true));
+                });
+    }
+
+    @Test
+    void userProvidedChannelIsNotShutdownByAutoConfiguration() {
+        ManagedChannel userChannel = ManagedChannelBuilder.forAddress("localhost", 10001).usePlaintext().build();
+        try {
+            this.contextRunner.withUserConfiguration(ClnClientAutoConfiguration.class)
+                    .withBean("clnChannel", ManagedChannel.class, () -> userChannel, bd -> bd.setDestroyMethodName(""))
+                    .withPropertyValues(VALID_PROPERTIES)
+                    .run(context -> {
+                        assertThat(context.getStartupFailure(), is(nullValue()));
+                        assertThat(context.getBean(NodeGrpc.NodeBlockingStub.class).getChannel(), is(sameInstance(userChannel)));
+                        assertThat(context.getBeansOfType(ManagedChannel.class).size(), is(1));
+
+                        context.close();
+
+                        assertThat(userChannel.isShutdown(), is(false));
+                    });
+        } finally {
+            userChannel.shutdownNow();
+        }
     }
 }

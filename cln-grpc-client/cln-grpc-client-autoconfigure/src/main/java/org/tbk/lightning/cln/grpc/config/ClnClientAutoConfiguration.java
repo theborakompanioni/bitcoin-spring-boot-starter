@@ -18,8 +18,6 @@ import org.springframework.boot.autoconfigure.condition.*;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
-import org.springframework.core.Ordered;
-import org.springframework.core.annotation.Order;
 import org.springframework.util.StringUtils;
 import org.tbk.lightning.cln.grpc.ClnRpcConfig;
 import org.tbk.lightning.cln.grpc.ClnRpcConfigImpl;
@@ -171,38 +169,60 @@ public class ClnClientAutoConfiguration {
         return managedChannelBuilder;
     }
 
-    @Bean(name = "clnChannel")
+    /**
+     * Owns the channel created by this auto-configuration and shuts it down gracefully.
+     *
+     * <p>The channel bean is obtained from this bean, hence depends on it. Spring destroys dependent beans first,
+     * so the channel is only shut down after all beans using it (stubs and application beans) have been destroyed.
+     * A user-provided "clnChannel" bean is not owned (and not shut down) by the auto-configuration.
+     */
+    @Bean(name = "clnChannelShutdownHook")
     @ConditionalOnMissingBean(name = "clnChannel")
     @ConditionalOnBean(ManagedChannelBuilder.class)
-    ManagedChannel clnChannel(@Qualifier("clnChannelBuilder") ManagedChannelBuilder<?> clnChannelBuilder) {
+    ClnChannelOwner clnChannelShutdownHook(@Qualifier("clnChannelBuilder") ManagedChannelBuilder<?> clnChannelBuilder) {
         // From https://github.com/grpc/grpc-java/issues/3268#issuecomment-317484178:
         // > Channels are expensive to create, and the general recommendation is to use one per application,
         // > shared among the service stubs.
-        return clnChannelBuilder.build();
+        return new ClnChannelOwner(clnChannelBuilder.build(), properties.getShutdownTimeout());
     }
 
-    @Bean(name = "clnChannelShutdownHook")
-    @ConditionalOnBean(name = "clnChannel")
-    @Order(value = Ordered.LOWEST_PRECEDENCE)
-    DisposableBean clnChannelShutdownHook(@Qualifier("clnChannel") ManagedChannel clnChannel) {
-        return () -> {
-            Duration timeout = properties.getShutdownTimeout();
+    @Bean(name = "clnChannel", destroyMethod = "")
+    @ConditionalOnMissingBean(name = "clnChannel")
+    @ConditionalOnBean(ClnChannelOwner.class)
+    ManagedChannel clnChannel(@Qualifier("clnChannelShutdownHook") ClnChannelOwner clnChannelOwner) {
+        return clnChannelOwner.getChannel();
+    }
+
+    @Slf4j
+    static final class ClnChannelOwner implements DisposableBean {
+        private final ManagedChannel channel;
+        private final Duration shutdownTimeout;
+
+        ClnChannelOwner(ManagedChannel channel, Duration shutdownTimeout) {
+            this.channel = requireNonNull(channel);
+            this.shutdownTimeout = requireNonNull(shutdownTimeout);
+        }
+
+        ManagedChannel getChannel() {
+            return channel;
+        }
+
+        @Override
+        public void destroy() {
+            log.debug("Closing grpc managed channel {} ...", channel);
+            channel.shutdown();
             try {
-                log.debug("Closing grpc managed channel {} ...", clnChannel);
-                try {
-                    clnChannel.shutdown().awaitTermination(timeout.toMillis(), TimeUnit.MILLISECONDS);
-                    log.debug("Closed grpc managed channel {}", clnChannel);
-                } catch (io.grpc.StatusRuntimeException e) {
-                    log.error("Error occurred closing managed grpc channel: " + e.getStatus(), e);
-                    clnChannel.shutdownNow().awaitTermination(timeout.toMillis(), TimeUnit.MILLISECONDS);
-                } catch (InterruptedException e) {
-                    log.error("Thread interrupted: " + e.getMessage(), e);
-                    clnChannel.shutdownNow().awaitTermination(timeout.toMillis(), TimeUnit.MILLISECONDS);
+                if (channel.awaitTermination(shutdownTimeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                    log.debug("Closed grpc managed channel {}", channel);
+                } else {
+                    log.warn("Grpc managed channel did not terminate within {} - forcing shutdown", shutdownTimeout);
+                    channel.shutdownNow();
                 }
-            } catch (Exception e) {
-                log.error("Grpc managed channel did not shutdown cleanly", e);
+            } catch (InterruptedException e) {
+                channel.shutdownNow();
+                Thread.currentThread().interrupt();
             }
-        };
+        }
     }
 
     @Bean(name = "clnNodeBlockingStub")
