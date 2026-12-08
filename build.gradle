@@ -56,10 +56,42 @@ configurations.configureEach {
     }
 }
 
+/**
+ * protobuf-java contains all classes of protobuf-javalite (and can run code generated for the lite runtime).
+ * Having both on the classpath leads to errors like `NoSuchMethodError` depending on the classpath order,
+ * e.g. bitcoinj depends on protobuf-javalite and the lightning clients depend on protobuf-java.
+ * Both modules are declared to provide the same capability, so that only one of them is resolved.
+ */
+@CacheableRule
+abstract class ProtobufRuntimeCapabilityRule implements ComponentMetadataRule {
+    static final String CAPABILITY_GROUP = 'com.google.protobuf'
+    static final String CAPABILITY_NAME = 'protobuf-runtime'
+
+    @Override
+    void execute(ComponentMetadataContext context) {
+        def id = context.details.id
+        if (id.group == 'com.google.protobuf' && (id.name == 'protobuf-java' || id.name == 'protobuf-javalite')) {
+            context.details.allVariants {
+                withCapabilities {
+                    addCapability(CAPABILITY_GROUP, CAPABILITY_NAME, id.version)
+                }
+            }
+        }
+    }
+}
+
 allprojects {
-    // pin exact version as spring might pull in a different protoc runtime dependency
-    // we need the exact version because of lightningj
-    ext['protobuf-java.version'] = rootProject.libs.versions.protobuf.get()
+    dependencies.components.all(ProtobufRuntimeCapabilityRule)
+
+    configurations.configureEach {
+        resolutionStrategy.capabilitiesResolution.withCapability("${ProtobufRuntimeCapabilityRule.CAPABILITY_GROUP}:${ProtobufRuntimeCapabilityRule.CAPABILITY_NAME}") {
+            def protobufJava = candidates.find { it.id instanceof ModuleComponentIdentifier && it.id.module == 'protobuf-java' }
+            if (protobufJava != null) {
+                select(protobufJava)
+                because 'protobuf-java is a superset of protobuf-javalite'
+            }
+        }
+    }
 }
 
 allprojects {

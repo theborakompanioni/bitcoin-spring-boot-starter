@@ -4,7 +4,7 @@ moneta = "1.4.5"
 xchange = "6.0.0"
 bitcoinj = "0.17.1"
 lightningj = "0.17.4-Beta"
-clnGrpcClient = "24.11.1"
+clnGrpcClient = "25.2.0"
 simpleJsonRpcClient = "1.3"
 consensusJ = "0.7.0-beta3"
 guava = "33.8.0-jre"
@@ -13,9 +13,6 @@ testcontainers = "2.0.5"
 httpComponents = "4.4.16"
 httpComponentsClient = "4.5.14"
 apacheCommons = "3.22.0"
-grpc = "1.61.1" # update blocked by lightningj; must be compatible with lightningj (https://github.com/lightningj-org/lightningj/blob/master/gradle.properties#L5)
-protoc = "3.25.8" # update blocked by lightningj; must be compatible with lightningj
-protobuf = "3.25.9"  # keep in sync with ${protoc}
 jmoleculesBom = "2026.0.0"
 bytebuddyPlugin = "1.18.17"  # keep in sync with ${jmoleculesBom}
 zxing = "3.5.4"
@@ -31,7 +28,6 @@ findsecbugsPlugin = "1.14.0"
 torSpringBootStarter = "0.12.0"
 springBootPlugin = "4.2.0"
 springShell = "4.0.4"
-protobufGradle = "0.9.6"
 
 [libraries]
 # JSR‑354 (Money & Currency API) and implementations
@@ -77,16 +73,14 @@ httpcomponents-client = { module = "org.apache.httpcomponents:httpclient", versi
 # Apache Commons
 apache-commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "apacheCommons" }
 
-# gRPC
-grpc-protobuf = { module = "io.grpc:grpc-protobuf", version.ref = "grpc" }
-grpc-stub = { module = "io.grpc:grpc-stub", version.ref = "grpc" }
-# grpc-protoc-gen = { module = "io.grpc:protoc-gen-grpc-java", version.ref = "grpc" }
+# gRPC (version managed by spring boot)
+grpc-protobuf = { module = "io.grpc:grpc-protobuf" }
+grpc-stub = { module = "io.grpc:grpc-stub" }
 
-# Protocol Buffers
-protobuf-java = { module = "com.google.protobuf:protobuf-java", version.ref = "protobuf" }
-protobuf-java-util = { module = "com.google.protobuf:protobuf-java-util", version.ref = "protobuf" }
-
-# protobuf-protoc = { module = "com.google.protobuf:protoc", version.ref = "protoc" }
+# Protocol Buffers (version managed by spring boot)
+# Note: the runtime must be at least the version of the generated code of all clients (cln-grpc-client, lightningj).
+protobuf-java = { module = "com.google.protobuf:protobuf-java" }
+protobuf-java-util = { module = "com.google.protobuf:protobuf-java-util" }
 
 # Jmolecules Bill‑of‑Materials
 jmolecules-bom = { module = "org.jmolecules:jmolecules-bom", version.ref = "jmoleculesBom" }
