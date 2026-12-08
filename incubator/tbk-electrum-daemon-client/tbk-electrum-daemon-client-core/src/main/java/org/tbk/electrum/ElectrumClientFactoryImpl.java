@@ -42,7 +42,8 @@ public class ElectrumClientFactoryImpl implements ElectrumClientFactory {
 
     public ElectrumClientFactoryImpl(Duration connectTimeout) {
         this.connectTimeout = requireNonNull(connectTimeout);
-        checkArgument(!connectTimeout.isNegative() && !connectTimeout.isZero(), "'connectTimeout' must be positive");
+        // a value of 0 milliseconds would be interpreted as "infinite" by the http client
+        checkArgument(connectTimeout.toMillis() >= 1, "'connectTimeout' must be at least 1 millisecond");
     }
 
     @Override
@@ -84,13 +85,15 @@ public class ElectrumClientFactoryImpl implements ElectrumClientFactory {
         return new BasicHeader(HttpHeaders.AUTHORIZATION, authHeaderValue);
     }
 
-    private CloseableHttpClient httpClient() {
-        RequestConfig requestConfig = RequestConfig.custom()
+    RequestConfig requestConfig() {
+        return RequestConfig.custom()
                 .setConnectTimeout(Math.toIntExact(connectTimeout.toMillis()))
                 .build();
+    }
 
+    private CloseableHttpClient httpClient() {
         return HttpClientBuilder.create()
-                .setDefaultRequestConfig(requestConfig)
+                .setDefaultRequestConfig(requestConfig())
                 .disableAuthCaching()
                 .disableAutomaticRetries()
                 .disableRedirectHandling()
