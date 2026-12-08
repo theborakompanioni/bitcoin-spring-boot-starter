@@ -16,11 +16,19 @@ concurrency:
   # cancel superseded pull request runs; for pushes, a newer run only replaces an already pending one
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # on release tags, use the tag as version (nebula only infers versions from tags with a "v" prefix).
+  # must be passed to every gradle invocation, otherwise jars are rebuilt with a development version.
+  RELEASE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+
+# the jobs 'build', 'test' and 'container-test' run in parallel - each compiles the project on its own,
+# which is faster than waiting for one job to run all steps sequentially.
 jobs:
 
   validation:
     name: "Gradle Wrapper Validation"
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,11 +38,7 @@ jobs:
   build:
     needs: validation
     runs-on: ubuntu-latest
-
-    env:
-      # on release tags, use the tag as version (nebula only infers versions from tags with a "v" prefix).
-      # must be passed to every gradle invocation, otherwise jars are rebuilt with a development version.
-      RELEASE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+    timeout-minutes: 60
 
     strategy:
       matrix:
@@ -66,11 +70,78 @@ jobs:
         # javadoc is required for deployments: build it here to detect errors before a release
         run: ./gradlew build -x test -PjavadocEnabled ${RELEASE_VERSION:+"-Prelease.version=$RELEASE_VERSION"}
 
+      - name: Upload Reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: reports-build
+          path: ./**/build/reports/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag'
+        with:
+          name: Package
+          path: ./**/build/libs/*.jar
+
+  test:
+    needs: validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version-file: '.sdkmanrc'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/master' && github.ref != 'refs/heads/devel' }}
+
       - name: Unit Test
         run: ./gradlew test ${RELEASE_VERSION:+"-Prelease.version=$RELEASE_VERSION"}
 
       - name: Integration Test
         run: ./gradlew integrationTest ${RELEASE_VERSION:+"-Prelease.version=$RELEASE_VERSION"}
+
+      - name: Upload Reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: reports-test
+          path: ./**/build/reports/tests/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  container-test:
+    needs: validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version-file: '.sdkmanrc'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/master' && github.ref != 'refs/heads/devel' }}
 
       # container based tests are run with fewer workers, as too many containers in parallel cause timeouts
       - name: Testcontainer Test
@@ -79,9 +150,11 @@ jobs:
       - name: Example Test
         run: ./gradlew exampleTest --max-workers=2 ${RELEASE_VERSION:+"-Prelease.version=$RELEASE_VERSION"}
 
-      - name: Upload Artifacts
+      - name: Upload Reports
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.ref_type == 'tag'
+        if: failure()
         with:
-          name: Package
-          path: ./**/build/libs/*.jar
+          name: reports-container-test
+          path: ./**/build/reports/tests/
+          retention-days: 7
+          if-no-files-found: ignore
