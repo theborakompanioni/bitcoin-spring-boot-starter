@@ -1,7 +1,6 @@
 # This is a Gradle generated file for dependency locking.
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
-# To regenerate this file, run: ./gradlew dependencies --write-locks
 antlr:antlr:2.7.7=classpath
 com.fasterxml.jackson.core:jackson-annotations:2.21=classpath
 com.fasterxml.jackson:jackson-bom:2.14.2=classpath
