@@ -4,6 +4,7 @@ import com.github.arteam.simplejsonrpc.client.JsonRpcClient;
 import com.github.arteam.simplejsonrpc.client.Transport;
 import org.apache.http.Header;
 import org.apache.http.HttpHeaders;
+import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.entity.ContentType;
@@ -16,9 +17,33 @@ import org.tbk.electrum.rpc.ElectrumDaemonRpcService;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Base64;
 
+import static com.google.common.base.Preconditions.checkArgument;
+import static java.util.Objects.requireNonNull;
+
 public class ElectrumClientFactoryImpl implements ElectrumClientFactory {
+
+    /**
+     * Upper bound for establishing a TCP connection to the daemon.
+     *
+     * <p>Without it, a request to an unreachable host blocks until the operating system gives up
+     * (which can take minutes). Note: There is intentionally no read (socket) timeout, as some calls
+     * (e.g. 'waitforsync') block on the daemon side until their condition is met.
+     */
+    private static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(30);
+
+    private final Duration connectTimeout;
+
+    public ElectrumClientFactoryImpl() {
+        this(DEFAULT_CONNECT_TIMEOUT);
+    }
+
+    public ElectrumClientFactoryImpl(Duration connectTimeout) {
+        this.connectTimeout = requireNonNull(connectTimeout);
+        checkArgument(!connectTimeout.isNegative() && !connectTimeout.isZero(), "'connectTimeout' must be positive");
+    }
 
     @Override
     public ElectrumClient create(URI uri, String username, String password) {
@@ -60,7 +85,12 @@ public class ElectrumClientFactoryImpl implements ElectrumClientFactory {
     }
 
     private CloseableHttpClient httpClient() {
+        RequestConfig requestConfig = RequestConfig.custom()
+                .setConnectTimeout(Math.toIntExact(connectTimeout.toMillis()))
+                .build();
+
         return HttpClientBuilder.create()
+                .setDefaultRequestConfig(requestConfig)
                 .disableAuthCaching()
                 .disableAutomaticRetries()
                 .disableRedirectHandling()
