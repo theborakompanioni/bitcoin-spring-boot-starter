@@ -10,11 +10,14 @@ import org.tbk.spring.testcontainer.bitcoind.config.BitcoindContainerAutoConfigu
 import org.tbk.spring.testcontainer.electrumd.ElectrumDaemonContainer;
 import org.tbk.spring.testcontainer.electrumx.config.ElectrumxContainerAutoConfiguration;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
 
 class ElectrumDaemonContainerAutoConfigurationTest {
 
@@ -56,6 +59,39 @@ class ElectrumDaemonContainerAutoConfigurationTest {
         ).run(context -> {
             assertThat(context.containsBean("electrumDaemonContainer"), is(true));
             assertThat(context.getBean(ElectrumDaemonContainer.class), is(notNullValue()));
+        });
+    }
+
+    @Test
+    void startupTimeoutHasDefaultValue() {
+        this.contextRunner.withUserConfiguration(
+                ElectrumDaemonContainerAutoConfiguration.class
+        ).withBean(
+                // prevent a container from being started - only the config is under test
+                ElectrumDaemonContainer.class, () -> mock(ElectrumDaemonContainer.class)
+        ).withPropertyValues(
+                "org.tbk.spring.testcontainer.electrum-daemon.enabled=true",
+                "org.tbk.spring.testcontainer.electrum-daemon.environment.ELECTRUM_RPCPASSWORD=test"
+        ).run(context -> {
+            ElectrumDaemonContainerConfig config = context.getBean(ElectrumDaemonContainerConfig.class);
+            assertThat(config.getStartupTimeout(), is(Optional.of(Duration.ofMinutes(5))));
+        });
+    }
+
+    @Test
+    void startupTimeoutIsConfigurable() {
+        this.contextRunner.withUserConfiguration(
+                ElectrumDaemonContainerAutoConfiguration.class
+        ).withBean(
+                // prevent a container from being started - only the config is under test
+                ElectrumDaemonContainer.class, () -> mock(ElectrumDaemonContainer.class)
+        ).withPropertyValues(
+                "org.tbk.spring.testcontainer.electrum-daemon.enabled=true",
+                "org.tbk.spring.testcontainer.electrum-daemon.environment.ELECTRUM_RPCPASSWORD=test",
+                "org.tbk.spring.testcontainer.electrum-daemon.startup-timeout=42s"
+        ).run(context -> {
+            ElectrumDaemonContainerConfig config = context.getBean(ElectrumDaemonContainerConfig.class);
+            assertThat(config.getStartupTimeout(), is(Optional.of(Duration.ofSeconds(42))));
         });
     }
 

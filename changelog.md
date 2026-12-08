@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - lnd: share a single grpc channel between all lnd api beans and shut it down gracefully
 - electrum: apply configured connect timeout to the http client and close it with the client
 - jsonrpc-cache: build each cache from its own specification and apply defaults when unset
+- testcontainer: electrum-daemon container respects `startup-timeout` (default: 5 minutes, previously fixed to 60 seconds)
 - regtest: use configured `server-timeout` for the regtest miner
 - lnurl: respond with 401 (instead of 500) to wallet requests with signatures that cannot be parsed for verification
 - lnurl: a k1 can only be used in one of multiple concurrent wallet authentication attempts (also across application instances sharing a k1 cache)

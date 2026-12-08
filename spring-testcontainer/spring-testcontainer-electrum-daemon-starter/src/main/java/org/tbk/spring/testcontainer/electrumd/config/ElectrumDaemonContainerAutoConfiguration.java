@@ -55,6 +55,7 @@ public class ElectrumDaemonContainerAutoConfiguration {
                         .orElse(null))
                 .wallets(properties.getWallets())
                 .dockerImageName(properties.getDefaultImage().orElse(null))
+                .startupTimeout(properties.getStartupTimeout().orElse(null))
                 .build();
     }
 

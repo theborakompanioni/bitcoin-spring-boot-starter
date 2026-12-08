@@ -26,6 +26,10 @@ public class ElectrumDaemonContainerConfig {
     static final String DEFAULT_DOCKER_IMAGE_NAME = "ghcr.io/theborakompanioni/electrum-daemon:4.8.1@sha256:c04d922a5e7aa67ff2e59e989dd60e1af04936e362a86a3bb84f3cc65e093d03";
     static final DockerImageName defaultDockerImageName = DockerImageName.parse(DEFAULT_DOCKER_IMAGE_NAME);
 
+    // the container entrypoint starts electrum (python) once for every config entry before starting the daemon,
+    // which can easily take longer than the default timeout of 60 seconds on machines with high cpu load (e.g. CI).
+    static final Duration DEFAULT_STARTUP_TIMEOUT = Duration.ofMinutes(5);
+
     private static final Map<String, String> defaultEnvironment = ImmutableMap.<String, String>builder()
             .put(ELECTRUM_NETWORK_ENV_NAME, "regtest")
             .put("ELECTRUM_CONFIG_AUTO_CONNECT", "true")
@@ -53,6 +57,14 @@ public class ElectrumDaemonContainerConfig {
     DockerImageName dockerImageName;
 
     /**
+     * The maximum time to wait for the container to be ready.
+     * The default of testcontainers (60 seconds) is used if explicitly set to {@code null}.
+     */
+    @Nullable
+    @Builder.Default
+    Duration startupTimeout = DEFAULT_STARTUP_TIMEOUT;
+
+    /**
      * A delay to retry loading a wallet if the first attempt failed.
      * This provides some time to the daemon to start before trying to load a wallet again.
      * 5 seconds seems to be enough. Increase on demand.
@@ -74,6 +86,10 @@ public class ElectrumDaemonContainerConfig {
 
     public Optional<ProxyParams> getProxy() {
         return Optional.ofNullable(proxy);
+    }
+
+    public Optional<Duration> getStartupTimeout() {
+        return Optional.ofNullable(startupTimeout);
     }
 
     public DockerImageName getDockerImageName() {

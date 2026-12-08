@@ -35,10 +35,6 @@ public final class SimpleElectrumDaemonContainerFactory {
             .add(DEFAULT_RPC_PORT)
             .build();
 
-    private static final WaitStrategy containerWaitStrategy = CustomHostPortWaitStrategy.builder()
-            .ports(hardcodedStandardPorts)
-            .build();
-
     private static final AtomicLong containerNameIdCounter = new AtomicLong(0L);
 
     public ElectrumDaemonContainer<?> createStartedElectrumDaemonContainer(ElectrumDaemonContainerConfig config) {
@@ -64,7 +60,7 @@ public final class SimpleElectrumDaemonContainerFactory {
                 .withCreateContainerCmdModifier(cmdModifier(() -> dockerContainerName(config)))
                 .withExposedPorts(hardcodedStandardPorts.toArray(new Integer[]{}))
                 .withEnv(environmentBuilder.buildKeepingLast())
-                .waitingFor(containerWaitStrategy);
+                .waitingFor(createWaitStrategy(config));
 
         copyWalletsToContainerIfNecessary(config, electrumDaemonContainer);
 
@@ -80,6 +76,17 @@ public final class SimpleElectrumDaemonContainerFactory {
         });
 
         return electrumDaemonContainer;
+    }
+
+    // wait strategies are stateful (they hold the container they are waiting for) - must not be shared
+    private static WaitStrategy createWaitStrategy(ElectrumDaemonContainerConfig config) {
+        WaitStrategy waitStrategy = CustomHostPortWaitStrategy.builder()
+                .ports(hardcodedStandardPorts)
+                .build();
+
+        return config.getStartupTimeout()
+                .map(waitStrategy::withStartupTimeout)
+                .orElse(waitStrategy);
     }
 
     private Consumer<CreateContainerCmd> cmdModifier(Supplier<String> name) {

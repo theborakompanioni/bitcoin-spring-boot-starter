@@ -40,7 +40,8 @@ public class ElectrumDaemonContainerProperties extends AbstractContainerProperti
     private List<String> wallets;
 
     public ElectrumDaemonContainerProperties() {
-        super(ElectrumDaemonContainerConfig.defaultDockerImageName, Collections.emptyList(), defaultEnvironment);
+        super(ElectrumDaemonContainerConfig.defaultDockerImageName, Collections.emptyList(), defaultEnvironment,
+                ElectrumDaemonContainerConfig.DEFAULT_STARTUP_TIMEOUT);
     }
 
     public Optional<WalletEntry> getDefaultWallet() {
