@@ -11,9 +11,12 @@ import org.tbk.xchange.jsr354.cache.ExchangeRateCache;
 
 import javax.money.convert.*;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.sameInstance;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -22,7 +25,7 @@ class CachingExchangeRateProviderTest {
 
     private static final CacheBuilderSpec CACHE_SPEC = CacheBuilderSpec.parse("maximumSize=100,expireAfterWrite=1h");
 
-    private static final ConversionQuery DEFERRED_QUERY = ConversionQueryBuilder.of()
+    private static final ConversionQuery QUERY_WITHOUT_RATE_TYPE = ConversionQueryBuilder.of()
             .setBaseCurrency("BTC")
             .setTermCurrency("USD")
             .build();
@@ -59,25 +62,35 @@ class CachingExchangeRateProviderTest {
 
     @Test
     void itShouldServeExchangeRateFromCache() {
-        ExchangeRate first = sut.getExchangeRate(DEFERRED_QUERY);
-        ExchangeRate second = sut.getExchangeRate(DEFERRED_QUERY);
+        ExchangeRate first = sut.getExchangeRate(QUERY_WITHOUT_RATE_TYPE);
+        ExchangeRate second = sut.getExchangeRate(QUERY_WITHOUT_RATE_TYPE);
 
-        assertThat(second, is(first));
+        assertThat(second, is(sameInstance(first)));
         verify(delegate, times(1)).getExchangeRate(any(ConversionQuery.class));
     }
 
     @Test
     void itShouldRefreshExchangeRateIfRealtimeIsExplicitlyDemanded() {
-        sut.getExchangeRate(REALTIME_QUERY);
-        sut.getExchangeRate(REALTIME_QUERY);
+        List<ExchangeRate> loaded = new ArrayList<>();
+        when(delegate.getExchangeRate(any(ConversionQuery.class))).thenAnswer(invocation -> {
+            ExchangeRate rate = exchangeRate(delegate.getContext());
+            loaded.add(rate);
+            return rate;
+        });
 
-        verify(delegate, times(2)).getExchangeRate(any(ConversionQuery.class));
+        ExchangeRate first = sut.getExchangeRate(REALTIME_QUERY);
+        ExchangeRate second = sut.getExchangeRate(REALTIME_QUERY);
+
+        // every realtime query returns the freshly loaded value - never a previously cached one
+        assertThat(loaded.size(), is(2));
+        assertThat(first, is(sameInstance(loaded.get(0))));
+        assertThat(second, is(sameInstance(loaded.get(1))));
     }
 
     @Test
     void itShouldServeAvailabilityFromCache() {
-        assertThat(sut.isAvailable(DEFERRED_QUERY), is(true));
-        assertThat(sut.isAvailable(DEFERRED_QUERY), is(true));
+        assertThat(sut.isAvailable(QUERY_WITHOUT_RATE_TYPE), is(true));
+        assertThat(sut.isAvailable(QUERY_WITHOUT_RATE_TYPE), is(true));
 
         verify(delegate, times(1)).isAvailable(any(ConversionQuery.class));
     }
