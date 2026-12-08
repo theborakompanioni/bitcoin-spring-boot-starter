@@ -5,6 +5,18 @@ on:
     branches:
       - master
       - devel
+    tags:
+      # release tags have no "v" prefix, e.g. "0.16.0" or "0.17.0-rc.1"
+      - '[0-9]+.[0-9]+.[0-9]+'
+      - '[0-9]+.[0-9]+.[0-9]+-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # only cancel superseded pull request runs; every push to a branch or tag is built
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
 
@@ -48,7 +60,8 @@ jobs:
         run: ./gradlew autoLintGradle --no-parallel
 
       - name: Build project
-        run: ./gradlew build spotbugsMain -x test
+        # on release tags, use the tag as version (instead of the next development version)
+        run: ./gradlew build -x test ${{ github.ref_type == 'tag' && '-Prelease.useLastTag=true' || '' }}
 
       - name: Unit Test
         run: ./gradlew test
@@ -56,16 +69,16 @@ jobs:
       - name: Integration Test
         run: ./gradlew integrationTest
 
-      - name: Publish Candidate
-        if: |
-          startsWith(github.ref, 'refs/tags/v') &&
-          contains(github.ref, '-rc.')
-        run: ./gradlew --info --stacktrace -Prelease.useLastTag=true candidate
+      # container based tests are run with fewer workers, as too many containers in parallel cause timeouts
+      - name: Testcontainer Test
+        run: ./gradlew testcontainerTest --max-workers=2
+
+      - name: Example Test
+        run: ./gradlew exampleTest --max-workers=2
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: |
-          startsWith(github.ref, 'refs/tags/v')
+        if: github.ref_type == 'tag'
         with:
           name: Package
           path: ./**/build/libs/*.jar
