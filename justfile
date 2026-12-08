@@ -116,3 +116,31 @@ spotbugs:
 [group("development")]
 lint:
     @./gradlew autoLintGradle --no-parallel
+
+# deploy a snapshot version (e.g. "0.17.0-SNAPSHOT") from this machine to maven central (see deploy.md)
+[group("deployment")]
+deploy-snapshot version *args='':
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ ! "{{version}}" =~ ^[0-9]+\.[0-9]+\.[0-9]+-SNAPSHOT$ ]]; then
+      echo "error: not a snapshot version: '{{version}}' (expected e.g. '0.17.0-SNAPSHOT')" >&2
+      exit 1
+    fi
+    ./gradlew --no-parallel -Prelease.version="{{version}}" \
+      clean assemble -PjavadocEnabled \
+      publishNebulaPublicationToStagingDeployRepository \
+      jreleaserDeploy {{args}}
+
+# deploy a snapshot version (e.g. "0.17.0-SNAPSHOT") of a pushed branch (default: current branch) via github actions (see deploy.md)
+[group("deployment")]
+deploy-snapshot-github version ref='':
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ref="{{ref}}"
+    ref="${ref:-$(git rev-parse --abbrev-ref HEAD)}"
+    if [[ ! "{{version}}" =~ ^[0-9]+\.[0-9]+\.[0-9]+-SNAPSHOT$ ]]; then
+      echo "error: not a snapshot version: '{{version}}' (expected e.g. '0.17.0-SNAPSHOT')" >&2
+      exit 1
+    fi
+    echo "Deploying '{{version}}' from branch '$ref' (as pushed to github) - approve the deployment in the workflow run."
+    gh workflow run deploy.yml --ref "$ref" -f version="{{version}}"
