@@ -32,9 +32,12 @@ publishing {
     repositories {
         maven {
             def isReleaseVersion = rootProject.version.toString().matches('^([0-9]+)\\.([0-9]+)\\.([0-9]+)$')
-            def releaseRepo = 'https://s01.oss.sonatype.org/service/local/staging/deploy/maven2/'
-            def snapshotRepo = 'https://s01.oss.sonatype.org/content/repositories/snapshots/'
+            // OSSRH has been sunset, see https://central.sonatype.org/publish/publish-portal-ossrh-staging-api/
+            // Releases must be transferred to the Central Portal afterwards with task 'uploadToCentralPortal'.
+            def releaseRepo = 'https://ossrh-staging-api.central.sonatype.com/service/local/staging/deploy/maven2/'
+            def snapshotRepo = 'https://central.sonatype.com/repository/maven-snapshots/'
             url = isReleaseVersion ? releaseRepo : snapshotRepo
+            // Central Portal user token (OSSRH tokens are rejected)
             credentials {
                 username = project.hasProperty('ossrhUsername') ? ossrhUsername : 'Unknown user'
                 password = project.hasProperty('ossrhPassword') ? ossrhPassword : 'Unknown password'

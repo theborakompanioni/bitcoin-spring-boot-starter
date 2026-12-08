@@ -36,6 +36,13 @@ e.g. to publish to your local maven repository:
     publishAllPublicationsToMavenRepository -PossrhPassword=secret
 ```
 
+Afterwards, transfer the uploaded artifacts to the Central Portal (must be run from the same IP address as the upload)
+and release them on https://central.sonatype.com/publishing:
+```sh
+./gradlew uploadToCentralPortal -PossrhPassword=secret
+```
+Snapshots are published to https://central.sonatype.com/repository/maven-snapshots/ (must be enabled for the namespace).
+
 e.g. publishing an individual module to Maven Central (notice params `signing.password` and `ossrhPassword`):
 ```sh
 ./gradlew -p bitcoin-jsonrpc-client/bitcoin-jsonrpc-client-core \
@@ -47,8 +54,9 @@ e.g. publishing an individual module to Maven Central (notice params `signing.pa
 
 In your local `~/.gradle/gradle.properties` you need
 ```
-ossrhUsername=your-jira-user
-#ossrhPassword=your-jira-password - must be provided via command line
+# Central Portal user token, see https://central.sonatype.org/publish/generate-portal-token/
+ossrhUsername=your-token-username
+#ossrhPassword=your-token-password - must be provided via command line
 ```
 
 ### Jitpack
@@ -58,7 +66,7 @@ Publishing on JitPack is done by creating a GitHub Release.
 ## Resources
 - Signing Plugin: https://docs.gradle.org/current/userguide/signing_plugin.html#signing_plugin
 - Nebula Publishing Plugin: https://github.com/nebula-plugins/nebula-publishing-plugin
-- Maven Central Publish Guide: https://central.sonatype.org/publish/publish-guide/
+- Maven Central Publish Guide: https://central.sonatype.org/publish/publish-portal-ossrh-staging-api/
 - Maven Central Release Guide: https://central.sonatype.org/publish/release/
 - Central OSSRH Nexus Repository: https://s01.oss.sonatype.org/
 - Jitpack: https://jitpack.io/docs/#publishing-on-jitpack
