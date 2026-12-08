@@ -60,8 +60,10 @@ jobs:
         run: ./gradlew autoLintGradle --no-parallel
 
       - name: Build project
-        # on release tags, use the tag as version (instead of the next development version)
-        run: ./gradlew build -x test ${{ github.ref_type == 'tag' && '-Prelease.useLastTag=true' || '' }}
+        env:
+          # on release tags, use the tag as version (nebula only infers versions from tags with a "v" prefix)
+          RELEASE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: ./gradlew build -x test ${RELEASE_VERSION:+"-Prelease.version=$RELEASE_VERSION"}
 
       - name: Unit Test
         run: ./gradlew test

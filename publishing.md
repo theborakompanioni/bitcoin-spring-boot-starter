@@ -14,19 +14,23 @@ signing.secretKeyRingFile=/home/user/.gnupg/secring.gpg
 ```
 
 
+Release tags have no "v" prefix (e.g. `0.16.0`), which nebula does not recognize as versions.
+Hence, `-Prelease.useLastTag=true` fails on release tags: pass the version explicitly with `-Prelease.version=<tag>`.
+
+
 ### Local Maven Repository
 e.g. to publish to your local maven repository:
 ```sh
 ./gradlew publishNebulaPublicationToMavenLocal -Prelease.stage=SNAPSHOT -Prelease.scope=patch
 ```
 ```sh
-./gradlew publishNebulaPublicationToMavenLocal -Prelease.useLastTag=true
+./gradlew publishNebulaPublicationToMavenLocal -Prelease.version=0.16.0
 ```
 
 
 ### Maven Central
 ```sh
-./gradlew -Dorg.gradle.parallel=false -Prelease.useLastTag=true \
+./gradlew -Dorg.gradle.parallel=false -Prelease.version=0.16.0 \
     clean assemble -PjavadocEnabled \
     sign -Psigning.password=secret \
     publishAllPublicationsToMavenRepository -PossrhPassword=secret
@@ -35,7 +39,7 @@ e.g. to publish to your local maven repository:
 e.g. publishing an individual module to Maven Central (notice params `signing.password` and `ossrhPassword`):
 ```sh
 ./gradlew -p bitcoin-jsonrpc-client/bitcoin-jsonrpc-client-core \
-    -Dorg.gradle.parallel=false -Prelease.useLastTag=true \
+    -Dorg.gradle.parallel=false -Prelease.version=0.16.0 \
     clean assemble -PjavadocEnabled \
     sign -Psigning.password=secret \
     publishAllPublicationsToMavenRepository -PossrhPassword=secret
