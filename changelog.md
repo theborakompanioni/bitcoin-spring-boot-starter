@@ -9,7 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - electrum: moved electrum RPC related code to distinct package
 - electrum: compatibility wit electrum v4.6.0
 - electrum: upgrade electrum testcontainer from v3.3.8 to v4.8.1
-- upgrade: update spring-boot from v3.4.4 to v4.1.1
+- upgrade: update spring-boot from v3.4.4 to v4.2.0
+- upgrade: update xchange from v5.1.0 to v6.0.0
+- upgrade: update protobuf from v3.25.9 to v4 (version managed by spring-boot)
+- upgrade: update cln-grpc-client from v24.11.1 to v25.2.0
+- lnurl: k1 values expire 5 minutes after their creation (instead of 5 minutes after their last access)
+- cln: a user-provided `clnChannel` bean is no longer shut down by the autoconfiguration
+- example: key paths of the electrum shell example must be quoted, e.g. `--path "m/84'/1'/0'/0/0"`
 - upgrade: update consensusj from v0.6.5 to v0.7.0-beta3
 - upgrade: update bitcoinj from v0.16.2 to v0.17.1
 
@@ -18,16 +24,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - upgrade: update lnd testcontainer from v0.18.4-beta to v0.21.3-beta
 - upgrade: update docker getumbrel/btc-rpc-explorer from v3.3.0 to v3.5.0
 - upgrade: update testcontainers from v1.20.4 to v2.0.2
-- upgrade: update xchange from v5.1.0 to v5.2.2
 - upgrade: update spring-boot from v3.4.4 to v3.5.9
 - upgrade: update lombok from v1.18.30 to v1.18.42
-- upgrade: update sqlite from v3.48.0.0 to v3.53.4.0
+- upgrade: update sqlite from v3.48.0.0 to v3.54.1.0
 - upgrade: update zxing v3.5.3 to v3.5.4
-- upgrade: update hibernate-community-dialects from v6.6.11.Final to v6.6.38.Final
-- upgrade: update guava from v33.0.0-jre to v33.7.1-jre
-- upgrade: update secp256k1-kmp from v0.17.1 to v0.23.0
-- upgrade: update bitcoin-kmp from v0.22.1 to v0.31.0
-- upgrade: update lightning-kmp from v1.9.0 to v1.13.0
+- upgrade: update hibernate-community-dialects from v6.6.11.Final to v7.4.15.Final (version managed by spring-boot)
+- upgrade: update guava from v33.0.0-jre to v33.8.0-jre
+- upgrade: update secp256k1-kmp from v0.17.1 to v0.24.0
+- upgrade: update bitcoin-kmp from v0.22.1 to v0.32.0
+- upgrade: update lightning-kmp from v1.9.0 to v1.13.2
 - upgrade: update spring-tor from v0.9.0 to v0.10.0
 
 ### Added
@@ -37,6 +42,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - example: add electrum-shell-example-application
 - module: initial version of module `bitcoin-bip85`
 - feat: ability to configure timeout for mining initial number of blocks
+- build: deploy to maven central via the central portal with jreleaser (see `deploy.md`)
+
+### Fixed
+- cln: shut down grpc channel only after all beans using it are destroyed
+- lnd: share a single grpc channel between all lnd api beans and shut it down gracefully
+- electrum: apply configured connect timeout to the http client and close it with the client
+- jsonrpc-cache: build each cache from its own specification and apply defaults when unset
+- regtest: use configured `server-timeout` for the regtest miner
 
 ## [0.16.0] - 2025-04-13
 
