@@ -18,6 +18,8 @@ import javax.money.convert.ConversionQuery;
 import javax.money.convert.ConversionQueryBuilder;
 import javax.money.convert.ExchangeRateProvider;
 import javax.money.convert.RateType;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -25,6 +27,12 @@ import java.util.concurrent.atomic.AtomicReference;
 @Service
 @RequiredArgsConstructor
 class ScheduledExchangeRateUpdater implements ApplicationContextAware, DisposableBean {
+
+    /**
+     * How long fetched exchange rates are kept. Rates are fetched every 2 minutes for every
+     * provider and currency pair - without a retention, the table would grow by thousands of rows a day.
+     */
+    static final Duration RETENTION = Duration.ofDays(7);
 
     @NonNull
     private final ExchangeRates exchangeRates;
@@ -48,6 +56,13 @@ class ScheduledExchangeRateUpdater implements ApplicationContextAware, Disposabl
     @Scheduled(initialDelay = 0, fixedDelay = 120_000)
     public void fetchExchangeRatesOneIteration() {
         fetchExchangeRates();
+    }
+
+    @Scheduled(initialDelay = 60_000, fixedDelay = 3_600_000)
+    public void deleteExpiredExchangeRates() {
+        Instant threshold = Instant.now().minus(RETENTION);
+        int deleted = exchangeRates.deleteByCreatedAtBefore(threshold);
+        log.debug("Deleted {} exchange rates created before {}", deleted, threshold);
     }
 
     private void fetchExchangeRates() {
