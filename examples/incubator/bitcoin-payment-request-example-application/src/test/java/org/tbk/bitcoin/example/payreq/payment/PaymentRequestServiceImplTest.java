@@ -209,20 +209,35 @@ class PaymentRequestServiceImplTest {
 
     @Test
     void itShouldExpireLightningPaymentRequestOfExpiredInvoice() throws Exception {
-        Invoice invoice = new Invoice();
-        invoice.setSettled(false);
-        invoice.setExpiry(0L);
+        // created 2 hours ago with a lifetime of 1 hour
+        Invoice invoice = openInvoice(Instant.now().minus(Duration.ofHours(2)), Duration.ofHours(1));
+
+        assertThat(reevaluateLightningPaymentRequest(invoice).getStatus(), is(PaymentRequest.Status.EXPIRED));
+    }
+
+    @Test
+    void itShouldExpireLightningPaymentRequestOfCanceledInvoice() throws Exception {
+        Invoice invoice = openInvoice(Instant.now(), Duration.ofHours(1));
+        invoice.setState(Invoice.InvoiceState.CANCELED);
 
         assertThat(reevaluateLightningPaymentRequest(invoice).getStatus(), is(PaymentRequest.Status.EXPIRED));
     }
 
     @Test
     void itShouldKeepLightningPaymentRequestOfOpenInvoice() throws Exception {
-        Invoice invoice = new Invoice();
-        invoice.setSettled(false);
-        invoice.setExpiry(3600L);
+        // created 2 hours ago with a lifetime of 1 day (lnd default) - expiry is not the remaining time
+        Invoice invoice = openInvoice(Instant.now().minus(Duration.ofHours(2)), Duration.ofDays(1));
 
         assertThat(reevaluateLightningPaymentRequest(invoice).getStatus(), is(PaymentRequest.Status.PAYMENT_EXPECTED));
+    }
+
+    private static Invoice openInvoice(Instant creationDate, Duration expiry) {
+        Invoice invoice = new Invoice();
+        invoice.setSettled(false);
+        invoice.setState(Invoice.InvoiceState.OPEN);
+        invoice.setCreationDate(creationDate.getEpochSecond());
+        invoice.setExpiry(expiry.toSeconds());
+        return invoice;
     }
 
     private PaymentRequest reevaluateLightningPaymentRequest(Invoice invoice) throws Exception {

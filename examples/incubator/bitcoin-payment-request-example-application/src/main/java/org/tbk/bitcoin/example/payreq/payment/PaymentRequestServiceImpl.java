@@ -258,11 +258,22 @@ public class PaymentRequestServiceImpl implements PaymentRequestService {
             return Outcome.COMPLETED;
         }
 
-        if (invoice.getExpiry() <= 0L) {
+        if (isExpiredOrCanceled(invoice)) {
             log.debug("Invoice {} is expired and lightning payment request won't be reevaluated", lightningPaymentRequest.getId().getId());
             return Outcome.EXPIRED;
         }
 
         return Outcome.UNCHANGED;
+    }
+
+    /**
+     * Note: An invoice's `expiry` is its lifetime in seconds relative to its creation date - not the time remaining.
+     */
+    private static boolean isExpiredOrCanceled(Invoice invoice) {
+        if (invoice.getState() == Invoice.InvoiceState.CANCELED) {
+            return true;
+        }
+        Instant expiresAt = Instant.ofEpochSecond(invoice.getCreationDate()).plusSeconds(invoice.getExpiry());
+        return !Instant.now().isBefore(expiresAt);
     }
 }
