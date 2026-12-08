@@ -344,7 +344,6 @@ subprojects {
         reportsDir = layout.buildDirectory.dir("./reports/spotbugs").get().asFile
     }
     tasks.withType(SpotBugsTask).configureEach {
-        onlyIf { gradle.taskGraph.hasTask('build') }
         reports {
             html.required = true
             xml.required = false
@@ -359,7 +358,6 @@ subprojects {
         reportsDir = layout.buildDirectory.dir("./reports/checkstyle").get().asFile
     }
     tasks.withType(Checkstyle).configureEach {
-        onlyIf { gradle.taskGraph.hasTask('build') }
         reports {
             xml.required = false
             html.required = true
