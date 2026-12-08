@@ -24,6 +24,10 @@ final class LnurlAuthWalletUtils {
     // lnurl-auth hashing key path: m/138'/0
     private static final KeyPath lnurlAuthHashingKeyPath = lnurlAuthKeyPathBase.derive(0L);
 
+    private LnurlAuthWalletUtils() {
+        throw new UnsupportedOperationException();
+    }
+
     public static ExtendedPrivateKey deriveLinkingKey(ExtendedPrivateKey masterPrivateKey, URI domainName) {
         ExtendedPrivateKey hashingKey = masterPrivateKey.derivePrivateKey(lnurlAuthHashingKeyPath);
 

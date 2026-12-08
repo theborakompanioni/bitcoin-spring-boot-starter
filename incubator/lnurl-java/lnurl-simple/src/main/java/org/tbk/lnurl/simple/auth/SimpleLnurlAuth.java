@@ -25,7 +25,7 @@ import static java.util.Objects.requireNonNull;
 
 @Slf4j
 @Value
-public class SimpleLnurlAuth implements LnurlAuth {
+public final class SimpleLnurlAuth implements LnurlAuth {
 
     public static SimpleLnurlAuth create(URI url, K1 k1) {
         return create(url, k1, null);

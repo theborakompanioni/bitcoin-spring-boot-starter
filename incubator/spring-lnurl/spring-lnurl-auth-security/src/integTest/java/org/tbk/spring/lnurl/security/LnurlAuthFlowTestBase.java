@@ -20,7 +20,11 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-class LnurlAuthFlowTestBase {
+final class LnurlAuthFlowTestBase {
+
+    private LnurlAuthFlowTestBase() {
+        throw new UnsupportedOperationException();
+    }
 
     static void testLnurlAuthLoginSuccess(MockMvc mockMvc, LnurlWallet testWallet) throws Exception {
         /*

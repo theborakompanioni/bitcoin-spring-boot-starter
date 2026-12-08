@@ -11,7 +11,7 @@ import java.nio.charset.StandardCharsets;
 import static java.util.Objects.requireNonNull;
 
 @Slf4j
-public class SimpleLnurl implements Lnurl {
+public final class SimpleLnurl implements Lnurl {
     private static final String HUMAN_READABLE_PART = "lnurl";
 
     public static SimpleLnurl fromBech32(String lnurl) {

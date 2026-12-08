@@ -36,7 +36,7 @@ class LnurlAuthExampleApplicationConfig {
 
     private final LnurlAuthExampleApplicationProperties properties;
 
-    public LnurlAuthExampleApplicationConfig(LnurlAuthExampleApplicationProperties properties) {
+    LnurlAuthExampleApplicationConfig(LnurlAuthExampleApplicationProperties properties) {
         this.properties = requireNonNull(properties);
     }
 

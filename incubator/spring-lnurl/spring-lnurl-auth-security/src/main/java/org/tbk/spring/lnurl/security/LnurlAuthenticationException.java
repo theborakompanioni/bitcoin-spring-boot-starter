@@ -7,9 +7,11 @@ import org.springframework.security.core.AuthenticationException;
 
 /**
  * Thrown if an authentication request is rejected because the parameters are invalid.
+ *
  * <p>
  * Throwing this exception will not emit {@link AbstractAuthenticationFailureEvent}
  * via {@link DefaultAuthenticationEventPublisher} per default!
+ *
  * <p>
  * If you want failure events to be emitted, use an {@link AuthenticationException} class that is mapped in
  * {@link DefaultAuthenticationEventPublisher#DefaultAuthenticationEventPublisher(ApplicationEventPublisher)}

@@ -40,7 +40,7 @@
 
     <!-- Suppress false positives for example application main classes -->
     <module name="SuppressionSingleFilter">
-        <property name="files" value="^.*(Example|Test)Application\.java$"/>
+        <property name="files" value="^.*(Example|Test)Application(With\w+)?\.java$"/>
         <property name="checks" value="HideUtilityClassConstructor"/>
     </module>
 

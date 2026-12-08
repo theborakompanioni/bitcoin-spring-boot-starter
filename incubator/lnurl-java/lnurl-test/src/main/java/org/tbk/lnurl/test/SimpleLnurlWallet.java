@@ -1,6 +1,5 @@
 package org.tbk.lnurl.test;
 
-import fr.acinq.bitcoin.ByteVector;
 import fr.acinq.bitcoin.ByteVector64;
 import fr.acinq.bitcoin.Crypto;
 import fr.acinq.bitcoin.DeterministicWallet;
@@ -19,7 +18,7 @@ import java.net.URI;
 import java.util.HexFormat;
 
 @Slf4j
-public class SimpleLnurlWallet implements LnurlWallet {
+public final class SimpleLnurlWallet implements LnurlWallet {
 
     public static SimpleLnurlWallet fromSeed(byte[] seed) {
         return new SimpleLnurlWallet(seed);
@@ -66,7 +65,7 @@ public class SimpleLnurlWallet implements LnurlWallet {
 
     @Value
     @Builder
-    private static class K1WithSigAndKey {
+    private static final class K1WithSigAndKey {
         @NonNull
         K1 k1;
         @NonNull

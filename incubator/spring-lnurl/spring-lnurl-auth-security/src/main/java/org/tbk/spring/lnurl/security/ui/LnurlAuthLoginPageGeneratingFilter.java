@@ -32,6 +32,7 @@ import static java.util.Objects.requireNonNull;
  * For internal use with namespace configuration in the case where a user doesn't
  * configure a login page. The configuration code will insert this filter in the chain
  * instead.
+ *
  * <p>
  * Will only work if a redirect is used to the login page.
  * There is currently no way to customize the behaviour.

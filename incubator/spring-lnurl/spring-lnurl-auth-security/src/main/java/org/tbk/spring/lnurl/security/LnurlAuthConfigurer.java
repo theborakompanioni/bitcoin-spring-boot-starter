@@ -85,7 +85,8 @@ public class LnurlAuthConfigurer extends AbstractHttpConfigurer<LnurlAuthConfigu
     private LnurlAuthFactory lnurlAuthFactory;
 
     /**
-     * Creates a new instance
+     * Creates a new instance.
+     *
      * <p>
      * Most of spring's internal {@link SecurityConfigurer} have default constructors,
      * so we try to provide a similar approach - even when some attributes are effectively non-nullable
@@ -362,7 +363,7 @@ public class LnurlAuthConfigurer extends AbstractHttpConfigurer<LnurlAuthConfigu
 
         private String authorizationRequestBaseUri = defaultLoginPageUrl();
 
-        private boolean enabled = false;
+        private boolean enabled;
 
         /**
          * Sets the base {@code URI} used for login page requests.

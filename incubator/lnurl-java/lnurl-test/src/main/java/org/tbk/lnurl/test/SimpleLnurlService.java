@@ -26,7 +26,7 @@ import java.util.Optional;
 import static java.util.Objects.requireNonNull;
 
 @Slf4j
-public class SimpleLnurlService implements LnurlService {
+public final class SimpleLnurlService implements LnurlService {
     public static SimpleLnurlService of(URI domain) {
         return new SimpleLnurlService(domain);
     }

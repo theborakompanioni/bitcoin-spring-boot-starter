@@ -12,10 +12,12 @@ public interface LnurlAuthUserPairingService {
      * Pair a user with the <code>k1</code> from {@link SignedLnurlAuth#getK1()}.
      * This method is called during the wallet authentication process and typically
      * invoked from an external device by scanning a QR-Code.
+     *
      * <p>
      * Standard use-case is to find a user by its linking key via {@link SignedLnurlAuth#getLinkingKey()}.
      * This is the place to create a user if it does not exist yet.
      * Optionally, base this decision on the action param from {@link SignedLnurlAuth#getAction()}.
+     *
      * <p>
      * The given {@link SignedLnurlAuth} object is already validated and verified.
      *

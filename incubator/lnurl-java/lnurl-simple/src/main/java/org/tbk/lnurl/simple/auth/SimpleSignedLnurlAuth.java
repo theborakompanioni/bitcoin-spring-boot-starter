@@ -24,7 +24,7 @@ import static java.util.Objects.requireNonNull;
 
 @Slf4j
 @Value
-public class SimpleSignedLnurlAuth implements SignedLnurlAuth {
+public final class SimpleSignedLnurlAuth implements SignedLnurlAuth {
 
     LnurlAuth lnurlAuth;
     LinkingKey linkingKey;
@@ -40,12 +40,12 @@ public class SimpleSignedLnurlAuth implements SignedLnurlAuth {
         return new SimpleSignedLnurlAuth(lnurlAuth, linkingKey, signature);
     }
 
-    public static SimpleSignedLnurlAuth from(Lnurl lnurl) {
-        return from(lnurl.toUri());
-    }
-
     public static SimpleSignedLnurlAuth parse(String uri) {
         return from(URI.create(uri));
+    }
+
+    public static SimpleSignedLnurlAuth from(Lnurl lnurl) {
+        return from(lnurl.toUri());
     }
 
     public static SimpleSignedLnurlAuth from(URI uri) {

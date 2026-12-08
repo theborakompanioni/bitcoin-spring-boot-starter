@@ -20,12 +20,13 @@ public final class SimpleSignature extends AbstractByteArrayView implements Sign
 
     @Override
     protected void validate(byte[] data) {
-        checkArgument(isDERSignature(data), "data must be a DER encoded signature.");
+        checkArgument(isDerSignature(data), "data must be a DER encoded signature.");
     }
 
     /**
-     * A correct DER-encoded signature has the following format:
+     * A correct DER-encoded signature has the following format.
      * 0x30 [total-length] 0x02 [R-length] [R] 0x02 [S-length] [S] [sighash]
+     *
      * <p>
      * 0x30: a header byte indicating a compound structure.
      * A 1-byte length descriptor for all what follows.
@@ -36,9 +37,8 @@ public final class SimpleSignature extends AbstractByteArrayView implements Sign
      * A 1-byte length descriptor for the S value.
      * The S coordinate, as a big-endian integer.
      * 1-byte value indicating what data is hashed (not part of the DER signature)
-     * <p>
      */
-    private boolean isDERSignature(byte[] data) {
+    private boolean isDerSignature(byte[] data) {
         if (data.length < 8) {
             return false;
         }
