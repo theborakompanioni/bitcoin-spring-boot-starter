@@ -43,6 +43,8 @@ spring.datasource.hikari.auto-commit: true #default auto-commit behavior.
 
 spring.jpa.properties.hibernate.dialect: org.hibernate.community.dialect.SQLiteDialect
 spring.jpa.properties.hibernate.jdbc.time_zone: UTC
+# do not hold the (single) database connection for the whole duration of a web request
+spring.jpa.open-in-view: false
 
 org.tbk.spring.testcontainer.lnd:
   enabled: true
