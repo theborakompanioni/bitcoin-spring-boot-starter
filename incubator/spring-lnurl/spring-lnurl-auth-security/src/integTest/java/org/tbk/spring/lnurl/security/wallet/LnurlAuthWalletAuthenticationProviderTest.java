@@ -9,10 +9,12 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.tbk.lnurl.auth.K1;
+import org.tbk.lnurl.auth.Signature;
 import org.tbk.lnurl.auth.LnurlAuth;
 import org.tbk.lnurl.auth.SignedLnurlAuth;
 import org.tbk.lnurl.auth.SimpleK1Manager;
 import org.tbk.lnurl.simple.auth.SimpleLnurlAuth;
+import org.tbk.lnurl.simple.auth.SimpleSignature;
 import org.tbk.lnurl.simple.auth.SimpleSignedLnurlAuth;
 import org.tbk.lnurl.test.SimpleLnurlWallet;
 import org.tbk.spring.lnurl.security.userdetails.LnurlAuthUserPairingService;
@@ -125,6 +127,19 @@ class LnurlAuthWalletAuthenticationProviderTest {
         // claim to be `wallet` but present a signature of `otherWallet`
         SignedLnurlAuth forged = SimpleSignedLnurlAuth.create(lnurlAuth,
                 wallet.deriveLinkingPublicKey(LOGIN_URI), signedByOtherWallet.getSignature());
+
+        assertThrows(BadCredentialsException.class, () -> sut.authenticate(new LnurlAuthWalletToken(forged)));
+        assertThat(pairingCount.get(), is(0));
+    }
+
+    @Test
+    void itShouldRejectSignatureWithOutOfRangeValues() {
+        LnurlAuth lnurlAuth = SimpleLnurlAuth.create(LOGIN_URI, k1Manager.create());
+
+        // structurally valid DER signature, but r and s are larger than the curve order
+        String outOfRange = "00" + "ff".repeat(32);
+        Signature invalidSignature = SimpleSignature.fromHex("3046" + "0221" + outOfRange + "0221" + outOfRange);
+        SignedLnurlAuth forged = SimpleSignedLnurlAuth.create(lnurlAuth, wallet.deriveLinkingPublicKey(LOGIN_URI), invalidSignature);
 
         assertThrows(BadCredentialsException.class, () -> sut.authenticate(new LnurlAuthWalletToken(forged)));
         assertThat(pairingCount.get(), is(0));
