@@ -1,5 +1,6 @@
 package org.tbk.bitcoin.example.payreq.payment;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +16,10 @@ import org.lightningj.lnd.wrapper.SynchronousLndAPI;
 import org.lightningj.lnd.wrapper.ValidationException;
 import org.lightningj.lnd.wrapper.message.*;
 import org.springframework.security.crypto.codec.Hex;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.tbk.bitcoin.example.payreq.common.Network;
 import org.tbk.bitcoin.example.payreq.lnd.CachedLndInfos;
 import org.tbk.bitcoin.example.payreq.order.Order;
@@ -47,6 +51,20 @@ public class PaymentRequestServiceImpl implements PaymentRequestService {
 
     @NonNull
     private final CachedLndInfos lndInfos;
+
+    @NonNull
+    private final PlatformTransactionManager transactionManager;
+
+    private TransactionTemplate transactionTemplate;
+
+    private TransactionTemplate readOnlyTransactionTemplate;
+
+    @PostConstruct
+    void init() {
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.readOnlyTransactionTemplate = new TransactionTemplate(transactionManager);
+        this.readOnlyTransactionTemplate.setReadOnly(true);
+    }
 
     @Override
     public PaymentRequest createOnchainPayment(Order order, Network network, Instant validUntil, int minConfirmations) {
@@ -106,92 +124,142 @@ public class PaymentRequestServiceImpl implements PaymentRequestService {
         return paymentRequests.findById(paymentRequestId);
     }
 
+    /**
+     * Reevaluates a payment request without holding a database connection during the remote call.
+     *
+     * <p>The payment request is read in a short transaction, the remote node (bitcoind or lnd) is queried
+     * outside any transaction, and the result is applied in a second short transaction to a freshly loaded
+     * entity. The application uses a single database connection (SQLite) - holding it while waiting on a
+     * remote node would block every other database access in the meantime.
+     *
+     * <p>If called within an existing transaction, all steps participate in it (as before).
+     *
+     * <p>If the payment request has become final in the meantime (e.g. it has been reevaluated concurrently),
+     * it is returned unchanged.
+     */
     @Override
+    @Transactional(propagation = Propagation.SUPPORTS)
     public PaymentRequest reevaluatePaymentRequestById(PaymentRequest.PaymentRequestId paymentRequestId) {
-        PaymentRequest paymentRequest = findPaymentRequestBy(paymentRequestId).orElseThrow(() -> {
+        PaymentRequest paymentRequest = readOnlyTransactionTemplate.execute(status -> findPaymentRequestByIdOrThrow(paymentRequestId));
+        if (paymentRequest == null || !paymentRequest.isOpen()) {
+            return paymentRequest;
+        }
+
+        Outcome outcome = evaluate(paymentRequest);
+
+        return transactionTemplate.execute(status -> {
+            PaymentRequest current = findPaymentRequestByIdOrThrow(paymentRequestId);
+            if (!current.isOpen()) {
+                log.debug("Payment request {} has become final in the meantime and won't be updated", paymentRequestId.getId());
+                return current;
+            }
+
+            switch (outcome) {
+                case COMPLETED -> current.markCompleted();
+                case EXPIRED -> current.markExpired();
+                case UNCHANGED -> {
+                    return current;
+                }
+            }
+
+            return paymentRequests.save(current);
+        });
+    }
+
+    private PaymentRequest findPaymentRequestByIdOrThrow(PaymentRequest.PaymentRequestId paymentRequestId) {
+        return paymentRequests.findById(paymentRequestId).orElseThrow(() -> {
             String errorMessage = String.format("Payment request not found by id: %s", paymentRequestId);
             return new EntityNotFoundException(errorMessage);
         });
+    }
 
+    private enum Outcome {
+        UNCHANGED,
+        COMPLETED,
+        EXPIRED
+    }
+
+    private Outcome evaluate(PaymentRequest paymentRequest) {
         if (paymentRequest instanceof BitcoinOnchainPaymentRequest onchainPaymentRequest) {
-            return reevaluateOnchainBitcoinPaymentRequest(onchainPaymentRequest);
+            return evaluateOnchainBitcoinPaymentRequest(onchainPaymentRequest);
         }
 
         if (paymentRequest instanceof LndInvoicePaymentRequest lightningPaymentRequest) {
-            return reevaluateLightningPaymentRequest(lightningPaymentRequest);
+            return evaluateLightningPaymentRequest(lightningPaymentRequest);
         }
 
         throw new UnsupportedOperationException("Cannot yet reevaluate payments of type " + paymentRequest.getClass().getSimpleName());
     }
 
-    private PaymentRequest reevaluateOnchainBitcoinPaymentRequest(BitcoinOnchainPaymentRequest onchainPaymentRequest) {
+    private Outcome evaluateOnchainBitcoinPaymentRequest(BitcoinOnchainPaymentRequest onchainPaymentRequest) {
         boolean stillValid = Instant.now().isBefore(onchainPaymentRequest.getValidUntil());
 
         if (!stillValid) {
             log.debug("Onchain payment request {} is expired and won't be reevaluated", onchainPaymentRequest.getId().getId());
-            onchainPaymentRequest.markExpired();
-        } else {
-            Address address = onchainPaymentRequest.toBitcoinjAddress();
-            log.debug("Checking balance of address {} for onchain payment request {}", address, onchainPaymentRequest.getId().getId());
-
-            Coin coinsReceivedByAddress;
-            try {
-                coinsReceivedByAddress = bitcoinClient.getReceivedByAddress(address, onchainPaymentRequest.getMinConfirmations());
-            } catch (IOException e) {
-                throw new RuntimeException("Error while executing 'getReceivedByAddress' via bitcoin api", e);
-            }
-
-            MonetaryAmount expectedAmount = onchainPaymentRequest.getAmount();
-            MonetaryAmount receivedAmount = Money.ofMinor(bitcoin, coinsReceivedByAddress.getValue());
-
-            boolean fullyPaid = receivedAmount.isGreaterThanOrEqualTo(expectedAmount);
-            if (!fullyPaid) {
-                log.debug("Onchain payment request {} has not been paid yet", onchainPaymentRequest.getId().getId());
-            } else {
-                log.info("Marking onchain payment request {} as paid", onchainPaymentRequest.getId().getId());
-                onchainPaymentRequest.markCompleted();
-            }
+            return Outcome.EXPIRED;
         }
 
-        return paymentRequests.save(onchainPaymentRequest);
+        Address address = onchainPaymentRequest.toBitcoinjAddress();
+        log.debug("Checking balance of address {} for onchain payment request {}", address, onchainPaymentRequest.getId().getId());
+
+        Coin coinsReceivedByAddress;
+        try {
+            coinsReceivedByAddress = bitcoinClient.getReceivedByAddress(address, onchainPaymentRequest.getMinConfirmations());
+        } catch (IOException e) {
+            throw new RuntimeException("Error while executing 'getReceivedByAddress' via bitcoin api", e);
+        }
+
+        MonetaryAmount expectedAmount = onchainPaymentRequest.getAmount();
+        MonetaryAmount receivedAmount = Money.ofMinor(bitcoin, coinsReceivedByAddress.getValue());
+
+        boolean fullyPaid = receivedAmount.isGreaterThanOrEqualTo(expectedAmount);
+        if (!fullyPaid) {
+            log.debug("Onchain payment request {} has not been paid yet", onchainPaymentRequest.getId().getId());
+            return Outcome.UNCHANGED;
+        }
+
+        log.info("Marking onchain payment request {} as paid", onchainPaymentRequest.getId().getId());
+        return Outcome.COMPLETED;
     }
 
-    private PaymentRequest reevaluateLightningPaymentRequest(LndInvoicePaymentRequest lightningPaymentRequest) {
+    private Outcome evaluateLightningPaymentRequest(LndInvoicePaymentRequest lightningPaymentRequest) {
         boolean stillValid = Instant.now().isBefore(lightningPaymentRequest.getValidUntil());
 
         if (!stillValid) {
             log.debug("Lightning payment request {} is expired and won't be reevaluated", lightningPaymentRequest.getId().getId());
-            lightningPaymentRequest.markExpired();
-        } else {
-
-            PaymentHash paymentHash = new PaymentHash();
-            paymentHash.setRHash(Hex.decode(lightningPaymentRequest.getRhash()));
-
-            log.debug("Checking balance of invoice {} for lightning payment request {}", lightningPaymentRequest.getRhash(), lightningPaymentRequest.getId().getId());
-            Invoice invoice;
-            try {
-                invoice = lndApi.lookupInvoice(paymentHash);
-            } catch (StatusException | ValidationException e) {
-                throw new RuntimeException("Error while executing 'lookupInvoice' via lnd api", e);
-            }
-
-            if (invoice.getSettled()) {
-                MonetaryAmount expectedAmount = lightningPaymentRequest.getAmount();
-                MonetaryAmount receivedAmount = Money.ofMinor(bitcoin, invoice.getAmtPaidSat());
-
-                boolean fullyPaid = receivedAmount.isGreaterThanOrEqualTo(expectedAmount);
-                if (!fullyPaid) {
-                    log.debug("Lightning payment request {} has not been paid yet", lightningPaymentRequest.getId().getId());
-                } else {
-                    log.info("Marking lightning payment request {} as paid", lightningPaymentRequest.getId().getId());
-                    lightningPaymentRequest.markCompleted();
-                }
-            } else if (invoice.getExpiry() <= 0L) {
-                log.debug("Invoice {} is expired and lightning payment request won't be reevaluated", lightningPaymentRequest.getId().getId());
-                lightningPaymentRequest.markExpired();
-            }
+            return Outcome.EXPIRED;
         }
 
-        return paymentRequests.save(lightningPaymentRequest);
+        PaymentHash paymentHash = new PaymentHash();
+        paymentHash.setRHash(Hex.decode(lightningPaymentRequest.getRhash()));
+
+        log.debug("Checking balance of invoice {} for lightning payment request {}", lightningPaymentRequest.getRhash(), lightningPaymentRequest.getId().getId());
+        Invoice invoice;
+        try {
+            invoice = lndApi.lookupInvoice(paymentHash);
+        } catch (StatusException | ValidationException e) {
+            throw new RuntimeException("Error while executing 'lookupInvoice' via lnd api", e);
+        }
+
+        if (invoice.getSettled()) {
+            MonetaryAmount expectedAmount = lightningPaymentRequest.getAmount();
+            MonetaryAmount receivedAmount = Money.ofMinor(bitcoin, invoice.getAmtPaidSat());
+
+            boolean fullyPaid = receivedAmount.isGreaterThanOrEqualTo(expectedAmount);
+            if (!fullyPaid) {
+                log.debug("Lightning payment request {} has not been paid yet", lightningPaymentRequest.getId().getId());
+                return Outcome.UNCHANGED;
+            }
+
+            log.info("Marking lightning payment request {} as paid", lightningPaymentRequest.getId().getId());
+            return Outcome.COMPLETED;
+        }
+
+        if (invoice.getExpiry() <= 0L) {
+            log.debug("Invoice {} is expired and lightning payment request won't be reevaluated", lightningPaymentRequest.getId().getId());
+            return Outcome.EXPIRED;
+        }
+
+        return Outcome.UNCHANGED;
     }
 }

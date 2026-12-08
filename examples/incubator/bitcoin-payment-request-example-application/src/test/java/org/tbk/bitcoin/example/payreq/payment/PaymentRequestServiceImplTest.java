@@ -1,0 +1,199 @@
+package org.tbk.bitcoin.example.payreq.payment;
+
+import org.bitcoinj.base.Address;
+import org.bitcoinj.base.BitcoinNetwork;
+import org.bitcoinj.base.Coin;
+import org.bitcoinj.base.ScriptType;
+import org.bitcoinj.crypto.ECKey;
+import org.consensusj.bitcoin.jsonrpc.BitcoinClient;
+import org.javamoney.moneta.Money;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.lightningj.lnd.wrapper.SynchronousLndAPI;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.SimpleDriverDataSource;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.tbk.bitcoin.example.payreq.lnd.CachedLndInfos;
+import org.tbk.bitcoin.example.payreq.order.Order;
+
+import javax.sql.DataSource;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.sameInstance;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.*;
+
+/**
+ * Verifies that payment requests are reevaluated without holding a database transaction
+ * (and therefore the single database connection) while waiting on a remote node.
+ */
+@SpringJUnitConfig
+class PaymentRequestServiceImplTest {
+
+    private static final Address ADDRESS = new ECKey().toAddress(ScriptType.P2WPKH, BitcoinNetwork.REGTEST);
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableTransactionManagement
+    static class TestConfig {
+
+        @Bean
+        DataSource dataSource() {
+            return new SimpleDriverDataSource(new org.sqlite.JDBC(), "jdbc:sqlite::memory:");
+        }
+
+        @Bean
+        PlatformTransactionManager transactionManager(DataSource dataSource) {
+            return new DataSourceTransactionManager(dataSource);
+        }
+
+        @Bean
+        BitcoinClient bitcoinClient() {
+            return mock(BitcoinClient.class);
+        }
+
+        @Bean
+        PaymentRequests paymentRequests() {
+            return mock(PaymentRequests.class);
+        }
+
+        @Bean
+        PaymentRequestService paymentRequestService(BitcoinClient bitcoinClient,
+                                                    PaymentRequests paymentRequests,
+                                                    PlatformTransactionManager transactionManager) {
+            return new PaymentRequestServiceImpl(bitcoinClient,
+                    mock(SynchronousLndAPI.class),
+                    paymentRequests,
+                    mock(CachedLndInfos.class),
+                    transactionManager);
+        }
+    }
+
+    @Autowired
+    private PaymentRequestService sut;
+
+    @Autowired
+    private BitcoinClient bitcoinClient;
+
+    @Autowired
+    private PaymentRequests paymentRequests;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @BeforeEach
+    void setUp() {
+        reset(bitcoinClient, paymentRequests);
+        when(paymentRequests.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void itShouldNotHoldTransactionDuringRemoteCall() throws Exception {
+        BitcoinOnchainPaymentRequest paymentRequest = newOnchainPaymentRequest();
+        when(paymentRequests.findById(paymentRequest.getId())).thenReturn(Optional.of(paymentRequest));
+
+        AtomicReference<Boolean> transactionActiveDuringRemoteCall = new AtomicReference<>();
+        when(bitcoinClient.getReceivedByAddress(any(Address.class), anyInt())).thenAnswer(invocation -> {
+            transactionActiveDuringRemoteCall.set(TransactionSynchronizationManager.isActualTransactionActive());
+            return Coin.COIN;
+        });
+
+        AtomicReference<Boolean> transactionActiveDuringSave = new AtomicReference<>();
+        when(paymentRequests.save(any())).thenAnswer(invocation -> {
+            transactionActiveDuringSave.set(TransactionSynchronizationManager.isActualTransactionActive());
+            return invocation.getArgument(0);
+        });
+
+        PaymentRequest result = sut.reevaluatePaymentRequestById(paymentRequest.getId());
+
+        assertThat(result.isCompleted(), is(true));
+        assertThat(transactionActiveDuringRemoteCall.get(), is(false));
+        assertThat(transactionActiveDuringSave.get(), is(true));
+    }
+
+    @Test
+    void itShouldParticipateInExistingTransaction() throws Exception {
+        BitcoinOnchainPaymentRequest paymentRequest = newOnchainPaymentRequest();
+        when(paymentRequests.findById(paymentRequest.getId())).thenReturn(Optional.of(paymentRequest));
+
+        AtomicReference<Boolean> transactionActiveDuringRemoteCall = new AtomicReference<>();
+        when(bitcoinClient.getReceivedByAddress(any(Address.class), anyInt())).thenAnswer(invocation -> {
+            transactionActiveDuringRemoteCall.set(TransactionSynchronizationManager.isActualTransactionActive());
+            return Coin.ZERO;
+        });
+
+        PaymentRequest result = new TransactionTemplate(transactionManager)
+                .execute(status -> sut.reevaluatePaymentRequestById(paymentRequest.getId()));
+
+        assertThat(result.isOpen(), is(true));
+        assertThat(transactionActiveDuringRemoteCall.get(), is(true));
+    }
+
+    @Test
+    void itShouldNotUpdatePaymentRequestThatBecameFinalInTheMeantime() throws Exception {
+        BitcoinOnchainPaymentRequest snapshot = newOnchainPaymentRequest();
+        BitcoinOnchainPaymentRequest current = newOnchainPaymentRequest();
+        current.markExpired();
+
+        when(paymentRequests.findById(snapshot.getId()))
+                .thenReturn(Optional.of(snapshot))
+                .thenReturn(Optional.of(current));
+        when(bitcoinClient.getReceivedByAddress(any(Address.class), anyInt())).thenReturn(Coin.COIN);
+
+        PaymentRequest result = sut.reevaluatePaymentRequestById(snapshot.getId());
+
+        assertThat(result, is(sameInstance(current)));
+        assertThat(result.getStatus(), is(PaymentRequest.Status.EXPIRED));
+        verify(paymentRequests, never()).save(any());
+    }
+
+    @Test
+    void itShouldNotCallRemoteNodeForFinalPaymentRequest() {
+        BitcoinOnchainPaymentRequest paymentRequest = newOnchainPaymentRequest();
+        paymentRequest.markCompleted();
+        when(paymentRequests.findById(paymentRequest.getId())).thenReturn(Optional.of(paymentRequest));
+
+        PaymentRequest result = sut.reevaluatePaymentRequestById(paymentRequest.getId());
+
+        assertThat(result.isCompleted(), is(true));
+        verifyNoInteractions(bitcoinClient);
+        verify(paymentRequests, never()).save(any());
+    }
+
+    @Test
+    void itShouldMarkExpiredPaymentRequestWithoutRemoteCall() {
+        Order order = mockOrder();
+        BitcoinOnchainPaymentRequest paymentRequest = new BitcoinOnchainPaymentRequest(order, Instant.now().minusSeconds(1), ADDRESS, 0);
+        when(paymentRequests.findById(paymentRequest.getId())).thenReturn(Optional.of(paymentRequest));
+
+        PaymentRequest result = sut.reevaluatePaymentRequestById(paymentRequest.getId());
+
+        assertThat(result.getStatus(), is(PaymentRequest.Status.EXPIRED));
+        verifyNoInteractions(bitcoinClient);
+        verify(paymentRequests).save(paymentRequest);
+    }
+
+    private static BitcoinOnchainPaymentRequest newOnchainPaymentRequest() {
+        return new BitcoinOnchainPaymentRequest(mockOrder(), Instant.now().plus(Duration.ofHours(1)), ADDRESS, 0);
+    }
+
+    private static Order mockOrder() {
+        Order order = mock(Order.class);
+        when(order.getId()).thenReturn(Order.OrderId.create());
+        when(order.getPrice()).thenReturn(Money.of(0.001, "BTC"));
+        when(order.getDisplayPrice()).thenReturn("0.001 BTC");
+        return order;
+    }
+}
