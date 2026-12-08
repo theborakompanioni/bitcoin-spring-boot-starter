@@ -32,4 +32,14 @@ public final class SimpleK1Manager implements K1Manager {
     public void invalidate(K1 k1) {
         cache.remove(k1);
     }
+
+    @Override
+    public boolean reserve(K1 k1) {
+        return cache.reserve(k1);
+    }
+
+    @Override
+    public void release(K1 k1) {
+        cache.release(k1);
+    }
 }

@@ -8,6 +8,8 @@ import com.google.common.cache.RemovalListener;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.Duration;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static java.util.Objects.requireNonNull;
 
@@ -22,6 +24,9 @@ public final class InMemoryK1Cache implements K1Cache {
     };
 
     private final Cache<K1, K1> cache;
+
+    // reservations are kept separately: updating a cache entry would extend the lifetime of the k1.
+    private final Set<K1> reserved = ConcurrentHashMap.newKeySet();
 
     public InMemoryK1Cache() {
         this(DEFAULT_LIFETIME, Ticker.systemTicker());
@@ -51,6 +56,27 @@ public final class InMemoryK1Cache implements K1Cache {
 
     @Override
     public void remove(K1 k1) {
+        // remove the k1 before the reservation: otherwise a concurrent `reserve` could succeed in between
         cache.invalidate(k1);
+        reserved.remove(k1);
+    }
+
+    @Override
+    public boolean reserve(K1 k1) {
+        // reserve first, then check presence: a k1 removed by the current holder of a reservation
+        // cannot be reserved again, as it is removed from the cache before its reservation ends.
+        if (!reserved.add(k1)) {
+            return false;
+        }
+        if (!isPresent(k1)) {
+            reserved.remove(k1);
+            return false;
+        }
+        return true;
+    }
+
+    @Override
+    public void release(K1 k1) {
+        reserved.remove(k1);
     }
 }

@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - upgrade: update protobuf from v3.25.9 to v4 (version managed by spring-boot)
 - upgrade: update cln-grpc-client from v24.11.1 to v25.2.0
 - lnurl: k1 values expire 5 minutes after their creation (instead of 5 minutes after their last access)
+- lnurl: `K1Cache` and `K1Manager` have new methods `reserve` and `release`, which must be implemented atomically by caches shared between application instances
 - cln: a user-provided `clnChannel` bean is no longer shut down by the autoconfiguration
 - example: key paths of the electrum shell example must be quoted, e.g. `--path "m/84'/1'/0'/0/0"`
 - upgrade: update consensusj from v0.6.5 to v0.7.0-beta3
@@ -51,7 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - jsonrpc-cache: build each cache from its own specification and apply defaults when unset
 - regtest: use configured `server-timeout` for the regtest miner
 - lnurl: respond with 401 (instead of 500) to wallet requests with signatures that cannot be parsed for verification
-- lnurl: a k1 can only be used in one of multiple concurrent wallet authentication attempts (handled by the same application instance)
+- lnurl: a k1 can only be used in one of multiple concurrent wallet authentication attempts (also across application instances sharing a k1 cache)
 - lnurl: parse lnurl-auth actions case-insensitive for ASCII letters only (e.g. `lin\u212A` is no longer parsed as `link`)
 
 ## [0.16.0] - 2025-04-13

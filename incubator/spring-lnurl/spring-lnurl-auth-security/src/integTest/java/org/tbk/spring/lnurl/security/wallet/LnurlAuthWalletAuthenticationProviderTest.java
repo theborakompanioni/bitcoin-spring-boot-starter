@@ -9,7 +9,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.tbk.lnurl.auth.K1;
-import org.tbk.lnurl.auth.K1Manager;
 import org.tbk.lnurl.auth.Signature;
 import org.tbk.lnurl.auth.LnurlAuth;
 import org.tbk.lnurl.auth.SignedLnurlAuth;
@@ -241,8 +240,10 @@ class LnurlAuthWalletAuthenticationProviderTest {
             Future<Authentication> first = executor.submit(() -> sut.authenticate(new LnurlAuthWalletToken(signed)));
             assertThat("first attempt is pairing", pairingStarted.await(10, TimeUnit.SECONDS), is(true));
 
-            // second attempt while the first one is still in progress
-            assertThrows(BadCredentialsException.class, () -> sut.authenticate(new LnurlAuthWalletToken(signed)));
+            // second attempt while the first one is still in progress - handled by another provider instance
+            // sharing the same k1 manager (like application instances sharing a k1 cache)
+            LnurlAuthWalletAuthenticationProvider otherInstance = new LnurlAuthWalletAuthenticationProvider(k1Manager, pairingService);
+            assertThrows(BadCredentialsException.class, () -> otherInstance.authenticate(new LnurlAuthWalletToken(signed)));
 
             finishPairing.countDown();
             assertThat(first.get(10, TimeUnit.SECONDS).isAuthenticated(), is(true));
@@ -256,34 +257,20 @@ class LnurlAuthWalletAuthenticationProviderTest {
     }
 
     @Test
-    void itShouldRejectAttemptIfK1WasUsedAfterInitialValidation() {
+    void itShouldRejectAttemptIfK1CannotBeReserved() {
         K1 k1 = k1Manager.create();
         SignedLnurlAuth signed = wallet.authorize(SimpleLnurlAuth.create(LOGIN_URI, k1));
 
-        // simulates a concurrent attempt that completed (and invalidated the k1) after this attempt
-        // validated the k1 initially, but before it reserved the k1 for itself
-        AtomicInteger validations = new AtomicInteger();
-        K1Manager usedInBetween = new K1Manager() {
-            @Override
-            public K1 create() {
-                return k1Manager.create();
-            }
+        // e.g. the k1 is reserved by an attempt handled by another application instance
+        assertThat(k1Manager.reserve(k1), is(true));
 
-            @Override
-            public boolean isValid(K1 value) {
-                return validations.incrementAndGet() == 1 && k1Manager.isValid(value);
-            }
-
-            @Override
-            public void invalidate(K1 value) {
-                k1Manager.invalidate(value);
-            }
-        };
-        LnurlAuthWalletAuthenticationProvider provider = new LnurlAuthWalletAuthenticationProvider(usedInBetween, pairingService);
-
-        assertThrows(BadCredentialsException.class, () -> provider.authenticate(new LnurlAuthWalletToken(signed)));
-        assertThat(validations.get(), is(2));
+        assertThrows(BadCredentialsException.class, () -> sut.authenticate(new LnurlAuthWalletToken(signed)));
         assertThat(pairingCount.get(), is(0));
+        assertThat("k1 must stay valid", k1Manager.isValid(k1), is(true));
+
+        k1Manager.release(k1);
+        assertThat(sut.authenticate(new LnurlAuthWalletToken(signed)).isAuthenticated(), is(true));
+        assertThat(pairingCount.get(), is(1));
     }
 
     @Test
