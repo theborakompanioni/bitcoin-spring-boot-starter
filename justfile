@@ -117,30 +117,32 @@ spotbugs:
 lint:
     @./gradlew autoLintGradle --no-parallel
 
-# deploy a snapshot version (e.g. "0.17.0-SNAPSHOT") from this machine to maven central (see deploy.md)
-[group("deployment")]
-deploy-snapshot version *args='':
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if [[ ! "{{version}}" =~ ^[0-9]+\.[0-9]+\.[0-9]+-SNAPSHOT$ ]]; then
-      echo "error: not a snapshot version: '{{version}}' (expected e.g. '0.17.0-SNAPSHOT')" >&2
-      exit 1
-    fi
-    ./gradlew --no-parallel -Prelease.version="{{version}}" \
-      clean assemble -PjavadocEnabled \
-      publishNebulaPublicationToStagingDeployRepository \
-      jreleaserDeploy {{args}}
+# deploy a snapshot to maven central from this machine (see deploy.md), e.g. `just deploy-snapshot 0.17.0-SNAPSHOT`
+[group("release")]
+deploy-snapshot version: (_require-snapshot-version version)
+    @./gradlew --no-parallel -Prelease.version={{version}} clean assemble -PjavadocEnabled publishNebulaPublicationToStagingDeployRepository jreleaserDeploy
 
-# deploy a snapshot version (e.g. "0.17.0-SNAPSHOT") of a pushed branch (default: current branch) via github actions (see deploy.md)
-[group("deployment")]
-deploy-snapshot-github version ref='':
+# deploy a snapshot of a pushed branch (default: current branch) via github actions (see deploy.md), e.g. `just deploy-snapshot-github 0.17.0-SNAPSHOT`
+[group("release")]
+deploy-snapshot-github version branch='': (_require-snapshot-version version)
     #!/usr/bin/env bash
     set -euo pipefail
-    ref="{{ref}}"
-    ref="${ref:-$(git rev-parse --abbrev-ref HEAD)}"
-    if [[ ! "{{version}}" =~ ^[0-9]+\.[0-9]+\.[0-9]+-SNAPSHOT$ ]]; then
-      echo "error: not a snapshot version: '{{version}}' (expected e.g. '0.17.0-SNAPSHOT')" >&2
-      exit 1
-    fi
-    echo "Deploying '{{version}}' from branch '$ref' (as pushed to github) - approve the deployment in the workflow run."
-    gh workflow run deploy.yml --ref "$ref" -f version="{{version}}"
+    branch="{{branch}}"
+    branch="${branch:-$(git rev-parse --abbrev-ref HEAD)}"
+    echo "Deploying '{{version}}' from branch '$branch' (as pushed to github) - approve the deployment in the workflow run."
+    gh workflow run deploy.yml --ref "$branch" -f version="{{version}}"
+
+# verify a deployment without uploading anything, e.g. `just deploy-dry-run 0.17.0`
+[group("release")]
+deploy-dry-run version:
+    @./gradlew --no-parallel -Prelease.version={{version}} clean assemble -PjavadocEnabled publishNebulaPublicationToStagingDeployRepository jreleaserDeploy --dryrun
+
+# install all modules into the local maven repository (~/.m2), e.g. `just install 0.17.0-SNAPSHOT`
+[group("release")]
+install version: (_require-snapshot-version version)
+    @./gradlew -Prelease.version={{version}} publishNebulaPublicationToMavenLocal
+
+# same versions as accepted by the deploy workflow (.github/workflows/deploy.yml)
+_require-snapshot-version version:
+    #!/usr/bin/env bash
+    [[ "{{version}}" =~ ^[0-9]+\.[0-9]+\.[0-9]+-SNAPSHOT$ ]] || { echo "error: not a snapshot version: '{{version}}' (expected e.g. '0.17.0-SNAPSHOT')" >&2; exit 1; }

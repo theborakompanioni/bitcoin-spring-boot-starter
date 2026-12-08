@@ -17,9 +17,9 @@ The deploy job waits for approval in the environment `maven-central`.
 - **Release**: push a release tag, e.g. `git tag 0.17.0 && git push origin 0.17.0`.
   After the deployment has been validated, publish it on https://central.sonatype.com/publishing.
 - **Snapshot**: run the workflow manually ("Actions" → "Deploy" → "Run workflow") on the branch to deploy
-  and enter a snapshot version, e.g. `0.17.0-SNAPSHOT`. No tag is needed.
-  Or with the GitHub CLI: `just deploy-snapshot-github 0.17.0-SNAPSHOT [branch]` (default: current branch, as pushed).
-  Note: GitHub only offers manual runs of workflows that exist on the default branch.
+  and enter a snapshot version, e.g. `0.17.0-SNAPSHOT`, or run `just deploy-snapshot-github 0.17.0-SNAPSHOT [branch]`
+  (requires the GitHub CLI, default: current branch as pushed). No tag is needed.
+  GitHub only offers manual runs of workflows that exist on the default branch.
 
 ### One-time setup
 1. Enable snapshots for the namespace `io.github.theborakompanioni` on https://central.sonatype.com/publishing/namespaces
@@ -35,7 +35,7 @@ The deploy job waits for approval in the environment `maven-central`.
 
 
 ## Locally
-Deploy a snapshot (or `just deploy-snapshot 0.17.0-SNAPSHOT`, append `--dryrun` to verify only):
+Deploy a snapshot:
 ```sh
 ./gradlew --no-parallel -Prelease.version=0.17.0-SNAPSHOT \
     clean assemble -PjavadocEnabled \
@@ -62,6 +62,11 @@ JRELEASER_NEXUS2_USERNAME=<token username>
 JRELEASER_NEXUS2_PASSWORD=<token password>
 ```
 No GitHub token is required: JReleaser neither creates tags nor GitHub releases.
+
+Shortcuts:
+- `just deploy-snapshot 0.17.0-SNAPSHOT`: deploy a snapshot
+- `just deploy-dry-run <version>`: verify a deployment without uploading anything
+- `just install 0.17.0-SNAPSHOT`: install all modules into the local maven repository (`~/.m2`)
 
 
 ## Resources
