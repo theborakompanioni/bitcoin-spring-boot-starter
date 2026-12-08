@@ -52,7 +52,7 @@ class VanityCommand {
             @Option(longName = "address-suffix", defaultValue = "", description = "address suffix") String addressSuffixArg,
             @Option(longName = "network", defaultValue = "mainnet", description = "mainnet|regtest|signet|testnet4") String networkArg,
             @Option(longName = "address-type", defaultValue = "p2wpkh", description = "p2tr|p2wpkh|p2wpkh_p2sh|p2pkh") String addressTypeArg,
-            @Option(longName = "path", defaultValue = "", description = "m/86'/0'/0'/0|m/84'/0'/0'/0|m/49'/0'/0'/0|m/44'/0'/0'/0") String pathArg,
+            @Option(longName = "path", defaultValue = "", description = "key path in quotes, e.g. \"m/86'/0'/0'/0\"|\"m/84'/0'/0'/0\"|\"m/49'/0'/0'/0\"|\"m/44'/0'/0'/0\"") String pathArg,
             @Option(longName = "parallelism", defaultValue = "0", description = "parallelism level (default: # of processors / 2)") int parallelismArg,
             @Option(longName = "timeout", defaultValue = "-1", description = "timeout (e.g. 2s, 2d, default: -1 [no timeout])") String timeoutArg
     ) throws JacksonException {

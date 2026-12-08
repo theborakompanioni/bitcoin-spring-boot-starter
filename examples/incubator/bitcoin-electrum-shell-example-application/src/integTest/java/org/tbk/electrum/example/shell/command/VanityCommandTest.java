@@ -38,7 +38,7 @@ class VanityCommandTest {
     @Test
     void testVanityRegtestPath() throws Exception {
         String command = """
-                vanity --network regtest --path m/84'/1'/2'/3/4
+                vanity --network regtest --path "m/84'/1'/2'/3/4"
                 """;
 
         ShellScreen screen = client.sendCommand(command);
