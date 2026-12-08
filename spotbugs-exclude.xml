@@ -17,6 +17,27 @@
                 can be removed when #600 is merged: https://github.com/spotbugs/spotbugs/pull/1575/files
              -->
             <Bug pattern="RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE"/>
+            <!--
+                'Exceptions in constructors can leave objects partially initialized (Finalizer attacks)':
+                finalization is deprecated for removal (JEP 421) and constructors validating their arguments
+                (e.g. with 'requireNonNull') is the intended design.
+            -->
+            <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+            <!-- coding style rules ('Method intentionally throws RuntimeException', 'Method lists Exception in its throws clause') -->
+            <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"/>
+            <Bug pattern="THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION"/>
+            <!--
+                'May expose internal representation by storing/returning an externally mutable object':
+                almost exclusively false positives for objects passed in via dependency injection (e.g. beans, clients).
+            -->
+            <Bug pattern="EI_EXPOSE_REP"/>
+            <Bug pattern="EI_EXPOSE_REP2"/>
+            <!--
+                'Potential CRLF injection in logs': logged values come almost exclusively from trusted sources
+                (e.g. bitcoin or lightning nodes). Neutralizing log messages is the task of the application's logging
+                configuration (e.g. a JSON encoder or a pattern with '%replace(%msg){...}').
+            -->
+            <Bug pattern="CRLF_INJECTION_LOGS"/>
         </Or>
     </Match>
     <Match>
@@ -27,9 +48,12 @@
             <Bug pattern="ENTITY_LEAK"/>
             <!-- disable 'Spring CSRF protection disabled' warning in example apps -->
             <Bug pattern="SPRING_CSRF_PROTECTION_DISABLED"/>
-            <!-- disable minor 'include CRLF characters into log messages' warning in example apps -->
-            <Bug pattern="CRLF_INJECTION_LOGS"/>
-            <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+            <!-- shell commands of example apps operate on paths given by the local user on purpose -->
+            <Bug pattern="PATH_TRAVERSAL_IN"/>
+            <Bug pattern="PATH_TRAVERSAL_OUT"/>
+            <Bug pattern="WEAK_FILENAMEUTILS"/>
+            <!-- users of example apps authenticate via lnurl-auth: an empty password is required by spring security's 'User' -->
+            <Bug pattern="HARD_CODE_PASSWORD"/>
         </Or>
     </Match>
     <Match>
@@ -47,9 +71,24 @@
 
     <Match>
         <!-- disable some known risks or minor warnings in test classes -->
-        <Class name="~.*Test"/>
-        <!-- disable minor 'include CRLF characters into log messages' warning in test classes -->
-        <Bug pattern="CRLF_INJECTION_LOGS"/>
+        <Or>
+            <Class name="~.*Tests?(\$.*)?"/>
+            <Class name="~.*\.test\..*"/>
+        </Or>
+        <Or>
+            <!-- test data, e.g. passwords of test containers -->
+            <Bug pattern="HARD_CODE_PASSWORD"/>
+            <!-- random test data -->
+            <Bug pattern="DMI_RANDOM_USED_ONLY_ONCE"/>
+            <!-- timing attacks are irrelevant for assertions -->
+            <Bug pattern="UNSAFE_HASH_EQUALS"/>
+            <!-- statements built from trusted, constant test input -->
+            <Bug pattern="SQL_INJECTION_JDBC"/>
+            <Bug pattern="SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE"/>
+            <!-- tests may catch broadly, e.g. to retry or to fail with a meaningful message -->
+            <Bug pattern="REC_CATCH_EXCEPTION"/>
+            <Bug pattern="IMPROPER_UNICODE"/>
+        </Or>
     </Match>
 
     <Match>
@@ -104,4 +143,76 @@
         <Bug pattern="RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT"/>
     </Match>
 
+    <Match>
+        <!--
+            prevents false positives in constructors of domain classes extending org.springframework.data.domain.AbstractAggregateRoot:
+            'Overridable method registerEvent(Object)/getId() is called from constructor'
+        -->
+        <Package name="~org\.tbk\..*\.example\..*"/>
+        <Method name="&lt;init&gt;"/>
+        <Bug pattern="MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR"/>
+    </Match>
+
+    <Match>
+        <!-- spring security filters are configured in their constructors with (overridable) setters by design -->
+        <Class name="~org\.tbk\.spring\.lnurl\.security\..*Filter"/>
+        <Method name="&lt;init&gt;"/>
+        <Bug pattern="MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR"/>
+    </Match>
+
+    <Match>
+        <!-- 'validate' is a hook for subclasses on purpose: it must be called before the (immutable) data is assigned -->
+        <Class name="org.tbk.lnurl.simple.auth.AbstractByteArrayView"/>
+        <Method name="&lt;init&gt;"/>
+        <Bug pattern="MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR"/>
+    </Match>
+
+    <Match>
+        <!--
+            wallet tokens are never stored in a session (session creation is disabled for wallet requests),
+            hence the field does not need to be serializable.
+        -->
+        <Class name="org.tbk.spring.lnurl.security.wallet.LnurlAuthWalletToken"/>
+        <Field name="auth"/>
+        <Bug pattern="SE_BAD_FIELD"/>
+    </Match>
+
+    <Match>
+        <!--
+            JPA entities need a no-args constructor (which initializes final fields with null), hence ids of
+            entities are reported as possibly null, although they are never null for persisted entities.
+        -->
+        <Class name="org.tbk.bitcoin.example.payreq.payment.PaymentRequestServiceImpl"/>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+    </Match>
+
+    <Match>
+        <!-- lnurl-auth actions are ASCII constants: parsing them case-insensitively is intended -->
+        <Class name="org.tbk.lnurl.auth.LnurlAuth$Action"/>
+        <Method name="lambda$parse$0"/>
+        <Bug pattern="IMPROPER_UNICODE"/>
+    </Match>
+
+    <Match>
+        <!--
+            mirrors spring security's DefaultLoginPageGeneratingFilter: the query string is only compared with
+            the configured urls, and the filter is only applied in http servlet filter chains.
+        -->
+        <Class name="org.tbk.spring.lnurl.security.ui.LnurlAuthLoginPageGeneratingFilter"/>
+        <Or>
+            <Bug pattern="SERVLET_QUERY_STRING"/>
+            <Bug pattern="BC_UNCONFIRMED_CAST"/>
+        </Or>
+    </Match>
+
+    <Match>
+        <!-- the 'Accept' header is only used to decide the response format (content negotiation) -->
+        <Class name="org.tbk.spring.lnurl.security.session.LnurlAuthSessionRedirectStrategy"/>
+        <Bug pattern="SERVLET_HEADER"/>
+    </Match>
+    <Match>
+        <!-- 'getTxid' (GetTransactionParams) vs. 'getTxId' (OnchainHistoryResponse): renaming would break the public api -->
+        <Class name="org.tbk.electrum.rpc.command.GetTransactionParams"/>
+        <Bug pattern="NM_CONFUSING"/>
+    </Match>
 </FindBugsFilter>
