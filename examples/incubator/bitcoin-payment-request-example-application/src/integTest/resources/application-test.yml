@@ -10,5 +10,8 @@ server.compression.enabled: true
 management.server.port: 9001
 
 spring.datasource.url: 'jdbc:sqlite::memory:'
+# an in-memory database only lives as long as its connection: never retire the (single) pooled connection,
+# otherwise a test context living longer than `max-lifetime` continues on a new, empty database.
+spring.datasource.hikari.max-lifetime: 0
 
 

@@ -92,6 +92,15 @@ class PaymentRequestServiceConnectionTest {
     private PaymentRequestService sut;
 
     @Test
+    void itShouldNeverRetireTheConnectionToTheInMemoryDatabase() throws Exception {
+        // an in-memory database lives only as long as its connection - a retired connection
+        // would be replaced with one to a new, empty database.
+        HikariDataSource hikariDataSource = dataSource.unwrap(HikariDataSource.class);
+        assertThat(hikariDataSource.getJdbcUrl(), is("jdbc:sqlite::memory:"));
+        assertThat(hikariDataSource.getMaxLifetime(), is(0L));
+    }
+
+    @Test
     void itShouldNotHoldDatabaseConnectionDuringRemoteCall() throws Exception {
         HikariDataSource hikariDataSource = dataSource.unwrap(HikariDataSource.class);
         assertThat(hikariDataSource.getMaximumPoolSize(), is(1));
