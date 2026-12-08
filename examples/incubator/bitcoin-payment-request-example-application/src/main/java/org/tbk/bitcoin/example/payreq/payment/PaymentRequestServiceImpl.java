@@ -145,6 +145,9 @@ public class PaymentRequestServiceImpl implements PaymentRequestService {
             return paymentRequest;
         }
 
+        // invariant: do not access the database (e.g. lazy loading, shared EntityManager) outside the
+        // transaction templates - otherwise resources might be bound for the remote call. Note: Repository
+        // calls are fine, as they run (and release the connection) in a transaction of their own.
         Outcome outcome = evaluate(paymentRequest);
 
         return transactionTemplate.execute(status -> {

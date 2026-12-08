@@ -5,11 +5,14 @@ import org.bitcoinj.base.BitcoinNetwork;
 import org.bitcoinj.base.Coin;
 import org.bitcoinj.base.ScriptType;
 import org.bitcoinj.crypto.ECKey;
+import org.bitcoinj.params.RegTestParams;
 import org.consensusj.bitcoin.jsonrpc.BitcoinClient;
 import org.javamoney.moneta.Money;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.lightningj.lnd.wrapper.SynchronousLndAPI;
+import org.lightningj.lnd.wrapper.message.Invoice;
+import org.lightningj.lnd.wrapper.message.PaymentHash;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -65,16 +68,22 @@ class PaymentRequestServiceImplTest {
         }
 
         @Bean
+        SynchronousLndAPI lndApi() {
+            return mock(SynchronousLndAPI.class);
+        }
+
+        @Bean
         PaymentRequests paymentRequests() {
             return mock(PaymentRequests.class);
         }
 
         @Bean
         PaymentRequestService paymentRequestService(BitcoinClient bitcoinClient,
+                                                    SynchronousLndAPI lndApi,
                                                     PaymentRequests paymentRequests,
                                                     PlatformTransactionManager transactionManager) {
             return new PaymentRequestServiceImpl(bitcoinClient,
-                    mock(SynchronousLndAPI.class),
+                    lndApi,
                     paymentRequests,
                     mock(CachedLndInfos.class),
                     transactionManager);
@@ -88,6 +97,9 @@ class PaymentRequestServiceImplTest {
     private BitcoinClient bitcoinClient;
 
     @Autowired
+    private SynchronousLndAPI lndApi;
+
+    @Autowired
     private PaymentRequests paymentRequests;
 
     @Autowired
@@ -95,7 +107,7 @@ class PaymentRequestServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        reset(bitcoinClient, paymentRequests);
+        reset(bitcoinClient, lndApi, paymentRequests);
         when(paymentRequests.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -183,6 +195,51 @@ class PaymentRequestServiceImplTest {
         assertThat(result.getStatus(), is(PaymentRequest.Status.EXPIRED));
         verifyNoInteractions(bitcoinClient);
         verify(paymentRequests).save(paymentRequest);
+    }
+
+    @Test
+    void itShouldCompleteFullyPaidLightningPaymentRequest() throws Exception {
+        assertThat(reevaluateLightningPaymentRequest(settledInvoice(100_000L)).getStatus(), is(PaymentRequest.Status.COMPLETED));
+    }
+
+    @Test
+    void itShouldNotCompleteUnderpaidLightningPaymentRequest() throws Exception {
+        assertThat(reevaluateLightningPaymentRequest(settledInvoice(99_999L)).getStatus(), is(PaymentRequest.Status.PAYMENT_EXPECTED));
+    }
+
+    @Test
+    void itShouldExpireLightningPaymentRequestOfExpiredInvoice() throws Exception {
+        Invoice invoice = new Invoice();
+        invoice.setSettled(false);
+        invoice.setExpiry(0L);
+
+        assertThat(reevaluateLightningPaymentRequest(invoice).getStatus(), is(PaymentRequest.Status.EXPIRED));
+    }
+
+    @Test
+    void itShouldKeepLightningPaymentRequestOfOpenInvoice() throws Exception {
+        Invoice invoice = new Invoice();
+        invoice.setSettled(false);
+        invoice.setExpiry(3600L);
+
+        assertThat(reevaluateLightningPaymentRequest(invoice).getStatus(), is(PaymentRequest.Status.PAYMENT_EXPECTED));
+    }
+
+    private PaymentRequest reevaluateLightningPaymentRequest(Invoice invoice) throws Exception {
+        // price of the mocked order is 0.001 BTC (100_000 sat)
+        LndInvoicePaymentRequest paymentRequest = new LndInvoicePaymentRequest(mockOrder(), Instant.now().plus(Duration.ofHours(1)),
+                RegTestParams.get(), "lnbcrt1test", new byte[32]);
+        when(paymentRequests.findById(paymentRequest.getId())).thenReturn(Optional.of(paymentRequest));
+        when(lndApi.lookupInvoice(any(PaymentHash.class))).thenReturn(invoice);
+
+        return sut.reevaluatePaymentRequestById(paymentRequest.getId());
+    }
+
+    private static Invoice settledInvoice(long amountPaidSat) {
+        Invoice invoice = new Invoice();
+        invoice.setSettled(true);
+        invoice.setAmtPaidSat(amountPaidSat);
+        return invoice;
     }
 
     private static BitcoinOnchainPaymentRequest newOnchainPaymentRequest() {
