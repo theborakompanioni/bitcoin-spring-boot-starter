@@ -69,7 +69,7 @@ public class BitcoinRegtestMiningAutoConfiguration {
     RegtestMiner regtestMiner(BitcoinClient bitcoinJsonRpcClient,
                               CoinbaseRewardAddressSupplier coinbaseRewardAddressSupplier) {
         Duration serverTimeout = properties.getServerTimeout();
-        return new RegtestMinerImpl(bitcoinJsonRpcClient, coinbaseRewardAddressSupplier);
+        return new RegtestMinerImpl(bitcoinJsonRpcClient, coinbaseRewardAddressSupplier, serverTimeout);
     }
 
     @Bean("regtestMinerScheduler")

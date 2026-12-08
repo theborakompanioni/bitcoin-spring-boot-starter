@@ -17,7 +17,7 @@ dependencies {
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
     testImplementation project(':bitcoin-jsonrpc-client:bitcoin-jsonrpc-client-core')
-    testImplementation project(':bitcoin-jsonrpc-client:bitcoin-jsonrpc-client-core')
+    testImplementation project(':bitcoin-regtest:bitcoin-regtest-core')
 
     integTestImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 }
