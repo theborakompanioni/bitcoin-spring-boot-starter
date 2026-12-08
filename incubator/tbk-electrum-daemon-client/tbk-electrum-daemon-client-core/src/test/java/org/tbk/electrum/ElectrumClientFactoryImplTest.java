@@ -43,4 +43,12 @@ class ElectrumClientFactoryImplTest {
         assertThrows(IllegalArgumentException.class, () -> new ElectrumClientFactoryImpl(Duration.ofNanos(999_999)));
         assertThrows(IllegalArgumentException.class, () -> new ElectrumClientFactoryImpl(Duration.ofSeconds(-1)));
     }
+
+    @Test
+    void itShouldRejectConnectTimeoutExceedingIntegerMillis() {
+        assertThrows(IllegalArgumentException.class, () -> new ElectrumClientFactoryImpl(Duration.ofMillis(Integer.MAX_VALUE + 1L)));
+
+        ElectrumClientFactoryImpl sut = new ElectrumClientFactoryImpl(Duration.ofMillis(Integer.MAX_VALUE));
+        assertThat(sut.requestConfig().getConnectTimeout(), is(Integer.MAX_VALUE));
+    }
 }

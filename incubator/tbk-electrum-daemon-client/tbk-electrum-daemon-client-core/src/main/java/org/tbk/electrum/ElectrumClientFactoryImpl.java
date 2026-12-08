@@ -44,6 +44,7 @@ public class ElectrumClientFactoryImpl implements ElectrumClientFactory {
         this.connectTimeout = requireNonNull(connectTimeout);
         // a value of 0 milliseconds would be interpreted as "infinite" by the http client
         checkArgument(connectTimeout.toMillis() >= 1, "'connectTimeout' must be at least 1 millisecond");
+        checkArgument(connectTimeout.toMillis() <= Integer.MAX_VALUE, "'connectTimeout' must not exceed %s milliseconds", Integer.MAX_VALUE);
     }
 
     @Override
