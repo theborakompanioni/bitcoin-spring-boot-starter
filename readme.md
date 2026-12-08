@@ -144,11 +144,11 @@ Be aware this might take several minutes to complete (>= 10 minutes).
 Gradle is used for checksum and signature verification of dependencies.
 
 ```shell script
-# write metadata for dependency verification
-./gradlew --write-verification-metadata pgp,sha256 --export-keys
-# update buildscript dependency locks
-./gradlew dependencies --write-locks
+# update dependency locks and metadata for dependency verification
+./gradle/update-dependency-metadata.sh
 ```
+The script only adds keys to `gradle/verification-keyring.keys` that are referenced by `gradle/verification-metadata.xml`,
+as `--export-keys` exports all keys of the local Gradle cache (including keys of unrelated projects).
 
 See Gradle Userguides [Verifying dependencies](https://docs.gradle.org/current/userguide/dependency_verification.html)
 and [Locking dependency versions](https://docs.gradle.org/current/userguide/dependency_locking.html)
