@@ -4,6 +4,7 @@ import fr.acinq.bitcoin.ByteVector64;
 import fr.acinq.bitcoin.Crypto;
 import fr.acinq.bitcoin.PublicKey;
 import fr.acinq.secp256k1.Secp256k1;
+import fr.acinq.secp256k1.Secp256k1Exception;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationServiceException;
@@ -29,7 +30,9 @@ public class LnurlAuthWalletAuthenticationProvider extends AbstractTokenAuthenti
     @NonNull
     private final LnurlAuthUserPairingService lnurlAuthUserPairingService;
 
-    // k1 values of verified authentication attempts that are currently being processed
+    // k1 values of verified authentication attempts that are currently being processed.
+    // Note: only guards against concurrent attempts handled by this instance - a k1 cache shared by multiple
+    // application instances would additionally require an atomic "use once" operation.
     private final Set<K1> k1InProgress = ConcurrentHashMap.newKeySet();
 
     @Override
@@ -105,8 +108,9 @@ public class LnurlAuthWalletAuthenticationProvider extends AbstractTokenAuthenti
             PublicKey rawKey = PublicKey.fromHex(linkingKey.toHex());
 
             return Crypto.verifySignature(rawK1, rawSigVector, rawKey);
-        } catch (RuntimeException e) {
-            // e.g. a signature that cannot be parsed by secp256k1 - must be handled like an invalid signature
+        } catch (Secp256k1Exception | IllegalArgumentException e) {
+            // e.g. a signature that cannot be parsed by secp256k1 - must be handled like an invalid signature.
+            // other errors (e.g. the native secp256k1 library cannot be loaded) are not caught on purpose.
             return false;
         }
     }

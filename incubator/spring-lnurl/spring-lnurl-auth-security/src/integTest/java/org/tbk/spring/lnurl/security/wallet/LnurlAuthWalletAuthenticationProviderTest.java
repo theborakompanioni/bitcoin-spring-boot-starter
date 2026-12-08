@@ -9,6 +9,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.tbk.lnurl.auth.K1;
+import org.tbk.lnurl.auth.K1Manager;
 import org.tbk.lnurl.auth.Signature;
 import org.tbk.lnurl.auth.LnurlAuth;
 import org.tbk.lnurl.auth.SignedLnurlAuth;
@@ -58,6 +59,8 @@ class LnurlAuthWalletAuthenticationProviderTest {
 
     private Runnable pairingHook;
 
+    private LnurlAuthUserPairingService pairingService;
+
     private LnurlAuthWalletAuthenticationProvider sut;
 
     @BeforeEach
@@ -67,7 +70,7 @@ class LnurlAuthWalletAuthenticationProviderTest {
         pairingHook = () -> {
         };
 
-        LnurlAuthUserPairingService pairingService = new LnurlAuthUserPairingService() {
+        pairingService = new LnurlAuthUserPairingService() {
             @Override
             public UserDetails pairUserWithK1(SignedLnurlAuth auth) {
                 pairingCount.incrementAndGet();
@@ -253,7 +256,38 @@ class LnurlAuthWalletAuthenticationProviderTest {
     }
 
     @Test
-    void itShouldAllowNewAttemptAfterConcurrentAttemptFailed() {
+    void itShouldRejectAttemptIfK1WasUsedAfterInitialValidation() {
+        K1 k1 = k1Manager.create();
+        SignedLnurlAuth signed = wallet.authorize(SimpleLnurlAuth.create(LOGIN_URI, k1));
+
+        // simulates a concurrent attempt that completed (and invalidated the k1) after this attempt
+        // validated the k1 initially, but before it reserved the k1 for itself
+        AtomicInteger validations = new AtomicInteger();
+        K1Manager usedInBetween = new K1Manager() {
+            @Override
+            public K1 create() {
+                return k1Manager.create();
+            }
+
+            @Override
+            public boolean isValid(K1 value) {
+                return validations.incrementAndGet() == 1 && k1Manager.isValid(value);
+            }
+
+            @Override
+            public void invalidate(K1 value) {
+                k1Manager.invalidate(value);
+            }
+        };
+        LnurlAuthWalletAuthenticationProvider provider = new LnurlAuthWalletAuthenticationProvider(usedInBetween, pairingService);
+
+        assertThrows(BadCredentialsException.class, () -> provider.authenticate(new LnurlAuthWalletToken(signed)));
+        assertThat(validations.get(), is(2));
+        assertThat(pairingCount.get(), is(0));
+    }
+
+    @Test
+    void itShouldAllowNewAttemptAfterFailedAttempt() {
         K1 k1 = k1Manager.create();
         SignedLnurlAuth signed = wallet.authorize(SimpleLnurlAuth.create(LOGIN_URI, k1));
         pairingError = new IllegalStateException("Simulated error");
