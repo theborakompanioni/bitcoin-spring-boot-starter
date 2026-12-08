@@ -99,6 +99,10 @@ jobs:
           validate-wrappers: true
           cache-read-only: ${{ github.ref != 'refs/heads/master' && github.ref != 'refs/heads/devel' }}
 
+      - name: Pull Docker Images
+        # tests run in parallel and would pull images concurrently, which can fail inside docker
+        run: ./.github/pull-test-images.sh
+
       - name: Unit Test
         run: ./gradlew test ${RELEASE_VERSION:+"-Prelease.version=$RELEASE_VERSION"}
 
@@ -135,6 +139,10 @@ jobs:
           # validate the gradle wrapper jar before it is executed (default, but stated explicitly as it is security relevant)
           validate-wrappers: true
           cache-read-only: ${{ github.ref != 'refs/heads/master' && github.ref != 'refs/heads/devel' }}
+
+      - name: Pull Docker Images
+        # tests run in parallel and would pull images concurrently, which can fail inside docker
+        run: ./.github/pull-test-images.sh
 
       # container based tests are run with fewer workers, as too many containers in parallel cause timeouts
       - name: Testcontainer Test
