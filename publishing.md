@@ -68,6 +68,6 @@ Publishing on JitPack is done by creating a GitHub Release.
 - Nebula Publishing Plugin: https://github.com/nebula-plugins/nebula-publishing-plugin
 - Maven Central Publish Guide: https://central.sonatype.org/publish/publish-portal-ossrh-staging-api/
 - Maven Central Release Guide: https://central.sonatype.org/publish/release/
-- Central OSSRH Nexus Repository: https://s01.oss.sonatype.org/
+- Central Publisher Portal: https://central.sonatype.com/publishing
 - Jitpack: https://jitpack.io/docs/#publishing-on-jitpack
 - https://discuss.gradle.org/t/how-to-publish-artifacts-signatures-asc-files-using-maven-publish-plugin/7422/24
