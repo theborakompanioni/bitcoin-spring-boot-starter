@@ -6,6 +6,7 @@ import org.springframework.security.authentication.AuthenticationServiceExceptio
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.tbk.lnurl.auth.K1;
@@ -19,13 +20,19 @@ import org.tbk.lnurl.simple.auth.SimpleSignedLnurlAuth;
 import org.tbk.lnurl.test.SimpleLnurlWallet;
 import org.tbk.spring.lnurl.security.userdetails.LnurlAuthUserPairingService;
 
+import java.io.ByteArrayOutputStream;
+import java.math.BigInteger;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -145,6 +152,60 @@ class LnurlAuthWalletAuthenticationProviderTest {
         assertThat(pairingCount.get(), is(0));
     }
 
+    /*
+     * The following tests pin the behavior for signature encodings a wallet might send. Signature parsing and
+     * verification is done by external libraries (secp256k1-kmp, bitcoin-kmp) - these tests make sure that
+     * library updates do not silently change which signatures are accepted.
+     */
+
+    @Test
+    void itShouldRejectHighSSignature() {
+        // (r, s) and (r, n - s) are both valid ECDSA signatures, but only the "low-S" variant is accepted
+        LnurlAuth lnurlAuth = SimpleLnurlAuth.create(LOGIN_URI, k1Manager.create());
+        SignedLnurlAuth signed = wallet.authorize(lnurlAuth);
+
+        BigInteger[] rs = decodeDer(signed.getSignature().toArray());
+        BigInteger highS = CURVE_ORDER.subtract(rs[1]);
+        assertThat("precondition: wallet signs with low-S", rs[1].compareTo(CURVE_ORDER.shiftRight(1)) <= 0, is(true));
+
+        Signature highSSignature = SimpleSignature.fromHex(HexFormat.of().formatHex(encodeDer(rs[0], highS, false)));
+        SignedLnurlAuth highSSigned = SimpleSignedLnurlAuth.create(lnurlAuth, signed.getLinkingKey(), highSSignature);
+
+        assertThrows(BadCredentialsException.class, () -> sut.authenticate(new LnurlAuthWalletToken(highSSigned)));
+        assertThat(pairingCount.get(), is(0));
+    }
+
+    @Test
+    void itShouldNotAuthenticateSignatureWithTrailingSighashByte() {
+        // Note: `SimpleSignature` accepts a trailing sighash byte, but verification fails with an exception
+        // that is not an `AuthenticationException` (hence, not handled as failed authentication).
+        LnurlAuth lnurlAuth = SimpleLnurlAuth.create(LOGIN_URI, k1Manager.create());
+        SignedLnurlAuth signed = wallet.authorize(lnurlAuth);
+
+        byte[] der = signed.getSignature().toArray();
+        byte[] withSighash = Arrays.copyOf(der, der.length + 1);
+        withSighash[der.length] = 0x01; // SIGHASH_ALL
+
+        Signature signature = SimpleSignature.fromHex(HexFormat.of().formatHex(withSighash));
+        SignedLnurlAuth signedWithSighash = SimpleSignedLnurlAuth.create(lnurlAuth, signed.getLinkingKey(), signature);
+
+        RuntimeException e = assertThrows(RuntimeException.class, () -> sut.authenticate(new LnurlAuthWalletToken(signedWithSighash)));
+        assertThat(e, not(instanceOf(AuthenticationException.class)));
+        assertThat(pairingCount.get(), is(0));
+    }
+
+    @Test
+    void itShouldRejectNonMinimalDerEncoding() {
+        LnurlAuth lnurlAuth = SimpleLnurlAuth.create(LOGIN_URI, k1Manager.create());
+        SignedLnurlAuth signed = wallet.authorize(lnurlAuth);
+
+        BigInteger[] rs = decodeDer(signed.getSignature().toArray());
+        String nonMinimal = HexFormat.of().formatHex(encodeDer(rs[0], rs[1], true));
+
+        // strict DER (BIP66) requires minimal integer encodings
+        assertThrows(IllegalArgumentException.class, () -> SimpleSignature.fromHex(nonMinimal));
+    }
+
     @Test
     void itShouldNotInvalidateK1IfPairingFails() {
         K1 k1 = k1Manager.create();
@@ -161,5 +222,37 @@ class LnurlAuthWalletAuthenticationProviderTest {
         SignedLnurlAuth signed = wallet.authorize(SimpleLnurlAuth.create(LOGIN_URI, k1Manager.create()));
 
         assertThrows(DisabledException.class, () -> sut.authenticate(new LnurlAuthWalletToken(signed)));
+    }
+
+    private static final BigInteger CURVE_ORDER =
+            new BigInteger("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141", 16);
+
+    private static BigInteger[] decodeDer(byte[] der) {
+        int rLength = der[3];
+        byte[] r = Arrays.copyOfRange(der, 4, 4 + rLength);
+        int sLength = der[5 + rLength];
+        byte[] s = Arrays.copyOfRange(der, 6 + rLength, 6 + rLength + sLength);
+        return new BigInteger[]{new BigInteger(1, r), new BigInteger(1, s)};
+    }
+
+    private static byte[] encodeDer(BigInteger r, BigInteger s, boolean padR) {
+        byte[] rBytes = r.toByteArray(); // minimal two's complement encoding (incl. leading zero if needed)
+        if (padR) {
+            byte[] padded = new byte[rBytes.length + 1];
+            System.arraycopy(rBytes, 0, padded, 1, rBytes.length);
+            rBytes = padded;
+        }
+        byte[] sBytes = s.toByteArray();
+
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        buffer.write(0x30);
+        buffer.write(2 + rBytes.length + 2 + sBytes.length);
+        buffer.write(0x02);
+        buffer.write(rBytes.length);
+        buffer.writeBytes(rBytes);
+        buffer.write(0x02);
+        buffer.write(sBytes.length);
+        buffer.writeBytes(sBytes);
+        return buffer.toByteArray();
     }
 }
