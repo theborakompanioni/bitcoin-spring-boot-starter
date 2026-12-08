@@ -11,6 +11,9 @@ server.servlet.session.cookie.name: 'LNURL_AUTH_TEST_JSESSIONID'
 management.server.port: 9001
 
 spring.datasource.url: 'jdbc:sqlite::memory:'
+# an in-memory database lives only as long as its connection: never retire it,
+# otherwise it would be replaced with a connection to a new, empty database.
+spring.datasource.hikari.max-lifetime: 0
 
 app:
   lnurl-auth-base-url: http://localhost:8080
