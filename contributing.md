@@ -121,8 +121,11 @@ included in the project:
    git checkout -b <topic-branch-name>
    ```
 
-4. Run all tests before committing.
+4. Run all tests before committing. Building requires JDK 25 (see [.sdkmanrc](.sdkmanrc)),
+   the published artifacts remain compatible with Java 21.
    ```shell script
+   # optional: install and use the JDK from .sdkmanrc via SDKMAN!
+   sdk env install
    ./gradlew check
    ```
    
