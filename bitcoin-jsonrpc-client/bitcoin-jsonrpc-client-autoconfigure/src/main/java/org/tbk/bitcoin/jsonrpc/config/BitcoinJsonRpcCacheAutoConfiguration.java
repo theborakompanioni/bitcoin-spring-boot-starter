@@ -3,7 +3,6 @@ package org.tbk.bitcoin.jsonrpc.config;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import lombok.Builder;
 import lombok.NonNull;
 import org.bitcoinj.core.Block;
@@ -124,11 +123,6 @@ public class BitcoinJsonRpcCacheAutoConfiguration {
     }
 
     @Builder
-    @SuppressFBWarnings(value = {
-            "CT_CONSTRUCTOR_THROW",
-            "EI_EXPOSE_REP",
-            "EI_EXPOSE_REP2"
-    }, justification = "on purpose - it's a facade")
     public static class SimpleCacheFacade implements CacheFacade {
         @NonNull
         private final TransactionCache transactionCache;

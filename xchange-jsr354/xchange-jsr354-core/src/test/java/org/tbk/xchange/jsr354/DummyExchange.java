@@ -1,7 +1,6 @@
 package org.tbk.xchange.jsr354;
 
 import org.knowm.xchange.BaseExchange;
-import org.knowm.xchange.Exchange;
 import org.knowm.xchange.ExchangeSpecification;
 import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.dto.marketdata.Ticker;
@@ -15,7 +14,7 @@ import si.mazi.rescu.SynchronizedValueFactory;
 import java.math.BigDecimal;
 import java.util.Date;
 
-public class DummyExchange extends BaseExchange implements Exchange {
+public class DummyExchange extends BaseExchange {
     private final SynchronizedValueFactory<Long> nonceFactory = new LongValueFactory();
 
     @Override

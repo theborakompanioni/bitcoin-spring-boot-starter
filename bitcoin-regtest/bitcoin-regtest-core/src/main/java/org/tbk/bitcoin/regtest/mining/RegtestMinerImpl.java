@@ -1,7 +1,6 @@
 package org.tbk.bitcoin.regtest.mining;
 
 import com.google.common.collect.Lists;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import lombok.extern.slf4j.Slf4j;
 import org.bitcoinj.base.Address;
 import org.bitcoinj.base.Sha256Hash;
@@ -25,12 +24,10 @@ public final class RegtestMinerImpl implements RegtestMiner {
         this(client, new RegtestEaterAddressSupplier());
     }
 
-    @SuppressFBWarnings(value = "EI_EXPOSE_REP2", justification = "class from external dependency")
     public RegtestMinerImpl(BitcoinClient client, CoinbaseRewardAddressSupplier coinbaseRewardAddressSupplier) {
         this(client, coinbaseRewardAddressSupplier, DEFAULT_SERVER_TIMEOUT);
     }
 
-    @SuppressFBWarnings(value = "EI_EXPOSE_REP2", justification = "class from external dependency")
     public RegtestMinerImpl(BitcoinClient client,
                             CoinbaseRewardAddressSupplier coinbaseRewardAddressSupplier,
                             Duration serverTimeout) {

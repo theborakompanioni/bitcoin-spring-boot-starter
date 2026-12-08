@@ -57,7 +57,7 @@ public class SpringJsr354AutoConfiguration {
             for (ServiceProvider sp : ServiceLoader.load(ServiceProvider.class, Monetary.class.getClassLoader())) {
                 return Optional.of(sp);
             }
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             log.warn("No ServiceProvider loaded, using no delegate.");
         }
         return Optional.empty();

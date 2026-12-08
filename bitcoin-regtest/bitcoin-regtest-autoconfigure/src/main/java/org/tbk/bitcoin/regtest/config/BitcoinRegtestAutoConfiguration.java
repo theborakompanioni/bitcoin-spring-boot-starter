@@ -14,10 +14,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.tbk.bitcoin.jsonrpc.BitcoinJsonRpcClientFactory;
-import org.tbk.bitcoin.jsonrpc.config.BitcoinJsonRpcClientAutoConfigProperties;
 import org.tbk.bitcoin.jsonrpc.config.BitcoinJsonRpcClientAutoConfiguration;
-
-import static java.util.Objects.requireNonNull;
 
 @AutoConfiguration
 @EnableConfigurationProperties(BitcoinRegtestAutoConfigProperties.class)
@@ -25,12 +22,6 @@ import static java.util.Objects.requireNonNull;
 @AutoConfigureAfter(BitcoinJsonRpcClientAutoConfiguration.class)
 @ConditionalOnProperty(value = "org.tbk.bitcoin.regtest.enabled", havingValue = "true")
 public class BitcoinRegtestAutoConfiguration {
-
-    private final BitcoinJsonRpcClientAutoConfigProperties properties;
-
-    public BitcoinRegtestAutoConfiguration(BitcoinJsonRpcClientAutoConfigProperties properties) {
-        this.properties = requireNonNull(properties);
-    }
 
     @Primary
     @Bean

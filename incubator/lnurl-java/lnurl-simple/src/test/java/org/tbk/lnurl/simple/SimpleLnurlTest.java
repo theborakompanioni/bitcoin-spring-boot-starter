@@ -3,6 +3,7 @@ package org.tbk.lnurl.simple;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
+import java.util.Locale;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalToIgnoringCase;
@@ -30,6 +31,6 @@ class SimpleLnurlTest {
         URI uri = URI.create(url);
         SimpleLnurl lnurl = SimpleLnurl.fromUri(uri);
 
-        assertThat(lnurl.toLnurlString().toUpperCase(), is(expectedBech32lnurl));
+        assertThat(lnurl.toLnurlString().toUpperCase(Locale.ROOT), is(expectedBech32lnurl));
     }
 }

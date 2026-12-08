@@ -59,7 +59,7 @@ public class TorContainerExampleApplication {
 
             String body = EntityUtils.toString(rsp.getEntity(), StandardCharsets.UTF_8);
 
-            boolean containsErrorPhrase = body.toLowerCase().contains(errorPhraseIgnoreCase.toLowerCase());
+            boolean containsErrorPhrase = body.toLowerCase(Locale.ROOT).contains(errorPhraseIgnoreCase.toLowerCase(Locale.ROOT));
             boolean containsSuccessPhrase = body.contains(successPhrase);
 
             boolean torEnabled = containsSuccessPhrase && !containsErrorPhrase;

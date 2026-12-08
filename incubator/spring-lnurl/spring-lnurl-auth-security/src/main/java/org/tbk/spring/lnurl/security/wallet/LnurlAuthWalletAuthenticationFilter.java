@@ -1,6 +1,5 @@
 package org.tbk.spring.lnurl.security.wallet;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -93,14 +92,12 @@ public class LnurlAuthWalletAuthenticationFilter extends AbstractAuthenticationP
         }
     }
 
-    @SuppressFBWarnings(value = "XSS_SERVLET", justification = "false positive - a hardcoded value is writtene")
     protected void writeSuccessBody(HttpServletRequest request, HttpServletResponse response) throws IOException {
         response.setStatus(HttpStatus.OK.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.getWriter().write(successBody);
     }
 
-    @SuppressFBWarnings(value = "XSS_SERVLET", justification = "false positive - a hardcoded value is written")
     protected void writeErrorBody(HttpServletRequest request, HttpServletResponse response) throws IOException {
         response.setStatus(HttpStatus.UNAUTHORIZED.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);

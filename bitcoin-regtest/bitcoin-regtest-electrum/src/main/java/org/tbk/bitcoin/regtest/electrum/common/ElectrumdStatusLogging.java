@@ -71,7 +71,7 @@ public final class ElectrumdStatusLogging {
                 log.info("         {} unmatured", friendlyBtcString(balance.getUnmatured()));
             }
             log.info("============================");
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             log.error("", e);
         }
     }

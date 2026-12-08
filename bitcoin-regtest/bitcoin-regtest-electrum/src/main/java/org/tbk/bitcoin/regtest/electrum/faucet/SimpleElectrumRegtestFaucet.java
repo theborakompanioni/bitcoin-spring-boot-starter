@@ -25,6 +25,7 @@ import reactor.core.publisher.Mono;
 import reactor.util.retry.Retry;
 
 import java.time.Duration;
+import java.util.Locale;
 
 import static java.util.Objects.requireNonNull;
 
@@ -170,9 +171,10 @@ public class SimpleElectrumRegtestFaucet implements ElectrumRegtestFaucet {
                 .cast(JsonRpcException.class)
                 .map(JsonRpcException::getErrorMessage)
                 .filter(it -> it.getCode() == 2)
-                .filter(it -> it.getMessage().toLowerCase().contains("internal error while executing rpc"))
-                .filter(it -> it.getData() != null && it.getData().get("exception") != null)
-                .map(it -> requireNonNull(it.getData()).get("exception").asText("<empty>"))
+                .filter(it -> it.getMessage() != null && it.getMessage().toLowerCase(Locale.ROOT).contains("internal error while executing rpc"))
+                .mapNotNull(it -> it.getData())
+                .mapNotNull(it -> it.get("exception"))
+                .map(it -> it.asText("<empty>"))
 
                 .filter(it -> it.startsWith("TxBroadcastServerReturnedError") || it.startsWith("NotEnoughFunds"))
                 .doOnNext(it -> log.info("There has been an error and the action will be retried after a delay: '{}'", it))

@@ -21,6 +21,7 @@ import java.net.URI;
 import java.nio.ByteBuffer;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import static java.util.Objects.requireNonNull;
@@ -108,7 +109,7 @@ public class BitcoinjElectrumClientImpl implements BitcoinjElectrumClient {
                 .txid(params.getTxid().toString())
                 .walletPath(params.getWalletPath())
                 .build());
-        byte[] raw = HexFormat.of().parseHex(rawTransaction.getHex().toLowerCase());
+        byte[] raw = HexFormat.of().parseHex(rawTransaction.getHex().toLowerCase(Locale.ROOT));
         return Transaction.read(ByteBuffer.wrap(raw));
     }
 

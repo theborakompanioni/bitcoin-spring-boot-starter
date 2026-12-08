@@ -78,6 +78,9 @@ public class OrderServiceImpl implements OrderService {
         switch (paymentRequest.getStatus()) {
             case COMPLETED -> order = order.markCompleted();
             case CANCELLED, EXPIRED -> order = order.markError();
+            default -> {
+                // nothing to do - order stays in its current state
+            }
         }
 
         log.debug("Reevaluating order {} finished in state {}.", order.getId(), order.getStatus());

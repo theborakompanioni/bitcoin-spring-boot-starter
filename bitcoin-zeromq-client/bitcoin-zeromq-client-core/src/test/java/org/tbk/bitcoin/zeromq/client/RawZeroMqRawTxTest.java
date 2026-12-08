@@ -48,7 +48,7 @@ public class RawZeroMqRawTxTest {
                             try {
                                 emitter.next(raw);
                             } catch (Exception e) {
-                                // ignore client exception
+                                log.debug("Ignoring client exception", e);
                             }
                         }
                     }

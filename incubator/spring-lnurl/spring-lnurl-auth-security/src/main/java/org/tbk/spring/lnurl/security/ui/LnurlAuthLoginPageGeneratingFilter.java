@@ -234,7 +234,7 @@ public class LnurlAuthLoginPageGeneratingFilter extends GenericFilterBean {
     }
 
     private boolean matches(HttpServletRequest request, String url) {
-        if (url == null || !HttpMethod.GET.name().equalsIgnoreCase(request.getMethod())) {
+        if (url == null || !HttpMethod.GET.matches(request.getMethod())) {
             return false;
         }
         String uri = request.getRequestURI();

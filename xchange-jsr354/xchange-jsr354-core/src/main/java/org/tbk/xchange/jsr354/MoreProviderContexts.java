@@ -5,6 +5,7 @@ import org.knowm.xchange.ExchangeSpecification;
 
 import javax.money.convert.ProviderContextBuilder;
 import javax.money.convert.RateType;
+import java.util.Locale;
 import java.util.Optional;
 
 public final class MoreProviderContexts {
@@ -26,7 +27,7 @@ public final class MoreProviderContexts {
         String providerClassName = exchange.getClass().getSimpleName();
         String providerId = providerClassName
                 .replace("Exchange", "")
-                .toUpperCase();
+                .toUpperCase(Locale.ROOT);
 
         ExchangeSpecification specification = exchange.getDefaultExchangeSpecification();
         String exchangeName = Optional.ofNullable(specification.getExchangeName()).orElse(providerClassName);

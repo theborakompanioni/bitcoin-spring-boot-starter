@@ -8,6 +8,7 @@ import org.testcontainers.Testcontainers;
 import org.testcontainers.containers.ContainerState;
 
 import java.util.Collection;
+import java.util.Locale;
 import java.util.function.Consumer;
 
 import static java.util.Objects.requireNonNull;
@@ -74,8 +75,8 @@ public final class MoreTestcontainers {
         private static final String abcdefghijklmnopqrstuvwxyz = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
         private static final CharMatcher validNameCharMatcher = CharMatcher.anyOf(digits1234567890)
-                .or(CharMatcher.anyOf(abcdefghijklmnopqrstuvwxyz.toUpperCase()))
-                .or(CharMatcher.anyOf(abcdefghijklmnopqrstuvwxyz.toLowerCase()))
+                .or(CharMatcher.anyOf(abcdefghijklmnopqrstuvwxyz.toUpperCase(Locale.ROOT)))
+                .or(CharMatcher.anyOf(abcdefghijklmnopqrstuvwxyz.toLowerCase(Locale.ROOT)))
                 .or(CharMatcher.anyOf("_-"))
                 .precomputed();
 

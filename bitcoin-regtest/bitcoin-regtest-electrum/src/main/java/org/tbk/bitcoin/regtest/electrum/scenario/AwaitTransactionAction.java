@@ -85,7 +85,7 @@ public final class AwaitTransactionAction implements RegtestAction<OnchainHistor
                     .flatMapIterable(it -> this.client.getOnchainHistory(OnchainHistoryParams.builder()
                                     .walletPath(wallet.getWalletPath())
                             .build()).getTransactions())
-                    .filter(it -> this.txHash.toString().equalsIgnoreCase(it.getTxHash()))
+                    .filter(it -> this.txHash.equals(Sha256Hash.wrap(it.getTxHash())))
                     .filter(it -> it.getConfirmations() >= this.confirmations)
                     .blockFirst(this.timeout);
 
