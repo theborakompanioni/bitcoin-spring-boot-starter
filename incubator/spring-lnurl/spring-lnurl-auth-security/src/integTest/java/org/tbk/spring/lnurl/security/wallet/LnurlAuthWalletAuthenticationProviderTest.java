@@ -6,7 +6,6 @@ import org.springframework.security.authentication.AuthenticationServiceExceptio
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.tbk.lnurl.auth.K1;
@@ -27,12 +26,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -54,17 +56,22 @@ class LnurlAuthWalletAuthenticationProviderTest {
 
     private RuntimeException pairingError;
 
+    private Runnable pairingHook;
+
     private LnurlAuthWalletAuthenticationProvider sut;
 
     @BeforeEach
     void setUp() {
         pairedUser = User.withUsername("user").password("").build();
         pairingError = null;
+        pairingHook = () -> {
+        };
 
         LnurlAuthUserPairingService pairingService = new LnurlAuthUserPairingService() {
             @Override
             public UserDetails pairUserWithK1(SignedLnurlAuth auth) {
                 pairingCount.incrementAndGet();
+                pairingHook.run();
                 if (pairingError != null) {
                     throw pairingError;
                 }
@@ -176,9 +183,8 @@ class LnurlAuthWalletAuthenticationProviderTest {
     }
 
     @Test
-    void itShouldNotAuthenticateSignatureWithTrailingSighashByte() {
-        // Note: `SimpleSignature` accepts a trailing sighash byte, but verification fails with an exception
-        // that is not an `AuthenticationException` (hence, not handled as failed authentication).
+    void itShouldRejectSignatureWithTrailingSighashByte() {
+        // `SimpleSignature` accepts a trailing sighash byte, but the signature cannot be verified
         LnurlAuth lnurlAuth = SimpleLnurlAuth.create(LOGIN_URI, k1Manager.create());
         SignedLnurlAuth signed = wallet.authorize(lnurlAuth);
 
@@ -189,8 +195,7 @@ class LnurlAuthWalletAuthenticationProviderTest {
         Signature signature = SimpleSignature.fromHex(HexFormat.of().formatHex(withSighash));
         SignedLnurlAuth signedWithSighash = SimpleSignedLnurlAuth.create(lnurlAuth, signed.getLinkingKey(), signature);
 
-        RuntimeException e = assertThrows(RuntimeException.class, () -> sut.authenticate(new LnurlAuthWalletToken(signedWithSighash)));
-        assertThat(e, not(instanceOf(AuthenticationException.class)));
+        assertThrows(BadCredentialsException.class, () -> sut.authenticate(new LnurlAuthWalletToken(signedWithSighash)));
         assertThat(pairingCount.get(), is(0));
     }
 
@@ -217,11 +222,66 @@ class LnurlAuthWalletAuthenticationProviderTest {
     }
 
     @Test
+    void itShouldOnlyAuthenticateOneOfConcurrentAttemptsWithSameK1() throws Exception {
+        K1 k1 = k1Manager.create();
+        SignedLnurlAuth signed = wallet.authorize(SimpleLnurlAuth.create(LOGIN_URI, k1));
+
+        CountDownLatch pairingStarted = new CountDownLatch(1);
+        CountDownLatch finishPairing = new CountDownLatch(1);
+        pairingHook = () -> {
+            pairingStarted.countDown();
+            awaitUninterruptibly(finishPairing);
+        };
+
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<Authentication> first = executor.submit(() -> sut.authenticate(new LnurlAuthWalletToken(signed)));
+            assertThat("first attempt is pairing", pairingStarted.await(10, TimeUnit.SECONDS), is(true));
+
+            // second attempt while the first one is still in progress
+            assertThrows(BadCredentialsException.class, () -> sut.authenticate(new LnurlAuthWalletToken(signed)));
+
+            finishPairing.countDown();
+            assertThat(first.get(10, TimeUnit.SECONDS).isAuthenticated(), is(true));
+        } finally {
+            finishPairing.countDown();
+            executor.shutdownNow();
+        }
+
+        assertThat(pairingCount.get(), is(1));
+        assertThat(k1Manager.isValid(k1), is(false));
+    }
+
+    @Test
+    void itShouldAllowNewAttemptAfterConcurrentAttemptFailed() {
+        K1 k1 = k1Manager.create();
+        SignedLnurlAuth signed = wallet.authorize(SimpleLnurlAuth.create(LOGIN_URI, k1));
+        pairingError = new IllegalStateException("Simulated error");
+
+        assertThrows(AuthenticationServiceException.class, () -> sut.authenticate(new LnurlAuthWalletToken(signed)));
+
+        // the k1 must not stay blocked after a failed attempt
+        pairingError = null;
+        assertThat(sut.authenticate(new LnurlAuthWalletToken(signed)).isAuthenticated(), is(true));
+        assertThat(pairingCount.get(), is(2));
+    }
+
+    @Test
     void itShouldRejectDisabledUser() {
         pairedUser = User.withUsername("user").password("").disabled(true).build();
         SignedLnurlAuth signed = wallet.authorize(SimpleLnurlAuth.create(LOGIN_URI, k1Manager.create()));
 
         assertThrows(DisabledException.class, () -> sut.authenticate(new LnurlAuthWalletToken(signed)));
+    }
+
+    private static void awaitUninterruptibly(CountDownLatch latch) {
+        try {
+            if (!latch.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Timeout while waiting for latch");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static final BigInteger CURVE_ORDER =

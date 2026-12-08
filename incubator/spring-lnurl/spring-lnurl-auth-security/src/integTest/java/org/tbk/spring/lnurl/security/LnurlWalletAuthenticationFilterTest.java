@@ -238,6 +238,33 @@ class LnurlWalletAuthenticationFilterTest {
     }
 
     @Test
+    void walletLoginUnverifiableSig() throws Exception {
+        URI loginUri = URI.create("https://localhost" + LnurlAuthConfigurer.defaultWalletLoginUrl());
+
+        K1 k1 = k1Manager.create();
+        SignedLnurlAuth signedLnurlAuth = testWallet.authorize(SimpleLnurlAuth.create(loginUri, k1));
+        // a trailing sighash byte (SIGHASH_ALL) is accepted when parsing, but the signature cannot be verified
+        String signatureWithSighash = signedLnurlAuth.getSignature().toHex() + "01";
+
+        mockMvc.perform(get(loginUri)
+                        .queryParam(LnurlAuth.LNURL_AUTH_TAG_KEY, LnurlAuth.LNURL_AUTH_TAG_PARAM_VALUE)
+                        .queryParam(LnurlAuth.LNURL_AUTH_K1_KEY, k1.toHex())
+                        .queryParam(SignedLnurlAuth.LNURL_AUTH_SIG_KEY, signatureWithSighash)
+                        .queryParam(SignedLnurlAuth.LNURL_AUTH_KEY_KEY, signedLnurlAuth.getLinkingKey().toHex()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status", is("ERROR")))
+                .andExpect(jsonPath("$.reason", is("Request could not be authenticated.")));
+
+        AuthenticationFailureBadCredentialsEvent badCredentialsEvent = applicationEvents
+                .stream(AuthenticationFailureBadCredentialsEvent.class)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("No AuthenticationFailureBadCredentialsEvent received"));
+        assertThat(badCredentialsEvent.getException().getMessage(), is("k1 and signature could not be verified."));
+
+        assertThat("k1 must stay valid after a failed attempt", k1Manager.isValid(k1), is(true));
+    }
+
+    @Test
     void walletLoginInvalidKey() throws Exception {
         URI loginUri = URI.create("https://localhost" + LnurlAuthConfigurer.defaultWalletLoginUrl());
 
