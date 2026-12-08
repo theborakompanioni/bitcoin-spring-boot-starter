@@ -6,6 +6,15 @@
 // - snapshot versions: uploaded to the Central Portal snapshot repository
 def stagingDeployDir = layout.buildDirectory.dir('staging-deploy').get().asFile
 
+// the root project has no 'base' plugin: make 'clean' remove staged artifacts and jreleaser output of previous runs,
+// otherwise they would be deployed again (e.g. snapshots along with a release)
+tasks.named('clean').configure {
+    doLast {
+        delete stagingDeployDir
+        delete layout.buildDirectory.dir('jreleaser')
+    }
+}
+
 jreleaser {
     gitRootSearch = true
     strict = true

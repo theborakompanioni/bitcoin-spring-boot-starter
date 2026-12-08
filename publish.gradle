@@ -11,7 +11,7 @@ def signingEnabled = inMemorySigningKey != null || hasProperty('signing.password
 signing {
     // https://docs.gradle.org/current/userguide/signing_plugin.html#sec:signatory_credentials
     if (inMemorySigningKey != null) {
-        useInMemoryPgpKeys(inMemorySigningKey as String, findProperty('signingPassword') as String)
+        useInMemoryPgpKeys(inMemorySigningKey as String, (findProperty('signingPassword') ?: '') as String)
     }
     sign publishing.publications.nebula
 }

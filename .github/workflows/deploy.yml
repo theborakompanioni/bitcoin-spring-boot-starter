@@ -20,8 +20,10 @@ permissions:
   contents: read
 
 concurrency:
-  # never run two deployments at the same time
-  group: maven-central-deploy
+  # one group per tag/branch: a single group would let a newly queued deployment cancel a pending one.
+  # must differ from the group of the called build workflow ('${{ github.workflow }}-${{ github.ref }}' resolves to
+  # 'Deploy-<ref>' there), otherwise both would wait for each other.
+  group: maven-central-deploy-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
