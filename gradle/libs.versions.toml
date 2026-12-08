@@ -7,12 +7,12 @@ lightningj = "0.17.4-Beta"
 clnGrpcClient = "24.11.1"
 simpleJsonRpcClient = "1.3"
 consensusJ = "0.7.0-beta3"
-guava = "33.7.1-jre"
+guava = "33.8.0-jre"
 jeromq = "0.6.0"
 testcontainers = "2.0.5"
 httpComponents = "4.4.16"
 httpComponentsClient = "4.5.14"
-apacheCommons = "3.20.0"
+apacheCommons = "3.22.0"
 grpc = "1.61.1" # update blocked by lightningj; must be compatible with lightningj (https://github.com/lightningj-org/lightningj/blob/master/gradle.properties#L5)
 protoc = "3.25.8" # update blocked by lightningj; must be compatible with lightningj
 protobuf = "3.25.9"  # keep in sync with ${protoc}
@@ -22,16 +22,16 @@ zxing = "3.5.4"
 acinqSecp256k1Kmp = "0.23.0"
 acinqBitcoinKmp = "0.31.0" # keep in sync with ${acinqSecp256k1Kmp}
 acinqLightningKmp = "1.13.0" # keep in sync with ${acinqBitcoinKmp}
-sqlite = "3.53.4.0"
-hibernateCommunityDialects = "6.6.56.Final"
+sqlite = "3.54.1.0"
+hibernateCommunityDialects = "6.6.59.Final"
 lombok = "1.18.48"
-spotbugs = "4.10.4"
+spotbugs = "4.10.5"
 springdocOpenApi = "3.1.1"
-checkstyle = "14.1.0"
+checkstyle = "14.5.0"
 findsecbugsPlugin = "1.14.0"
 torSpringBootStarter = "0.12.0"
-springBootPlugin = "4.1.1"
-springShell = "4.0.3"
+springBootPlugin = "4.1.3"
+springShell = "4.0.4"
 protobufGradle = "0.9.6"
 
 [libraries]
@@ -135,13 +135,13 @@ spring-boot-plugin = { module = "org.springframework.boot:spring-boot-gradle-plu
 spring-shell-bom = { module = "org.springframework.shell:spring-shell-dependencies", version.ref = "springShell" }
 
 [plugins]
-nebula-release = { id = "nebula.release", version = "21.1.3" }
-nebula-lint = { id = "nebula.lint", version = "21.2.3" }
+nebula-release = { id = "nebula.release", version = "21.2.0" }
+nebula-lint = { id = "nebula.lint", version = "21.4.2" }
 nebula-project = { id = "com.netflix.nebula.project", version = "13.1.2" }
 nebula-facet = { id = "com.netflix.nebula.facet", version = "13.1.2" }
-spotbugs = { id = "com.github.spotbugs", version = "6.5.11" }
+spotbugs = { id = "com.github.spotbugs", version = "6.5.15" }
 spring-boot = { id = "org.springframework.boot", version.ref = "springBootPlugin" }
-lombok = { id = "io.freefair.lombok", version = "9.5.0" }
+lombok = { id = "io.freefair.lombok", version = "9.8.3" }
 bytebuddy = { id = "net.bytebuddy.byte-buddy-gradle-plugin", version.ref = "bytebuddyPlugin" }
 graalvm-buildtools-native = { id = "org.graalvm.buildtools.native", version = "0.11.3" }
 
