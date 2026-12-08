@@ -1,7 +1,7 @@
 [versions]
 jsr354 = "1.1"
 moneta = "1.4.5"
-xchange = "5.2.5"
+xchange = "6.0.0"
 bitcoinj = "0.17.1"
 lightningj = "0.17.4-Beta"
 clnGrpcClient = "24.11.1"
