@@ -1,13 +1,11 @@
 package org.tbk.bitcoin.zeromq.kmp;
 
 import fr.acinq.bitcoin.Block;
-import lombok.extern.slf4j.Slf4j;
 import org.tbk.bitcoin.zeromq.client.MessagePublisherFactory;
 import reactor.core.publisher.Flux;
 
 import static java.util.Objects.requireNonNull;
 
-@Slf4j
 public final class KmpBlockPublisherFactory implements MessagePublisherFactory<Block> {
 
     private final MessagePublisherFactory<byte[]> delegate;

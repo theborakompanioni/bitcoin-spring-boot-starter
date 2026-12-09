@@ -49,11 +49,7 @@ public class ZeroMqMessagePublisherFactory implements MessagePublisherFactory<by
 
                             log.trace("publishing: {}", raw);
 
-                            try {
-                                emitter.next(raw);
-                            } catch (Exception e) {
-                                log.warn("", e);
-                            }
+                            emitter.next(raw);
                         }
                     }
                 }

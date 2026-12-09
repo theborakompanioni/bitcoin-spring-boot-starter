@@ -57,7 +57,11 @@ public final class MessagePublishService<T> extends AbstractIdleService implemen
 
         this.subscription = bitcoinMessagePublisher.create()
                 .subscribeOn(subscribeOnScheduler)
-                .subscribe(publisher::submit);
+                .subscribe(publisher::submit, e -> {
+                    // propagate the error to all subscribers - otherwise they would wait forever
+                    log.error("Error in message stream - closing publisher", e);
+                    publisher.closeExceptionally(e);
+                }, publisher::close);
 
         log.info("started successfully");
     }

@@ -1,6 +1,5 @@
 package org.tbk.bitcoin.zeromq.bitcoinj;
 
-import lombok.extern.slf4j.Slf4j;
 import org.bitcoinj.core.BitcoinSerializer;
 import org.bitcoinj.core.Block;
 import org.tbk.bitcoin.zeromq.client.MessagePublisherFactory;
@@ -10,7 +9,6 @@ import java.nio.ByteBuffer;
 
 import static java.util.Objects.requireNonNull;
 
-@Slf4j
 public final class BitcoinjBlockPublisherFactory implements MessagePublisherFactory<Block> {
 
     private final BitcoinSerializer bitcoinSerializer;
