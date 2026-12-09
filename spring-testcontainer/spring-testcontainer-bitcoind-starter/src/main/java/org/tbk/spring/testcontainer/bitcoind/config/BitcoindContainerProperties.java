@@ -14,7 +14,6 @@ import org.testcontainers.utility.DockerImageName;
 import java.util.List;
 import java.util.Optional;
 
-import static com.google.common.base.Preconditions.checkArgument;
 
 /**
  * Properties for bitcoind testcontainer.
@@ -133,19 +132,7 @@ public class BitcoindContainerProperties extends AbstractContainerProperties imp
     }
 
     public Optional<String> getCommandValueByKey(String key) {
-        String commandWithPrefix = "-" + key;
-        return this.getCommands().stream()
-                .filter(it -> it.startsWith(commandWithPrefix))
-                .map(it -> {
-                    boolean withoutValue = commandWithPrefix.length() == it.length();
-                    if (withoutValue) {
-                        return "";
-                    }
-
-                    checkArgument('=' == it.charAt(commandWithPrefix.length()));
-                    return it.split(commandWithPrefix + "=", 2)[1];
-                })
-                .findFirst();
+        return findCommandValueByKey("-", key);
     }
 
     @Override

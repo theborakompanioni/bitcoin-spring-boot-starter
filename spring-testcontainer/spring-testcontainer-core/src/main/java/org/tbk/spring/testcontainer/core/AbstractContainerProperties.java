@@ -13,8 +13,6 @@ import java.util.Optional;
 
 import static com.google.common.base.MoreObjects.firstNonNull;
 
-// TODO: once an upgrade to spring boot 2.4.0 was made, this class should extend the "Validator" interface
-//   in this version of spring boot the "validator" related classes are in an own module and can be integrated better
 public abstract class AbstractContainerProperties implements ContainerProperties {
 
     private final List<String> reservedCommands;
@@ -128,6 +126,22 @@ public abstract class AbstractContainerProperties implements ContainerProperties
     @Override
     public final Map<String, String> getEnvironment() {
         return ImmutableMap.copyOf(firstNonNull(this.environment, Collections.emptyMap()));
+    }
+
+    /**
+     * Find the value of a command option, e.g. "-rpcport=18443" or "--grpc-port=19935".
+     * Only exact option names are matched, e.g. key "dns" will not match "-dnsseed=1".
+     *
+     * @param optionPrefix the prefix of options, e.g. "-" or "--"
+     * @param key          the name of the option without prefix
+     * @return the value of the option, an empty string if the option has no value, or empty if not present
+     */
+    protected final Optional<String> findCommandValueByKey(String optionPrefix, String key) {
+        String option = optionPrefix + key;
+        return this.getCommands().stream()
+                .filter(it -> it.equals(option) || it.startsWith(option + "="))
+                .map(it -> it.length() == option.length() ? "" : it.substring(option.length() + 1))
+                .findFirst();
     }
 
     public Map<String, String> getEnvironmentWithDefaults() {
