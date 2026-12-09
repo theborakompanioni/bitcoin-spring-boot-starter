@@ -36,6 +36,17 @@ class LndAutoConfigurationConditionsTest {
     }
 
     @Configuration(proxyBeanMethods = false)
+    static class FailingApiConfig {
+        @Bean
+        SynchronousLndAPI lndApi() throws Exception {
+            SynchronousLndAPI api = mock(SynchronousLndAPI.class);
+            // an exception without message
+            when(api.getInfo()).thenThrow(new IllegalStateException());
+            return api;
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
     static class MultipleApisConfig {
         @Bean
         SynchronousLndAPI lndApi0() {
@@ -73,6 +84,18 @@ class LndAutoConfigurationConditionsTest {
                     // the error path uses "lndApi" as well - see LndInfoContributorIntegrationTest
                     assertThat(info.getDetails().keySet(), contains("lndApi"));
                     assertThat(info.get("lndApi").toString(), containsString("networkInfo"));
+                });
+    }
+
+    @Test
+    void itShouldContributeInfoOnExceptionWithoutMessage() {
+        this.contextRunner.withUserConfiguration(FailingApiConfig.class)
+                .run(context -> {
+                    InfoContributor infoContributor = context.getBean("lndApiInfoContributor", InfoContributor.class);
+                    Info.Builder builder = new Info.Builder();
+                    infoContributor.contribute(builder);
+
+                    assertThat(builder.build().get("lndApi").toString(), containsString("error=<empty>"));
                 });
     }
 }

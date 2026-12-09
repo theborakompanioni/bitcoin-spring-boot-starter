@@ -20,6 +20,7 @@ import org.tbk.lightning.lnd.grpc.LndRpcConfig;
 import org.tbk.lightning.lnd.grpc.actuator.health.LndHealthIndicator;
 
 import java.util.Map;
+import java.util.Objects;
 
 @Slf4j
 @AutoConfiguration
@@ -93,7 +94,7 @@ public class LndHealthContributorAutoConfiguration {
                         .build());
             } catch (Exception e) {
                 builder.withDetail("lndApi", detailBuilder
-                        .put("error", e.getMessage())
+                        .put("error", Objects.requireNonNullElse(e.getMessage(), "<empty>"))
                         .build());
             }
         };
