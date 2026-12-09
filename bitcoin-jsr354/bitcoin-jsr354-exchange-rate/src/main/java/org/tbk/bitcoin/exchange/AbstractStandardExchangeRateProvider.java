@@ -7,7 +7,6 @@ import org.javamoney.moneta.spi.AbstractRateProvider;
 import javax.money.CurrencyUnit;
 import javax.money.convert.*;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 @Slf4j
 abstract class AbstractStandardExchangeRateProvider extends AbstractRateProvider {
@@ -25,92 +24,38 @@ abstract class AbstractStandardExchangeRateProvider extends AbstractRateProvider
 
     @Override
     public boolean isAvailable(ConversionQuery conversionQuery) {
-        CurrencyUnit standardCurrencyUnit = getStandardCurrencyUnit();
-
-        CurrencyUnit baseCurrencyUnit = conversionQuery.getBaseCurrency();
-        CurrencyUnit targetCurrencyUnit = conversionQuery.getCurrency();
-
-        boolean isDirectStdQuery = standardCurrencyUnit.equals(baseCurrencyUnit)
-                || standardCurrencyUnit.equals(targetCurrencyUnit);
-
-        if (isDirectStdQuery) {
-            // do not handle XXX -> STD or STD -> XXX conversions!
-            // a downstream provider should take care of these
+        if (isDirectStdQuery(conversionQuery)) {
             return false;
         }
 
-        ConversionQuery stdToBase = conversionQuery.toBuilder()
-                .setBaseCurrency(standardCurrencyUnit)
-                .setTermCurrency(baseCurrencyUnit)
-                .build();
-
-        boolean stdToBaseExchangeRateAvailable = Optional.ofNullable(MonetaryConversions.getExchangeRateProvider(stdToBase))
-                .map(it -> it.isAvailable(stdToBase))
-                .orElse(false);
-
-        if (!stdToBaseExchangeRateAvailable) {
-            // leave method early if one rate is not available
-            // we need both rates to support the conversion
-            return false;
-        }
-
-        ConversionQuery stdToTarget = conversionQuery.toBuilder()
-                .setBaseCurrency(standardCurrencyUnit)
-                .setTermCurrency(targetCurrencyUnit)
-                .build();
-
-        boolean stdToTargetExchangeRateAvailable = Optional.ofNullable(MonetaryConversions.getExchangeRateProvider(stdToTarget))
-                .map(it -> it.isAvailable(stdToTarget))
-                .orElse(false);
-
-        return stdToTargetExchangeRateAvailable;
+        // we need both rates to support the conversion
+        return isStdRateAvailable(conversionQuery, conversionQuery.getBaseCurrency())
+                && isStdRateAvailable(conversionQuery, conversionQuery.getCurrency());
     }
 
     @Override
     public ExchangeRate getExchangeRate(ConversionQuery conversionQuery) {
-        if (!isAvailable(conversionQuery)) {
+        if (isDirectStdQuery(conversionQuery)) {
             return null;
         }
-
-        CurrencyUnit standardCurrencyUnit = getStandardCurrencyUnit();
 
         CurrencyUnit baseCurrencyUnit = conversionQuery.getBaseCurrency();
         CurrencyUnit targetCurrencyUnit = conversionQuery.getCurrency();
 
-        ConversionQuery stdToBase = conversionQuery.toBuilder()
-                .setBaseCurrency(standardCurrencyUnit)
-                .setTermCurrency(baseCurrencyUnit)
-                .build();
-
-        ExchangeRate stdToBaseExchangeRate = Optional.ofNullable(MonetaryConversions.getExchangeRateProvider(stdToBase))
-                .filter(val -> val.isAvailable(stdToBase))
-                .map(val -> val.getExchangeRate(stdToBase))
-                .orElse(null);
-
+        ExchangeRate stdToBaseExchangeRate = findStdRate(conversionQuery, baseCurrencyUnit).orElse(null);
         if (stdToBaseExchangeRate == null) {
             return null;
         }
 
-        ConversionQuery stdToTarget = conversionQuery.toBuilder()
-                .setBaseCurrency(standardCurrencyUnit)
-                .setTermCurrency(targetCurrencyUnit)
-                .build();
-
-        ExchangeRate stdToTargetExchangeRate = Optional.ofNullable(MonetaryConversions.getExchangeRateProvider(stdToTarget))
-                .filter(val -> val.isAvailable(stdToTarget))
-                .map(val -> val.getExchangeRate(stdToTarget))
-                .orElse(null);
-
+        ExchangeRate stdToTargetExchangeRate = findStdRate(conversionQuery, targetCurrencyUnit).orElse(null);
         if (stdToTargetExchangeRate == null) {
             return null;
         }
 
         RateType stdToBaseRateType = stdToBaseExchangeRate.getContext().getRateType();
-        RateType stdToTargetRateType = stdToBaseExchangeRate.getContext().getRateType();
+        RateType stdToTargetRateType = stdToTargetExchangeRate.getContext().getRateType();
 
-        RateType combinedRateType = Stream.of(stdToBaseRateType, stdToTargetRateType)
-                .reduce(this::combineRateType)
-                .orElse(RateType.OTHER);
+        RateType combinedRateType = combineRateType(stdToBaseRateType, stdToTargetRateType);
 
         ConversionContext conversionContext = ConversionContext.from(this.getContext(), combinedRateType);
 
@@ -120,6 +65,36 @@ abstract class AbstractStandardExchangeRateProvider extends AbstractRateProvider
                 .setFactor(divide(stdToTargetExchangeRate.getFactor(), stdToBaseExchangeRate.getFactor()))
                 .setRateChain(stdToBaseExchangeRate, stdToTargetExchangeRate)
                 .build();
+    }
+
+    /**
+     * Do not handle XXX -> STD or STD -> XXX conversions! A downstream provider should take care of these.
+     */
+    private boolean isDirectStdQuery(ConversionQuery conversionQuery) {
+        CurrencyUnit standardCurrencyUnit = getStandardCurrencyUnit();
+        return standardCurrencyUnit.equals(conversionQuery.getBaseCurrency())
+                || standardCurrencyUnit.equals(conversionQuery.getCurrency());
+    }
+
+    private ConversionQuery stdQuery(ConversionQuery conversionQuery, CurrencyUnit termCurrencyUnit) {
+        return conversionQuery.toBuilder()
+                .setBaseCurrency(getStandardCurrencyUnit())
+                .setTermCurrency(termCurrencyUnit)
+                .build();
+    }
+
+    private boolean isStdRateAvailable(ConversionQuery conversionQuery, CurrencyUnit termCurrencyUnit) {
+        ConversionQuery stdQuery = stdQuery(conversionQuery, termCurrencyUnit);
+        return Optional.ofNullable(MonetaryConversions.getExchangeRateProvider(stdQuery))
+                .map(it -> it.isAvailable(stdQuery))
+                .orElse(false);
+    }
+
+    private Optional<ExchangeRate> findStdRate(ConversionQuery conversionQuery, CurrencyUnit termCurrencyUnit) {
+        ConversionQuery stdQuery = stdQuery(conversionQuery, termCurrencyUnit);
+        return Optional.ofNullable(MonetaryConversions.getExchangeRateProvider(stdQuery))
+                .filter(it -> it.isAvailable(stdQuery))
+                .map(it -> it.getExchangeRate(stdQuery));
     }
 
     private RateType combineRateType(RateType r1, RateType r2) {
