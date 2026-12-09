@@ -5,7 +5,8 @@ apply plugin: 'com.netflix.nebula.publish-verification'
 // Signing with an ascii-armored key from properties 'signingKey' and 'signingPassword' (e.g. in CI via env
 // variables ORG_GRADLE_PROJECT_signingKey and ORG_GRADLE_PROJECT_signingPassword) or else with a local keyring
 // configured by 'signing.keyId', 'signing.secretKeyRingFile' and 'signing.password'.
-def inMemorySigningKey = findProperty('signingKey')
+// An empty key counts as absent: GitHub Actions sets unset secrets to an empty string.
+def inMemorySigningKey = findProperty('signingKey') ?: null
 def signingEnabled = inMemorySigningKey != null || hasProperty('signing.password')
 
 signing {
