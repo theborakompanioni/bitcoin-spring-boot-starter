@@ -11,7 +11,9 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.text.ParseException;
+import java.util.Locale;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -19,6 +21,7 @@ public final class BitcoinAmountFormat implements MonetaryAmountFormat {
     private static final String NBSP = "\u00A0"; // No-Break Space
     private static final String NNBSP = "\u202F"; // Narrow No-Break Space
     private static final String SEPARATOR = NBSP;
+    private static final int BITCOIN_FRACTION_DIGITS = 8;
     private final AmountFormatContext context;
 
     BitcoinAmountFormat(AmountFormatContext context) {
@@ -47,9 +50,7 @@ public final class BitcoinAmountFormat implements MonetaryAmountFormat {
 
         CurrencyUnit currencyUnit = Monetary.getCurrency(array[0]);
 
-        DecimalFormat df = new DecimalFormat("#,###.#");
-        df.setMinimumFractionDigits(currencyUnit.getDefaultFractionDigits());
-        df.setMaximumFractionDigits(currencyUnit.getDefaultFractionDigits());
+        DecimalFormat df = createDecimalFormat(currencyUnit.getDefaultFractionDigits());
         df.setParseBigDecimal(true);
 
         String sanitizedNumberValue = Stream.of(array).skip(1)
@@ -69,19 +70,28 @@ public final class BitcoinAmountFormat implements MonetaryAmountFormat {
 
     @Override
     public String queryFrom(MonetaryAmount amount) {
-        DecimalFormat df = new DecimalFormat("#,###.#");
-        df.setMinimumFractionDigits(amount.getCurrency().getDefaultFractionDigits());
-        df.setMaximumFractionDigits(amount.getCurrency().getDefaultFractionDigits());
+        int fractionDigits = amount.getCurrency().getDefaultFractionDigits();
+        DecimalFormat df = createDecimalFormat(fractionDigits);
 
         BigDecimal number = amount.getNumber().numberValue(BigDecimal.class)
-                .setScale(amount.getCurrency().getDefaultFractionDigits(), RoundingMode.HALF_UP);
+                .setScale(fractionDigits, RoundingMode.HALF_UP);
 
         String numberFormatted = df.format(number);
-        String withSpaces = new StringBuilder(numberFormatted)
+
+        // group the 8 fraction digits like "0.00 000 001" - only applicable to currencies with 8 fraction digits
+        String withSpaces = fractionDigits != BITCOIN_FRACTION_DIGITS ? numberFormatted : new StringBuilder(numberFormatted)
                 .insert(numberFormatted.indexOf('.') + 3, NNBSP)
                 .insert(numberFormatted.indexOf('.') + 7, NNBSP)
                 .toString();
 
         return amount.getCurrency().getCurrencyCode() + SEPARATOR + withSpaces;
+    }
+
+    private static DecimalFormat createDecimalFormat(int fractionDigits) {
+        // must not depend on the default locale, e.g. "," is the decimal separator in german locale
+        DecimalFormat df = new DecimalFormat("#,###.#", DecimalFormatSymbols.getInstance(Locale.ROOT));
+        df.setMinimumFractionDigits(fractionDigits);
+        df.setMaximumFractionDigits(fractionDigits);
+        return df;
     }
 }

@@ -85,4 +85,23 @@ class BitcoinAmountFormatProviderTest {
         assertThat(sut.parse(sut.format(money2)), is(money2));
     }
 
+    @Test
+    void itShouldFormatAndParseIndependentOfDefaultLocale() {
+        Locale.setDefault(Locale.GERMANY);
+
+        assertThat(sut.format(Money.of(BigDecimal.ONE, bitcoinUnit)), is("BTC\u00A01.00\u202F000\u202F000"));
+        assertThat(sut.parse("BTC 1.00 000 000"), is(Money.of(BigDecimal.ONE, bitcoinUnit)));
+
+        Money money = Money.of(BigDecimal.ONE, bitcoinUnit).multiply(21_000_000);
+        assertThat(sut.format(money), is("BTC\u00A021,000,000.00\u202F000\u202F000"));
+        assertThat(sut.parse(sut.format(money)), is(money));
+    }
+
+    @Test
+    void itShouldFormatCurrenciesWithOtherFractionDigits() {
+        Money money = Money.of(new BigDecimal("1234.56"), "EUR");
+
+        assertThat(sut.format(money), is("EUR\u00A01,234.56"));
+        assertThat(sut.parse(sut.format(money)), is(money));
+    }
 }
