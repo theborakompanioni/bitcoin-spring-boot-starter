@@ -67,8 +67,9 @@ public class ElectrumDaemonWalletSendBalance implements Callable<Boolean> {
         log.debug("Wallet summary: {}", summary);
 
         TxoValue currentIncoming = summary.getIncoming();
-        TxoValue previousIncoming = this.incoming.getAndSet(currentIncoming);
+        TxoValue previousIncoming = this.incoming.get();
         if (previousIncoming == null) {
+            this.incoming.set(currentIncoming);
             return false;
         }
 
@@ -97,6 +98,9 @@ public class ElectrumDaemonWalletSendBalance implements Callable<Boolean> {
         String broadcast = client.broadcast(rawTx);
 
         log.info("broadcast: {}", broadcast);
+
+        // only remember the value after a successful broadcast - a failed attempt will be retried on the next run
+        this.incoming.set(currentIncoming);
 
         return true;
     }
