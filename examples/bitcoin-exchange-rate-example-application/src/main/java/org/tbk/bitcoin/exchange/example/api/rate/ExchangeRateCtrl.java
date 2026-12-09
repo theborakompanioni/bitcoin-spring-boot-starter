@@ -75,9 +75,12 @@ public class ExchangeRateCtrl {
                                     .map(MonetaryConversions::getExchangeRateProvider));
 
                     return providers
-                            .filter(provider -> provider.isAvailable(conversionQuery))
                             .flatMap(provider -> {
+                                // a failing provider must not prevent returning the rates of the others
                                 try {
+                                    if (!provider.isAvailable(conversionQuery)) {
+                                        return Flux.empty();
+                                    }
                                     return Flux.just(provider.getExchangeRate(conversionQuery));
                                 } catch (Exception e) {
                                     log.debug("exception while getting exchange rate {} from provider {}: {}",
