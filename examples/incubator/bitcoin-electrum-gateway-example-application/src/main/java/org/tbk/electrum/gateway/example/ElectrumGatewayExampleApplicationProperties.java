@@ -60,11 +60,11 @@ public class ElectrumGatewayExampleApplicationProperties implements Validator {
             errors.rejectValue("destinationAddress", "destinationAddress.invalid", errorMessage);
         }
 
-        if (initialDelay.isNegative()) {
+        if (properties.getInitialDelay().isNegative()) {
             String errorMessage = String.format("'initialDelay' must not be less than zero - invalid value: %s", properties.getInitialDelay());
             errors.rejectValue("initialDelay", "initialDelay.invalid", errorMessage);
         }
-        if (delay.isNegative() || delay.isZero()) {
+        if (properties.getDelay().isNegative() || properties.getDelay().isZero()) {
             String errorMessage = String.format("'delay' must not be less than or equal to zero - invalid value: %s", properties.getDelay());
             errors.rejectValue("delay", "delay.invalid", errorMessage);
         }
