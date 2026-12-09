@@ -82,7 +82,7 @@ public class LndApi {
     }
 
     @GetMapping(value = "/invoice/{hash}")
-    public ResponseEntity<JsonNode> lookupInvoice(String paymentHash) throws StatusException, ValidationException {
+    public ResponseEntity<JsonNode> lookupInvoice(@PathVariable("hash") String paymentHash) throws StatusException, ValidationException {
         PaymentHash request = new PaymentHash();
         request.setRHashStr(paymentHash);
 
