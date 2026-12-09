@@ -50,7 +50,7 @@ public final class BitcoinAmountFormat implements MonetaryAmountFormat {
 
         CurrencyUnit currencyUnit = Monetary.getCurrency(array[0]);
 
-        DecimalFormat df = createDecimalFormat(currencyUnit.getDefaultFractionDigits());
+        DecimalFormat df = createDecimalFormat(fractionDigits(currencyUnit));
         df.setParseBigDecimal(true);
 
         String sanitizedNumberValue = Stream.of(array).skip(1)
@@ -70,7 +70,7 @@ public final class BitcoinAmountFormat implements MonetaryAmountFormat {
 
     @Override
     public String queryFrom(MonetaryAmount amount) {
-        int fractionDigits = amount.getCurrency().getDefaultFractionDigits();
+        int fractionDigits = fractionDigits(amount.getCurrency());
         DecimalFormat df = createDecimalFormat(fractionDigits);
 
         BigDecimal number = amount.getNumber().numberValue(BigDecimal.class)
@@ -85,6 +85,13 @@ public final class BitcoinAmountFormat implements MonetaryAmountFormat {
                 .toString();
 
         return amount.getCurrency().getCurrencyCode() + SEPARATOR + withSpaces;
+    }
+
+    /**
+     * Currencies without a meaningful minor unit (e.g. XAU or XDR) report -1 - treat them as having no fraction digits.
+     */
+    private static int fractionDigits(CurrencyUnit currencyUnit) {
+        return Math.max(0, currencyUnit.getDefaultFractionDigits());
     }
 
     private static DecimalFormat createDecimalFormat(int fractionDigits) {

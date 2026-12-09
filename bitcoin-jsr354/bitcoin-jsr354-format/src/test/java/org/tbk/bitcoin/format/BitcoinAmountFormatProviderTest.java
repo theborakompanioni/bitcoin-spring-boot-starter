@@ -104,4 +104,13 @@ class BitcoinAmountFormatProviderTest {
         assertThat(sut.format(money), is("EUR\u00A01,234.56"));
         assertThat(sut.parse(sut.format(money)), is(money));
     }
+
+    @Test
+    void itShouldNotRoundCurrenciesWithoutMinorUnitToTens() {
+        // XAU reports -1 default fraction digits
+        Money money = Money.of(new BigDecimal("1234"), "XAU");
+
+        assertThat(sut.format(money), is("XAU\u00A01,234"));
+        assertThat(sut.parse(sut.format(money)), is(money));
+    }
 }
