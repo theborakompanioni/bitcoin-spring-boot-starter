@@ -353,6 +353,10 @@ subprojects {
         reportsDir = layout.buildDirectory.dir("./reports/spotbugs").get().asFile
     }
     tasks.withType(SpotBugsTask).configureEach {
+        // each task forks a short-lived jvm: with many tasks running in parallel, the default JIT and GC threads of
+        // every jvm compete for the cpu. compiling with C1 only and a single-threaded GC is ~3x faster overall.
+        // this does not change the analysis or its results.
+        jvmArgs = ['-XX:TieredStopAtLevel=1', '-XX:+UseSerialGC']
         reports {
             html.required = true
             xml.required = false
