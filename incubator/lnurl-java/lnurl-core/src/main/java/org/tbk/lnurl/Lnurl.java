@@ -10,8 +10,10 @@ public interface Lnurl {
         requireNonNull(uri, "'uri' must not be null");
 
         if (!"https".equals(uri.getScheme())) {
-            boolean isLocal = "localhost".equals(uri.getHost());
-            boolean isTor = "http".equals(uri.getScheme()) && uri.getHost().endsWith(".onion");
+            // host can be null, e.g. for "http:/path" or registry-based authorities like "http://exa_mple.onion"
+            String host = uri.getHost();
+            boolean isLocal = "localhost".equals(host);
+            boolean isTor = "http".equals(uri.getScheme()) && host != null && host.endsWith(".onion");
             return isLocal || isTor;
         }
         return true;
