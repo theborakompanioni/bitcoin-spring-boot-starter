@@ -1,5 +1,7 @@
 package org.tbk.xchange.jsr354;
 
+import com.google.common.cache.LoadingCache;
+import com.google.common.util.concurrent.UncheckedExecutionException;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.javamoney.moneta.spi.AbstractRateProvider;
@@ -37,7 +39,7 @@ public class CachingExchangeRateProvider extends AbstractRateProvider {
             availabilityCache.refresh(conversionQuery);
         }
 
-        return availabilityCache.getUnchecked(conversionQuery);
+        return getUnchecked(availabilityCache, conversionQuery);
     }
 
     @Override
@@ -48,7 +50,22 @@ public class CachingExchangeRateProvider extends AbstractRateProvider {
             exchangeRateCache.refresh(conversionQuery);
         }
 
-        return exchangeRateCache.getUnchecked(conversionQuery);
+        return getUnchecked(exchangeRateCache, conversionQuery);
+    }
+
+    /**
+     * Loads the value and rethrows exceptions of the delegate (e.g. {@link CurrencyConversionException})
+     * instead of wrapping them in guava's {@link UncheckedExecutionException}.
+     */
+    private static <V> V getUnchecked(LoadingCache<ConversionQuery, V> cache, ConversionQuery conversionQuery) {
+        try {
+            return cache.getUnchecked(conversionQuery);
+        } catch (UncheckedExecutionException e) {
+            if (e.getCause() instanceof RuntimeException cause) {
+                throw cause;
+            }
+            throw e;
+        }
     }
 
     private boolean isRealtimeExplicitlyDemanded(ConversionQuery conversionQuery) {
@@ -58,17 +75,8 @@ public class CachingExchangeRateProvider extends AbstractRateProvider {
 
     @Override
     public CurrencyConversion getCurrencyConversion(ConversionQuery conversionQuery) {
-        if (getContext().getRateTypes().size() == 1) {
-            RateType rateType = getContext().getRateTypes().iterator().next();
-            ConversionContext singleRateConversionContext = createConversionContextBuilder(rateType).build();
-            return new LazyBoundCurrencyConversion(conversionQuery, this, singleRateConversionContext);
-        }
-
-        ConversionContext multiRateConversionContext = createConversionContextBuilder(RateType.ANY).build();
-        return new LazyBoundCurrencyConversion(conversionQuery, this, multiRateConversionContext);
-    }
-
-    private ConversionContextBuilder createConversionContextBuilder(RateType type) {
-        return ConversionContextBuilder.create(this.getContext(), type);
+        // this provider only serves deferred rates - see constructor
+        ConversionContext conversionContext = ConversionContextBuilder.create(this.getContext(), RateType.DEFERRED).build();
+        return new LazyBoundCurrencyConversion(conversionQuery, this, conversionContext);
     }
 }

@@ -104,6 +104,21 @@ class CachingExchangeRateProviderTest {
     }
 
     @Test
+    void itShouldRethrowExceptionsOfDelegate() {
+        CurrencyConversionException error = new CurrencyConversionException(
+                javax.money.Monetary.getCurrency("BTC"), javax.money.Monetary.getCurrency("USD"), null);
+        when(delegate.getExchangeRate(any(ConversionQuery.class))).thenThrow(error);
+        when(delegate.isAvailable(any(ConversionQuery.class))).thenThrow(new IllegalStateException("simulated"));
+
+        // must not be wrapped in guava's `UncheckedExecutionException`
+        CurrencyConversionException e = assertThrows(CurrencyConversionException.class,
+                () -> sut.getExchangeRate(QUERY_WITHOUT_RATE_TYPE));
+        assertThat(e, is(sameInstance(error)));
+
+        assertThrows(IllegalStateException.class, () -> sut.isAvailable(QUERY_WITHOUT_RATE_TYPE));
+    }
+
+    @Test
     void itShouldRejectCacheSpecWithoutExpiration() {
         CacheBuilderSpec specWithoutExpiration = CacheBuilderSpec.parse("maximumSize=100");
 

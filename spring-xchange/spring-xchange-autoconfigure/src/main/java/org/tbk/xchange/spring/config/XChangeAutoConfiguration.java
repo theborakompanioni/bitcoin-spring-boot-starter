@@ -2,7 +2,6 @@ package org.tbk.xchange.spring.config;
 
 import lombok.extern.slf4j.Slf4j;
 import org.knowm.xchange.Exchange;
-import org.knowm.xchange.ExchangeClassUtils;
 import org.knowm.xchange.ExchangeFactory;
 import org.knowm.xchange.ExchangeSpecification;
 import org.springframework.beans.BeansException;
@@ -113,8 +112,6 @@ public class XChangeAutoConfiguration {
         }
 
         private static ExchangeSpecification createExchangeSpecification(ExchangeSpecificationProperties properties) {
-            ExchangeClassUtils.exchangeClassForName(properties.getExchangeClass());
-
             Exchange defaultExchange = ExchangeFactory.INSTANCE.createExchangeWithoutSpecification(properties.getExchangeClassOrThrow());
 
             ExchangeSpecification exchangeSpecification = defaultExchange.getDefaultExchangeSpecification();
