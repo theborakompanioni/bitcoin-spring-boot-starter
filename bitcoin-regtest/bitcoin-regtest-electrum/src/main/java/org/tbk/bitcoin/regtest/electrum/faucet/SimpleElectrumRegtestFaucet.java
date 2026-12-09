@@ -1,14 +1,13 @@
 package org.tbk.bitcoin.regtest.electrum.faucet;
 
 import com.github.arteam.simplejsonrpc.client.exception.JsonRpcException;
+import com.github.arteam.simplejsonrpc.core.domain.ErrorMessage;
 import com.google.common.base.Throwables;
-import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.bitcoinj.base.Address;
 import org.bitcoinj.base.Coin;
 import org.bitcoinj.base.Sha256Hash;
 import org.bitcoinj.params.RegTestParams;
-import org.reactivestreams.Publisher;
 import org.tbk.bitcoin.regtest.common.AddressSupplier;
 import org.tbk.bitcoin.regtest.electrum.scenario.ElectrumRegtestActions;
 import org.tbk.bitcoin.regtest.scenario.BitcoinRegtestActions;
@@ -26,6 +25,8 @@ import reactor.util.retry.Retry;
 
 import java.time.Duration;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.function.Function;
 
 import static java.util.Objects.requireNonNull;
 
@@ -99,23 +100,18 @@ public class SimpleElectrumRegtestFaucet implements ElectrumRegtestFaucet {
                 .map(it -> Address.fromString(RegTestParams.get(), it.getAddress()))
                 .cache();
 
-        Mono<Address> fundWithCoinbaseReward = Mono.from(rewardAddress)
-                .flatMap(address -> Mono.from(bitcoinRegtestActions.mineBlockWithCoinbase(() -> address, 101))
-                        .thenReturn(address));
-
         // this "workaround" waits for electrum to finish processing block updates
         // we cannot use something like "awaitSpendableBalance" to wait here because we do not know
         // the amount of the current block rewards so we work around by waiting for an update and then
-        // checking if we have enough funds available
-        Mono<Integer> awaitBlockchainHeightIncrease = Mono.fromCallable(() -> {
-            int currentServerHeight = this.electrumClient.delegate().getInfo().getServerHeight();
+        // checking if we have enough funds available.
+        // the current height must be read *before* mining - otherwise, if electrum already processed the
+        // new blocks, it would wait for another block that might never come.
+        Function<Integer, Mono<Address>> mineBlocksAndAwaitBlockchainHeightIncrease = blocks -> rewardAddress
+                .flatMap(address -> Mono.fromCallable(() -> this.electrumClient.delegate().getInfo().getServerHeight())
+                        .flatMap(heightBeforeMining -> Mono.from(bitcoinRegtestActions.mineBlockWithCoinbase(() -> address, blocks))
+                                .then(Mono.fromCallable(() -> awaitBlockchainHeightAbove(heightBeforeMining))))
+                        .thenReturn(address));
 
-            return Flux.interval(Duration.ofMillis(100))
-                    .doOnNext(it -> log.trace("Waiting for wallet to receive new blocks.. ({} attempt)", it))
-                    .map(it -> this.electrumClient.delegate().getInfo().getBlockchainHeight())
-                    .filter(newBlockchainHeight -> newBlockchainHeight > currentServerHeight)
-                    .blockFirst(Duration.ofSeconds(30));
-        });
         GetBalanceParams balanceParams = GetBalanceParams.builder()
                 .walletPath(walletParams.getWalletPath())
                 .build();
@@ -125,15 +121,13 @@ public class SimpleElectrumRegtestFaucet implements ElectrumRegtestFaucet {
                 .filter(balance -> balance.getTotalOnChain().isPositive())
                 .switchIfEmpty(Mono.defer(() -> Mono.just(1))
                         .doOnNext(it -> log.debug("Faucet is empty, initialize by funding with coinbase reward."))
-                        .then(fundWithCoinbaseReward)
-                        .flatMap(it -> Mono.from(awaitBlockchainHeightIncrease))
+                        .then(mineBlocksAndAwaitBlockchainHeightIncrease.apply(101))
                         .flatMap(it -> Mono.from(electrumRegtestActions.awaitWalletSynchronized(walletParams, Duration.ofSeconds(30))))
                         .map(it -> electrumClient.getBalance(balanceParams)))
                 .filter(balance -> !balance.getConfirmed().isLessThan(neededAmount))
-                .switchIfEmpty(Mono.defer(() -> Mono.from(rewardAddress))
+                .switchIfEmpty(Mono.defer(() -> Mono.just(1))
                         .doOnNext(it -> log.debug("Faucet has funds but needs more blocks for them to be confirmed."))
-                        .flatMap(address -> Mono.from(bitcoinRegtestActions.mineBlockWithCoinbase(() -> address, 1)))
-                        .flatMap(it -> Mono.from(awaitBlockchainHeightIncrease))
+                        .then(mineBlocksAndAwaitBlockchainHeightIncrease.apply(1))
                         .flatMap(it -> Mono.from(electrumRegtestActions.awaitWalletSynchronized(walletParams, Duration.ofSeconds(30))))
                         .map(it -> electrumClient.getBalance(balanceParams)))
                 .repeat()
@@ -147,12 +141,21 @@ public class SimpleElectrumRegtestFaucet implements ElectrumRegtestFaucet {
                     return !hasEnoughFunds;
                 })
                 .collectList()
-                .then(Mono.from(electrumRegtestActions.sendPaymentAndAwaitTx(walletParams, destinationAddress.get(), amount, txFee)))
-                .retryWhen(requestBitcoinRetryHandler())
+                .then(Mono.defer(() -> Mono.from(electrumRegtestActions.sendPaymentAndAwaitTx(walletParams, destinationAddress.get(), amount, txFee))))
+                .retryWhen(requestBitcoinRetryHandler(Duration.ofSeconds(5)))
                 .map(OnchainHistory.Transaction::getTxHash)
                 .map(Sha256Hash::wrap)
                 .timeout(defaultRequestBitcoinTimeout);
     }
+
+    private Integer awaitBlockchainHeightAbove(int height) {
+        return Flux.interval(Duration.ofMillis(100))
+                .doOnNext(it -> log.trace("Waiting for wallet to receive new blocks.. ({} attempt)", it))
+                .map(it -> this.electrumClient.delegate().getInfo().getBlockchainHeight())
+                .filter(blockchainHeight -> blockchainHeight > height)
+                .blockFirst(Duration.ofSeconds(30));
+    }
+
     /*
      * If the wallet only holds one utxo, the electrum daemon can only spend confirmed coins (outside the control of this class),
      * and multiple payments have been started during the same block height, the flow can be retried.
@@ -161,25 +164,36 @@ public class SimpleElectrumRegtestFaucet implements ElectrumRegtestFaucet {
      * - "TxBroadcastServerReturnedError('insufficient fee\\nYour transaction is trying to replace another one in the mempool but it does not meet the rules to do so. Try to increase the fee.')"
      * - "NotEnoughFunds()"
      */
-    private static Retry requestBitcoinRetryHandler() {
-        return Retry.from(retrySignalFlux -> retrySignalFlux
-                .doOnNext(it -> log.debug("An error occurred and the action might need to be retried.", it.failure()))
-                .filter(it -> it.totalRetries() <= 2)
-                .map(Retry.RetrySignal::failure)
-                .map(Throwables::getRootCause)
-                .filter(it -> JsonRpcException.class.isAssignableFrom(it.getClass()))
-                .cast(JsonRpcException.class)
-                .map(JsonRpcException::getErrorMessage)
-                .filter(it -> it.getCode() == 2)
-                .filter(it -> it.getMessage() != null && it.getMessage().toLowerCase(Locale.ROOT).contains("internal error while executing rpc"))
-                .mapNotNull(it -> it.getData())
-                .mapNotNull(it -> it.get("exception"))
-                .map(it -> it.asText("<empty>"))
+    static Retry requestBitcoinRetryHandler(Duration delay) {
+        return Retry.fixedDelay(3, delay)
+                .filter(SimpleElectrumRegtestFaucet::isRetryable)
+                .doBeforeRetry(it -> log.info("There has been an error and the action will be retried after a delay: '{}'",
+                        it.failure().getMessage()))
+                // propagate the original error instead of wrapping it in a `RetryExhaustedException`
+                .onRetryExhaustedThrow((spec, signal) -> signal.failure());
+    }
 
-                .filter(it -> it.startsWith("TxBroadcastServerReturnedError") || it.startsWith("NotEnoughFunds"))
-                .doOnNext(it -> log.info("There has been an error and the action will be retried after a delay: '{}'", it))
-                .delayElements(Duration.ofSeconds(5))
-        );
+    static boolean isRetryable(Throwable failure) {
+        log.debug("An error occurred and the action might need to be retried.", failure);
+
+        if (!(Throwables.getRootCause(failure) instanceof JsonRpcException jsonRpcException)) {
+            return false;
+        }
+        ErrorMessage errorMessage = jsonRpcException.getErrorMessage();
+        if (errorMessage == null || errorMessage.getCode() != 2) {
+            return false;
+        }
+        String message = errorMessage.getMessage();
+        if (message == null || !message.toLowerCase(Locale.ROOT).contains("internal error while executing rpc")) {
+            return false;
+        }
+
+        String exception = Optional.ofNullable(errorMessage.getData())
+                .map(it -> it.get("exception"))
+                .map(it -> it.asText("<empty>"))
+                .orElse("");
+
+        return exception.startsWith("TxBroadcastServerReturnedError") || exception.startsWith("NotEnoughFunds");
     }
 
     private void checkAmount(Coin amount) {
