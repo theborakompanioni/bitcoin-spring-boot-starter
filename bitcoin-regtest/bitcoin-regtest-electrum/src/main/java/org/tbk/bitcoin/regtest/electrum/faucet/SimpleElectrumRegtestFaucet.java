@@ -18,6 +18,7 @@ import org.tbk.electrum.model.SimpleTxoValue;
 import org.tbk.electrum.rpc.command.AddRequestParams;
 import org.tbk.electrum.rpc.command.CreateParams;
 import org.tbk.electrum.rpc.command.GetBalanceParams;
+import org.tbk.electrum.rpc.command.GetInfoResponse;
 import org.tbk.electrum.rpc.command.LoadWalletParams;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -105,9 +106,10 @@ public class SimpleElectrumRegtestFaucet implements ElectrumRegtestFaucet {
         // the amount of the current block rewards so we work around by waiting for an update and then
         // checking if we have enough funds available.
         // the current height must be read *before* mining - otherwise, if electrum already processed the
-        // new blocks, it would wait for another block that might never come.
+        // new blocks, it would wait for another block that might never come. take the max of the server and local
+        // height: the server height is 0 while disconnected, the local height lags while syncing.
         Function<Integer, Mono<Address>> mineBlocksAndAwaitBlockchainHeightIncrease = blocks -> rewardAddress
-                .flatMap(address -> Mono.fromCallable(() -> this.electrumClient.delegate().getInfo().getServerHeight())
+                .flatMap(address -> Mono.fromCallable(this::currentHeight)
                         .flatMap(heightBeforeMining -> Mono.from(bitcoinRegtestActions.mineBlockWithCoinbase(() -> address, blocks))
                                 .then(Mono.fromCallable(() -> awaitBlockchainHeightAbove(heightBeforeMining))))
                         .thenReturn(address));
@@ -146,6 +148,11 @@ public class SimpleElectrumRegtestFaucet implements ElectrumRegtestFaucet {
                 .map(OnchainHistory.Transaction::getTxHash)
                 .map(Sha256Hash::wrap)
                 .timeout(defaultRequestBitcoinTimeout);
+    }
+
+    private int currentHeight() {
+        GetInfoResponse info = this.electrumClient.delegate().getInfo();
+        return Math.max(info.getServerHeight(), info.getBlockchainHeight());
     }
 
     private Integer awaitBlockchainHeightAbove(int height) {

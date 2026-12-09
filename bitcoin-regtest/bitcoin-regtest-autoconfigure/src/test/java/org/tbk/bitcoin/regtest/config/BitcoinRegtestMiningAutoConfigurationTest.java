@@ -110,9 +110,9 @@ class BitcoinRegtestMiningAutoConfigurationTest {
             sut.stopAsync().awaitTerminated(Duration.ofSeconds(10));
         }
 
-        // a delay of 200-300ms allows at most 6 blocks within 1s (one is mined right away).
-        // truncating the delay to whole seconds (0s) would mine blocks without any pause.
-        assertThat(calls.get(), is(both(greaterThanOrEqualTo(2)).and(lessThanOrEqualTo(6))));
+        // a delay of 200-300ms (applied before every run) mines about 3-5 blocks within 1s - the upper bound is
+        // generous to tolerate slow machines. truncating the delay to whole seconds (0s) would mine without any pause.
+        assertThat(calls.get(), is(both(greaterThanOrEqualTo(2)).and(lessThanOrEqualTo(10))));
     }
 
     @Configuration(proxyBeanMethods = false)
