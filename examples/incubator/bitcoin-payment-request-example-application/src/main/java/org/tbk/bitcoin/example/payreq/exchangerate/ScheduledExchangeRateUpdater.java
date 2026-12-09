@@ -113,14 +113,16 @@ class ScheduledExchangeRateUpdater implements ApplicationContextAware, Disposabl
         log.debug("------------------------------------------------------");
         log.debug("ConversionQuery: {}", conversionQuery);
 
-        List<ExchangeRateProvider> eligibleProvider = exchangeRateProviders.stream()
-                .filter(it -> it.isAvailable(conversionQuery))
-                .toList();
-
-        log.debug("Eligible provider count: {}", eligibleProvider.size());
-
-        eligibleProvider.forEach(xChangeExchangeRateProvider -> {
-            loadExchangeRate(xChangeExchangeRateProvider, conversionQuery);
+        exchangeRateProviders.forEach(exchangeRateProvider -> {
+            // a failing provider (e.g. outage or rate limit) must not prevent loading rates from the others
+            try {
+                if (exchangeRateProvider.isAvailable(conversionQuery)) {
+                    loadExchangeRate(exchangeRateProvider, conversionQuery);
+                }
+            } catch (RuntimeException e) {
+                log.warn("Could not load exchange rate from provider {}: {}",
+                        exchangeRateProvider.getContext().getProviderName(), e.getMessage());
+            }
         });
         log.debug("------------------------------------------------------");
     }
