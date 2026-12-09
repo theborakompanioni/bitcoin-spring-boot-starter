@@ -56,42 +56,54 @@ class BitcoinContainerWithZeroMqClientTest {
     }
 
     @Test
-    void testPubzmqrawblock() throws InterruptedException, ExecutionException, TimeoutException {
-        Duration timeout = Duration.ofSeconds(10);
+    void testPubzmqrawblock() throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        awaitBlockSubscriptionEstablished(Duration.ofSeconds(30));
+
         int amountOfBlocksToGenerate = RandomUtils.secure().randomInt(1, 10);
-        try (ExecutorService executorService = Executors.newFixedThreadPool(2)) {
 
-            Future<List<Block>> blockFuture = executorService.submit(() -> Flux.from(bitcoinBlockPublishService)
-                    .bufferTimeout(amountOfBlocksToGenerate, Duration.ofSeconds(1))
-                    .blockFirst(timeout));
+        // subscribe before generating blocks: the publish service only delivers messages to current subscribers
+        CompletableFuture<List<Block>> receivedBlocksFuture = Flux.from(bitcoinBlockPublishService)
+                .buffer(amountOfBlocksToGenerate)
+                .next()
+                .toFuture();
 
-            Future<List<Sha256Hash>> generateBlockFuture = executorService.submit(() -> {
-                try {
-                    Address newAddress = bitcoinClient.getNewAddress();
-                    List<Sha256Hash> sha256Hashes = bitcoinClient.generateToAddress(amountOfBlocksToGenerate, newAddress);
-                    log.info("mined blocks {}", sha256Hashes);
-                    return sha256Hashes;
-                } catch (IOException e) {
-                    throw new RuntimeException(e);
+        List<Sha256Hash> generatedBlockHashes = bitcoinClient.generateToAddress(amountOfBlocksToGenerate, bitcoinClient.getNewAddress());
+        log.info("mined blocks {}", generatedBlockHashes);
+
+        List<Block> receivedBlocks = receivedBlocksFuture.get(10, TimeUnit.SECONDS);
+
+        assertThat(generatedBlockHashes, hasSize(amountOfBlocksToGenerate));
+        assertThat(receivedBlocks, hasSize(generatedBlockHashes.size()));
+
+        List<Sha256Hash> receivedBlockHashes = receivedBlocks.stream()
+                .map(Block::getHash)
+                .toList();
+
+        // check that all blocks are received - block might not be received in order
+        assertThat("all generated blocks are received via zeromq", receivedBlockHashes, containsInAnyOrder(generatedBlockHashes.toArray()));
+    }
+
+    /**
+     * Messages published via zeromq before the subscription is established are dropped ("slow joiner").
+     * The application context might be ready before the subscription is established, hence
+     * blocks are mined one at a time until a mined block is received.
+     */
+    private void awaitBlockSubscriptionEstablished(Duration timeout) throws IOException, InterruptedException, ExecutionException {
+        Address address = bitcoinClient.getNewAddress();
+
+        long deadline = System.nanoTime() + timeout.toNanos();
+        while (System.nanoTime() < deadline) {
+            CompletableFuture<Block> blockFuture = Flux.from(bitcoinBlockPublishService).next().toFuture();
+            Sha256Hash minedBlockHash = bitcoinClient.generateToAddress(1, address).getFirst();
+            try {
+                if (blockFuture.get(1, TimeUnit.SECONDS).getHash().equals(minedBlockHash)) {
+                    return;
                 }
-            });
-
-            List<Sha256Hash> generatedBlockHashes = generateBlockFuture.get(timeout.toSeconds(), TimeUnit.SECONDS);
-
-            List<Block> receivedBlocks = blockFuture.get(timeout.toSeconds(), TimeUnit.SECONDS);
-
-            executorService.shutdown();
-            executorService.shutdownNow();
-
-            assertThat(generatedBlockHashes, hasSize(greaterThanOrEqualTo(1)));
-            assertThat(receivedBlocks, hasSize(generatedBlockHashes.size()));
-
-            List<Sha256Hash> receivedBlockHashes = receivedBlocks.stream()
-                    .map(Block::getHash)
-                    .toList();
-
-            // check that all blocks are received - block might not be received in order
-            assertThat("all generated blocks are received via zeromq", receivedBlockHashes, containsInAnyOrder(generatedBlockHashes.toArray()));
+            } catch (TimeoutException e) {
+                log.debug("block {} not received yet - zeromq subscription is not established", minedBlockHash);
+                blockFuture.cancel(true);
+            }
         }
+        throw new IllegalStateException("zeromq block subscription not established within " + timeout);
     }
 }
