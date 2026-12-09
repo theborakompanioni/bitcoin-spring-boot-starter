@@ -17,6 +17,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandidate;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.tbk.bitcoin.jsonrpc.cache.*;
@@ -42,63 +43,39 @@ public class BitcoinJsonRpcCacheAutoConfiguration {
     }
 
     @Bean
-    @ConditionalOnBean(BitcoinClient.class)
+    @ConditionalOnSingleCandidate(BitcoinClient.class)
     @ConditionalOnMissingBean(TransactionCache.class)
     TransactionCache bitcoinJsonRpcTransactionCache(BitcoinClient bitcoinClient) {
         LoadingCache<Sha256Hash, Transaction> cache = CacheBuilder.from(properties.getTransaction().getCacheBuilderSpec())
-                .build(CacheLoader.from((key) -> {
-                    try {
-                        return bitcoinClient.getRawTransaction(key);
-                    } catch (IOException e) {
-                        throw new RuntimeException(e);
-                    }
-                }));
+                .build(loader(bitcoinClient::getRawTransaction));
 
         return new TransactionCache(cache);
     }
 
     @Bean
-    @ConditionalOnBean(BitcoinClient.class)
+    @ConditionalOnSingleCandidate(BitcoinClient.class)
     @ConditionalOnMissingBean(RawTransactionInfoCache.class)
     RawTransactionInfoCache bitcoinJsonRpcRawTransactionInfoCache(BitcoinClient bitcoinClient) {
         LoadingCache<Sha256Hash, RawTransactionInfo> cache = CacheBuilder.from(properties.getRawTransactionInfo().getCacheBuilderSpec())
-                .build(CacheLoader.from((key) -> {
-                    try {
-                        return bitcoinClient.getRawTransactionInfo(key);
-                    } catch (IOException e) {
-                        throw new RuntimeException(e);
-                    }
-                }));
+                .build(loader(bitcoinClient::getRawTransactionInfo));
         return new RawTransactionInfoCache(cache);
     }
 
     @Bean
-    @ConditionalOnBean(BitcoinClient.class)
+    @ConditionalOnSingleCandidate(BitcoinClient.class)
     @ConditionalOnMissingBean(BlockCache.class)
     BlockCache bitcoinJsonRpcBlockCache(BitcoinClient bitcoinClient) {
         LoadingCache<Sha256Hash, Block> cache = CacheBuilder.from(properties.getBlock().getCacheBuilderSpec())
-                .build(CacheLoader.from((key) -> {
-                    try {
-                        return bitcoinClient.getBlock(key);
-                    } catch (IOException e) {
-                        throw new RuntimeException(e);
-                    }
-                }));
+                .build(loader(bitcoinClient::getBlock));
         return new BlockCache(cache);
     }
 
     @Bean
-    @ConditionalOnBean(BitcoinClient.class)
+    @ConditionalOnSingleCandidate(BitcoinClient.class)
     @ConditionalOnMissingBean(BlockInfoCache.class)
     BlockInfoCache bitcoinJsonRpcBlockInfoCache(BitcoinClient bitcoinClient) {
         LoadingCache<Sha256Hash, BlockInfo> cache = CacheBuilder.from(properties.getBlockInfo().getCacheBuilderSpec())
-                .build(CacheLoader.from((key) -> {
-                    try {
-                        return bitcoinClient.getBlockInfo(key);
-                    } catch (IOException e) {
-                        throw new RuntimeException(e);
-                    }
-                }));
+                .build(loader(bitcoinClient::getBlockInfo));
         return new BlockInfoCache(cache);
     }
 
@@ -120,6 +97,21 @@ public class BitcoinJsonRpcCacheAutoConfiguration {
                 .blockCache(blockCache)
                 .blockInfoCache(blockInfoCache)
                 .build();
+    }
+
+    private static <V> CacheLoader<Sha256Hash, V> loader(IoFunction<V> loader) {
+        return CacheLoader.from(key -> {
+            try {
+                return loader.apply(key);
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
+    @FunctionalInterface
+    private interface IoFunction<V> {
+        V apply(Sha256Hash key) throws IOException;
     }
 
     @Builder

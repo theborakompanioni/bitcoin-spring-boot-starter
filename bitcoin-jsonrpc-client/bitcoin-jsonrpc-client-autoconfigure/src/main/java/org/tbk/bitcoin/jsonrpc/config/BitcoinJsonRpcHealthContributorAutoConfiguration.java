@@ -57,7 +57,7 @@ public class BitcoinJsonRpcHealthContributorAutoConfiguration {
         }
 
         @Bean
-        @ConditionalOnMissingBean(name = {"hiddenServiceHealthIndicator", "hiddenServiceHealthContributor"})
+        @ConditionalOnMissingBean(name = {"bitcoinJsonRpcHealthIndicator", "bitcoinJsonRpcHealthContributor"})
         HealthContributor bitcoinJsonRpcHealthContributor(Map<String, BitcoinClient> beans) {
             return createContributor(beans);
         }

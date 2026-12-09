@@ -21,6 +21,7 @@ import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandidate;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.tbk.bitcoin.jsonrpc.cache.CacheFacade;
@@ -64,7 +65,7 @@ public class BitcoinJsonRpcMetricsConfiguration {
     }
 
     @Bean
-    @ConditionalOnBean(BitcoinClient.class)
+    @ConditionalOnSingleCandidate(BitcoinClient.class)
     BitcoinJsonRpcClientMetrics bitcoinJsonRpcClientMetrics(BitcoinClient client) {
         return new BitcoinJsonRpcClientMetrics(client);
     }
@@ -187,158 +188,69 @@ public class BitcoinJsonRpcMetricsConfiguration {
         }
 
         private void registerBlockchainInfo(MeterRegistry registry) {
-            Gauge.builder("bitcoin.blockchain.blocks", client, client -> blockChainInfoSupplier.get()
-                            .map(BlockChainInfo::getBlocks)
-                            .orElse(-1))
-                    .tags(tags).tag("network", this.network)
-                    .description("Number of all blocks in the chain")
-                    .register(registry);
-
-            Gauge.builder("bitcoin.blockchain.headers", client, client -> blockChainInfoSupplier.get()
-                            .map(BlockChainInfo::getHeaders)
-                            .orElse(-1))
-                    .tags(tags).tag("network", this.network)
-                    .description("Number of all block headers")
-                    .register(registry);
-
-            Gauge.builder("bitcoin.blockchain.difficulty", client, client -> blockChainInfoSupplier.get()
-                            .map(BlockChainInfo::getDifficulty)
-                            .map(BigDecimal::doubleValue)
-                            .orElse(-1d))
-                    .tags(tags).tag("network", this.network)
-                    .description("Number representing the proof-of-work difficulty")
-                    .register(registry);
-
-            Gauge.builder("bitcoin.blockchain.verification.progress", client, client -> blockChainInfoSupplier.get()
-                            .map(BlockChainInfo::getVerificationProgress)
-                            .map(BigDecimal::doubleValue)
-                            .orElse(-1d))
-                    .tags(tags).tag("network", this.network)
-                    .description("Number representing an estimate of the verification progress [0..1]")
-                    .register(registry);
+            gauge(registry, "bitcoin.blockchain.blocks", "Number of all blocks in the chain",
+                    () -> blockChainInfoSupplier.get().map(BlockChainInfo::getBlocks).orElse(-1));
+            gauge(registry, "bitcoin.blockchain.headers", "Number of all block headers",
+                    () -> blockChainInfoSupplier.get().map(BlockChainInfo::getHeaders).orElse(-1));
+            gauge(registry, "bitcoin.blockchain.difficulty", "Number representing the proof-of-work difficulty",
+                    () -> blockChainInfoSupplier.get().map(BlockChainInfo::getDifficulty).map(BigDecimal::doubleValue).orElse(-1d));
+            gauge(registry, "bitcoin.blockchain.verification.progress", "Number representing an estimate of the verification progress [0..1]",
+                    () -> blockChainInfoSupplier.get().map(BlockChainInfo::getVerificationProgress).map(BigDecimal::doubleValue).orElse(-1d));
         }
 
         private void registerNetworkInfo(MeterRegistry registry) {
-            Gauge.builder("bitcoin.network.connections", client, client -> networkInfoSupplier.get()
-                            .map(NetworkInfo::getConnections)
-                            .orElse(-1))
-                    .tags(tags).tag("network", this.network)
-                    .description("Number of connections")
-                    .register(registry);
-
-            Gauge.builder("bitcoin.network.timeoffset", client, client -> networkInfoSupplier.get()
-                            .map(NetworkInfo::getTimeOffset)
-                            .orElse(-1))
-                    .tags(tags).tag("network", this.network)
-                    .description("The time offset")
-                    .register(registry);
-
-            Gauge.builder("bitcoin.network.version", client, client -> networkInfoSupplier.get()
-                            .map(NetworkInfo::getVersion)
-                            .orElse(-1))
-                    .tags(tags).tag("network", this.network)
-                    .description("The server version")
-                    .register(registry);
+            gauge(registry, "bitcoin.network.connections", "Number of connections",
+                    () -> networkInfoSupplier.get().map(NetworkInfo::getConnections).orElse(-1));
+            gauge(registry, "bitcoin.network.timeoffset", "The time offset",
+                    () -> networkInfoSupplier.get().map(NetworkInfo::getTimeOffset).orElse(-1));
+            gauge(registry, "bitcoin.network.version", "The server version",
+                    () -> networkInfoSupplier.get().map(NetworkInfo::getVersion).orElse(-1));
         }
 
         private void registerMempoolInfo(MeterRegistry registry) {
-            Gauge.builder("bitcoin.mempool.size", client, client -> mempoolInfoSupplier.get()
-                            .map(it -> it.get("size"))
-                            .flatMap(tryParseLong)
-                            .orElse(-1L))
-                    .tags(tags).tag("network", this.network)
-                    .description("Current tx count")
-                    .register(registry);
-
-            Gauge.builder("bitcoin.mempool.bytes", client, client -> mempoolInfoSupplier.get()
-                            .map(it -> it.get("bytes"))
-                            .flatMap(tryParseLong)
-                            .orElse(-1L))
-                    .tags(tags).tag("network", this.network)
-                    .description("Sum of all virtual transaction sizes as defined in BIP 141. Differs from actual serialized size because witness data is discounted")
-                    .register(registry);
-
-            Gauge.builder("bitcoin.mempool.usage", client, client -> mempoolInfoSupplier.get()
-                            .map(it -> it.get("usage"))
-                            .flatMap(tryParseLong)
-                            .orElse(-1L))
-                    .tags(tags).tag("network", this.network)
-                    .description("Total memory usage for the mempool")
-                    .register(registry);
-
-            Gauge.builder("bitcoin.mempool.maxmempool", client, client -> mempoolInfoSupplier.get()
-                            .map(it -> it.get("maxmempool"))
-                            .flatMap(tryParseLong)
-                            .orElse(-1L))
-                    .tags(tags).tag("network", this.network)
-                    .description("Maximum memory usage for the mempool")
-                    .register(registry);
-
-            Gauge.builder("bitcoin.mempool.mempoolminfee", client, client -> mempoolInfoSupplier.get()
-                            .map(it -> it.get("mempoolminfee"))
-                            .flatMap(tryParseDouble)
-                            .orElse(-1d))
-                    .tags(tags).tag("network", this.network)
-                    .description("Minimum fee rate in BTC/kB for tx to be accepted. Is the maximum of minrelaytxfee and minimum mempool fee")
-                    .register(registry);
-
-            Gauge.builder("bitcoin.mempool.minrelaytxfee", client, client -> mempoolInfoSupplier.get()
-                            .map(it -> it.get("minrelaytxfee"))
-                            .flatMap(tryParseDouble)
-                            .orElse(-1d))
-                    .tags(tags).tag("network", this.network)
-                    .description("Current minimum relay fee for transactions")
-                    .register(registry);
+            gauge(registry, "bitcoin.mempool.size", "Current tx count",
+                    entry(mempoolInfoSupplier, "size", tryParseLong));
+            gauge(registry, "bitcoin.mempool.bytes", "Sum of all virtual transaction sizes as defined in BIP 141. Differs from actual serialized size because witness data is discounted",
+                    entry(mempoolInfoSupplier, "bytes", tryParseLong));
+            gauge(registry, "bitcoin.mempool.usage", "Total memory usage for the mempool",
+                    entry(mempoolInfoSupplier, "usage", tryParseLong));
+            gauge(registry, "bitcoin.mempool.maxmempool", "Maximum memory usage for the mempool",
+                    entry(mempoolInfoSupplier, "maxmempool", tryParseLong));
+            gauge(registry, "bitcoin.mempool.mempoolminfee", "Minimum fee rate in BTC/kB for tx to be accepted. Is the maximum of minrelaytxfee and minimum mempool fee",
+                    entry(mempoolInfoSupplier, "mempoolminfee", tryParseDouble));
+            gauge(registry, "bitcoin.mempool.minrelaytxfee", "Current minimum relay fee for transactions",
+                    entry(mempoolInfoSupplier, "minrelaytxfee", tryParseDouble));
         }
 
-
         private void registerMemoryInfo(MeterRegistry registry) {
-            Gauge.builder("bitcoin.memory.used", client, client -> memoryInfoSupplier.get()
-                            .map(it -> it.get("used"))
-                            .flatMap(tryParseLong)
-                            .orElse(-1L))
-                    .tags(tags).tag("network", this.network)
-                    .description("Number of bytes used")
-                    .register(registry);
+            gauge(registry, "bitcoin.memory.used", "Number of bytes used",
+                    entry(memoryInfoSupplier, "used", tryParseLong));
+            gauge(registry, "bitcoin.memory.free", "Number of bytes available in current arenas",
+                    entry(memoryInfoSupplier, "free", tryParseLong));
+            gauge(registry, "bitcoin.memory.total", "Total number of bytes managed",
+                    entry(memoryInfoSupplier, "total", tryParseLong));
+            gauge(registry, "bitcoin.memory.locked", "Amount of bytes that succeeded locking. If this number is smaller than total, locking pages failed at some point and key data could be swapped to disk.",
+                    entry(memoryInfoSupplier, "locked", tryParseLong));
+            gauge(registry, "bitcoin.memory.chunks.used", "Number of allocated chunks",
+                    entry(memoryInfoSupplier, "chunks_used", tryParseLong));
+            gauge(registry, "bitcoin.memory.chunks.free", "Number of unused chunks",
+                    entry(memoryInfoSupplier, "chunks_free", tryParseLong));
+        }
 
-            Gauge.builder("bitcoin.memory.free", client, client -> memoryInfoSupplier.get()
-                            .map(it -> it.get("free"))
-                            .flatMap(tryParseLong)
-                            .orElse(-1L))
-                    .tags(tags).tag("free", this.network)
-                    .description("Number of bytes available in current arenas")
-                    .register(registry);
+        private static Supplier<Number> entry(Supplier<Optional<Map<String, Object>>> info,
+                                              String key,
+                                              Function<Object, ? extends Optional<? extends Number>> parser) {
+            return () -> info.get()
+                    .map(it -> it.get(key))
+                    .<Number>flatMap(parser)
+                    .orElse(-1);
+        }
 
-            Gauge.builder("bitcoin.memory.total", client, client -> memoryInfoSupplier.get()
-                            .map(it -> it.get("total"))
-                            .flatMap(tryParseLong)
-                            .orElse(-1L))
+        private void gauge(MeterRegistry registry, String name, String description, Supplier<? extends Number> value) {
+            // the client is used as state object, as gauges only hold a weak reference to it
+            Gauge.builder(name, client, ignored -> value.get().doubleValue())
                     .tags(tags).tag("network", this.network)
-                    .description("Total number of bytes managed")
-                    .register(registry);
-
-            Gauge.builder("bitcoin.memory.locked", client, client -> memoryInfoSupplier.get()
-                            .map(it -> it.get("locked"))
-                            .flatMap(tryParseLong)
-                            .orElse(-1L))
-                    .tags(tags).tag("network", this.network)
-                    .description("Amount of bytes that succeeded locking. If this number is smaller than total, locking pages failed at some point and key data could be swapped to disk.")
-                    .register(registry);
-
-            Gauge.builder("bitcoin.memory.chunks.used", client, client -> memoryInfoSupplier.get()
-                            .map(it -> it.get("chunks_used"))
-                            .flatMap(tryParseLong)
-                            .orElse(-1L))
-                    .tags(tags).tag("network", this.network)
-                    .description("Number of allocated chunks")
-                    .register(registry);
-
-            Gauge.builder("bitcoin.memory.chunks.free", client, client -> memoryInfoSupplier.get()
-                            .map(it -> it.get("chunks_free"))
-                            .flatMap(tryParseLong)
-                            .orElse(-1L))
-                    .tags(tags).tag("network", this.network)
-                    .description("Number of unused chunks")
+                    .description(description)
                     .register(registry);
         }
     }
