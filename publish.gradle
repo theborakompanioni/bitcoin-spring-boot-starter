@@ -19,6 +19,13 @@ signing {
 
 tasks.withType(Sign).configureEach {
     onlyIf { signingEnabled }
+    // never store signing keys in a configuration cache entry
+    notCompatibleWithConfigurationCache('signing credentials must not be stored in the configuration cache')
+}
+
+tasks.withType(GenerateMavenPom).configureEach {
+    // the nebula maven-publish plugin captures the project and its configurations in the pom
+    notCompatibleWithConfigurationCache('nebula maven-publish plugin is not compatible with the configuration cache')
 }
 
 publishing {

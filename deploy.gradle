@@ -69,3 +69,8 @@ jreleaser {
         }
     }
 }
+
+// jreleaser reads credentials from the environment: never store them in a configuration cache entry
+tasks.matching { it.name.startsWith('jreleaser') }.configureEach {
+    notCompatibleWithConfigurationCache('deployment credentials must not be stored in the configuration cache')
+}
