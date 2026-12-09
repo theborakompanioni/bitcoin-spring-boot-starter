@@ -123,20 +123,14 @@ public class KrakenRebalanceCommandRunner extends ConditionalOnNonOptionApplicat
         Money fiatInBitcoin = Money.of(fiatBalance.divide(oneBitcoinInFiat.getNumber()).getNumber(), bitcoinCurrencyUnit);
         Money totalInBitcoin = bitcoinBalance.add(fiatInBitcoin);
 
-        BigDecimal percentageOfBalanceInBtc = bitcoinBalance.getNumberStripped()
-                .divide(totalInBitcoin.getNumberStripped(), RoundingMode.HALF_UP)
-                .setScale(4, RoundingMode.HALF_UP)
-                .movePointRight(2);
+        BigDecimal percentageOfBalanceInBtc = percentage(bitcoinBalance.getNumberStripped(), totalInBitcoin.getNumberStripped());
 
         System.out.printf("💰 Balance BTC (%s%%): %s (%s)%n",
                 percentageOfBalanceInBtc,
                 moneyFormat.format(bitcoinBalance),
                 moneyFormat.format(bitcoinInFiat));
 
-        BigDecimal percentageOfBalanceInFiat = fiatInBitcoin.getNumberStripped()
-                .divide(totalInBitcoin.getNumberStripped(), RoundingMode.HALF_UP)
-                .setScale(4, RoundingMode.HALF_UP)
-                .movePointRight(2);
+        BigDecimal percentageOfBalanceInFiat = percentage(fiatInBitcoin.getNumberStripped(), totalInBitcoin.getNumberStripped());
         System.out.printf("💰 Balance FIAT (%s%%): %s (%s)%n",
                 percentageOfBalanceInFiat,
                 moneyFormat.format(fiatBalance),
@@ -168,5 +162,16 @@ public class KrakenRebalanceCommandRunner extends ConditionalOnNonOptionApplicat
         System.out.printf("📈 You should use %s to get %s%n",
                 moneyFormat.format(source),
                 moneyFormat.format(target));
+    }
+
+    /**
+     * Returns the percentage of {@code part} in {@code total} with 2 decimals, e.g. 1 of 3 is 33.33.
+     */
+    static BigDecimal percentage(BigDecimal part, BigDecimal total) {
+        if (total.signum() == 0) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        // the scale must be given explicitly - otherwise the scale of 'part' is used (e.g. 1/3 would be 0)
+        return part.divide(total, 4, RoundingMode.HALF_UP).movePointRight(2);
     }
 }
