@@ -15,12 +15,16 @@ import org.tbk.lightning.cln.grpc.ClnRpcConfig;
 import org.tbk.lightning.cln.grpc.client.NodeGrpc;
 
 import java.security.cert.CertificateException;
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.*;
 
 class ClnClientAutoConfigurationTest {
 
@@ -235,5 +239,30 @@ class ClnClientAutoConfigurationTest {
         } finally {
             userChannel.shutdownNow();
         }
+    }
+
+    @Test
+    void channelOwnerForcesShutdownIfChannelDoesNotTerminateInTime() throws InterruptedException {
+        ManagedChannel channel = mock(ManagedChannel.class);
+        when(channel.awaitTermination(anyLong(), any())).thenReturn(false);
+        when(channel.shutdownNow()).thenReturn(channel);
+
+        new ClnClientAutoConfiguration.ClnChannelOwner(channel, Duration.ofMillis(1)).destroy();
+
+        verify(channel).shutdown();
+        verify(channel).shutdownNow();
+        // waits for graceful termination and again after forcing the shutdown
+        verify(channel, times(2)).awaitTermination(anyLong(), any());
+    }
+
+    @Test
+    void channelOwnerDoesNotForceShutdownIfChannelTerminatesInTime() throws InterruptedException {
+        ManagedChannel channel = mock(ManagedChannel.class);
+        when(channel.awaitTermination(anyLong(), any())).thenReturn(true);
+
+        new ClnClientAutoConfiguration.ClnChannelOwner(channel, Duration.ofSeconds(1)).destroy();
+
+        verify(channel).shutdown();
+        verify(channel, never()).shutdownNow();
     }
 }

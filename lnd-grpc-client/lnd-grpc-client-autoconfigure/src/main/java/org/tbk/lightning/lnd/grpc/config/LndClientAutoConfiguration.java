@@ -202,7 +202,7 @@ public class LndClientAutoConfiguration {
                 .maxInboundMessageSize(LND_RPC_MAX_INBOUND_MESSAGE_SIZE)
                 .intercept(new MacaroonClientInterceptor(rpcConfig.getMacaroonContext()))
                 .build();
-        return new LndRpcChannelOwner(channel, Duration.ofSeconds(5));
+        return new LndRpcChannelOwner(channel, properties.getShutdownTimeout());
     }
 
     @Bean(name = LND_RPC_CHANNEL_BEAN_NAME, destroyMethod = "")
@@ -212,6 +212,7 @@ public class LndClientAutoConfiguration {
         return lndRpcChannelOwner.getChannel();
     }
 
+    // keep in sync with ClnClientAutoConfiguration.ClnChannelOwner
     @Slf4j
     static final class LndRpcChannelOwner implements DisposableBean {
         private final ManagedChannel channel;
@@ -228,11 +229,15 @@ public class LndClientAutoConfiguration {
 
         @Override
         public void destroy() {
+            log.debug("Closing grpc managed channel {} ...", channel);
             channel.shutdown();
             try {
-                if (!channel.awaitTermination(shutdownTimeout.toMillis(), TimeUnit.MILLISECONDS)) {
-                    log.warn("Lnd rpc channel did not terminate within {} - forcing shutdown", shutdownTimeout);
-                    channel.shutdownNow();
+                if (channel.awaitTermination(shutdownTimeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                    log.debug("Closed grpc managed channel {}", channel);
+                } else {
+                    log.warn("Grpc managed channel did not terminate within {} - forcing shutdown", shutdownTimeout);
+                    // cancels all calls - wait for it, so that no transport threads outlive the application context
+                    channel.shutdownNow().awaitTermination(shutdownTimeout.toMillis(), TimeUnit.MILLISECONDS);
                 }
             } catch (InterruptedException e) {
                 channel.shutdownNow();

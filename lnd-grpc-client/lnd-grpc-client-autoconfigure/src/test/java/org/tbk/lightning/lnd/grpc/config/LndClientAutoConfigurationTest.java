@@ -140,10 +140,45 @@ class LndClientAutoConfigurationTest {
         ManagedChannel channel = mock(ManagedChannel.class);
         when(channel.awaitTermination(anyLong(), any())).thenReturn(false);
 
+        when(channel.shutdownNow()).thenReturn(channel);
+
         new LndClientAutoConfiguration.LndRpcChannelOwner(channel, Duration.ofMillis(1)).destroy();
 
         verify(channel).shutdown();
         verify(channel).shutdownNow();
+        // waits for graceful termination and again after forcing the shutdown
+        verify(channel, times(2)).awaitTermination(anyLong(), any());
+    }
+
+    @Test
+    void shutdownTimeoutHasDefaultValue() {
+        this.contextRunner.withUserConfiguration(LndClientAutoConfiguration.class)
+                .withPropertyValues(
+                        "org.tbk.lightning.lnd.grpc.host=localhost",
+                        "org.tbk.lightning.lnd.grpc.port=10001",
+                        "org.tbk.lightning.lnd.grpc.macaroon-file-path=/dev/null",
+                        "org.tbk.lightning.lnd.grpc.cert-file-path=src/test/resources/lnd/tls-test.cert"
+                )
+                .run(context -> {
+                    LndClientAutoConfiguration.LndRpcChannelOwner owner = context.getBean(LndClientAutoConfiguration.LndRpcChannelOwner.class);
+                    assertThat(ReflectionTestUtils.getField(owner, "shutdownTimeout"), is(Duration.ofSeconds(10)));
+                });
+    }
+
+    @Test
+    void shutdownTimeoutIsConfigurable() {
+        this.contextRunner.withUserConfiguration(LndClientAutoConfiguration.class)
+                .withPropertyValues(
+                        "org.tbk.lightning.lnd.grpc.host=localhost",
+                        "org.tbk.lightning.lnd.grpc.port=10001",
+                        "org.tbk.lightning.lnd.grpc.macaroon-file-path=/dev/null",
+                        "org.tbk.lightning.lnd.grpc.cert-file-path=src/test/resources/lnd/tls-test.cert",
+                        "org.tbk.lightning.lnd.grpc.shutdown-timeout=3s"
+                )
+                .run(context -> {
+                    LndClientAutoConfiguration.LndRpcChannelOwner owner = context.getBean(LndClientAutoConfiguration.LndRpcChannelOwner.class);
+                    assertThat(ReflectionTestUtils.getField(owner, "shutdownTimeout"), is(Duration.ofSeconds(3)));
+                });
     }
 
     @Test

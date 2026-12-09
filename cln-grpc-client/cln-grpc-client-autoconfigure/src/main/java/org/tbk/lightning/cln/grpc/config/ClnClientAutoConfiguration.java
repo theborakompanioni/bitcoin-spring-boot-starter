@@ -193,6 +193,7 @@ public class ClnClientAutoConfiguration {
         return clnChannelOwner.getChannel();
     }
 
+    // keep in sync with LndClientAutoConfiguration.LndRpcChannelOwner
     @Slf4j
     static final class ClnChannelOwner implements DisposableBean {
         private final ManagedChannel channel;
@@ -216,7 +217,8 @@ public class ClnClientAutoConfiguration {
                     log.debug("Closed grpc managed channel {}", channel);
                 } else {
                     log.warn("Grpc managed channel did not terminate within {} - forcing shutdown", shutdownTimeout);
-                    channel.shutdownNow();
+                    // cancels all calls - wait for it, so that no transport threads outlive the application context
+                    channel.shutdownNow().awaitTermination(shutdownTimeout.toMillis(), TimeUnit.MILLISECONDS);
                 }
             } catch (InterruptedException e) {
                 channel.shutdownNow();

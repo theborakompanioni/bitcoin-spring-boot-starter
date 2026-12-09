@@ -66,6 +66,10 @@ public class ClnClientAutoConfigProperties implements Validator {
      */
     private String clientKeyBase64;
 
+    /**
+     * Time to wait for calls on the grpc channel to complete when the application shuts down,
+     * before they are cancelled (default: 10 seconds).
+     */
     private Duration shutdownTimeout;
 
     public Duration getShutdownTimeout() {

@@ -8,6 +8,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 
+import java.time.Duration;
 import java.util.Objects;
 
 @ConfigurationProperties(
@@ -17,6 +18,7 @@ import java.util.Objects;
 @Getter
 @AllArgsConstructor(onConstructor = @__(@ConstructorBinding))
 public class LndClientAutoConfigProperties implements Validator {
+    private static final Duration DEFAULT_SHUTDOWN_TIMEOUT = Duration.ofSeconds(10);
 
     public enum Network {
         mainnet,
@@ -63,8 +65,18 @@ public class LndClientAutoConfigProperties implements Validator {
      */
     private String macaroonBase64;
 
+    /**
+     * Time to wait for calls on the grpc channel to complete when the application shuts down,
+     * before they are cancelled (default: 10 seconds).
+     */
+    private Duration shutdownTimeout;
+
     public Network getNetwork() {
         return Objects.requireNonNullElse(network, Network.mainnet);
+    }
+
+    public Duration getShutdownTimeout() {
+        return Objects.requireNonNullElse(shutdownTimeout, DEFAULT_SHUTDOWN_TIMEOUT);
     }
 
     @Override
