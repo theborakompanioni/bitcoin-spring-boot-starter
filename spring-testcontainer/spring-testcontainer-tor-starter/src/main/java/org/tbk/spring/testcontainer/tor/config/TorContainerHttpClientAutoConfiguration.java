@@ -25,7 +25,7 @@ public class TorContainerHttpClientAutoConfiguration {
     @ConditionalOnBean(TorContainer.class)
     @ConditionalOnMissingBean(name = "torHttpClient")
     CloseableHttpClient torHttpClient(TorContainer<?> torContainer) {
-        SocketAddress sockAddr = new InetSocketAddress("localhost", torContainer.getMappedPort(9050));
+        SocketAddress sockAddr = new InetSocketAddress(torContainer.getHost(), torContainer.getMappedPort(9050));
         Proxy proxy = new Proxy(Proxy.Type.SOCKS, sockAddr);
 
         return SimpleTorHttpClientBuilder.custom(proxy)

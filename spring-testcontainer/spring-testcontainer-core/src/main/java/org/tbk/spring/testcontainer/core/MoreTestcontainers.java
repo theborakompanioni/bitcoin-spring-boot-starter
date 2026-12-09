@@ -71,7 +71,7 @@ public final class MoreTestcontainers {
 
     @RequiredArgsConstructor
     public static final class TbkContainerCmdModifiers {
-        private static final String digits1234567890 = "123456789";
+        private static final String digits1234567890 = "1234567890";
         private static final String abcdefghijklmnopqrstuvwxyz = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
         private static final CharMatcher validNameCharMatcher = CharMatcher.anyOf(digits1234567890)

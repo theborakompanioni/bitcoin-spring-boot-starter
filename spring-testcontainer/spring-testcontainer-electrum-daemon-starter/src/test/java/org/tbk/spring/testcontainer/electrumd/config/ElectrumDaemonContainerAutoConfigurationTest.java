@@ -96,6 +96,23 @@ class ElectrumDaemonContainerAutoConfigurationTest {
     }
 
     @Test
+    void imageIsConfigurable() {
+        this.contextRunner.withUserConfiguration(
+                ElectrumDaemonContainerAutoConfiguration.class
+        ).withBean(
+                // prevent a container from being started - only the config is under test
+                ElectrumDaemonContainer.class, () -> mock(ElectrumDaemonContainer.class)
+        ).withPropertyValues(
+                "org.tbk.spring.testcontainer.electrum-daemon.enabled=true",
+                "org.tbk.spring.testcontainer.electrum-daemon.environment.ELECTRUM_RPCPASSWORD=test",
+                "org.tbk.spring.testcontainer.electrum-daemon.image=example/electrum:1.0"
+        ).run(context -> {
+            ElectrumDaemonContainerConfig config = context.getBean(ElectrumDaemonContainerConfig.class);
+            assertThat(config.getDockerImageName().asCanonicalNameString(), is("example/electrum:1.0"));
+        });
+    }
+
+    @Test
     void throwOnInvalidPropertyConfiguration() {
         this.contextRunner.withUserConfiguration(
                 BitcoindContainerAutoConfiguration.class,

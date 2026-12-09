@@ -41,6 +41,8 @@ import static java.util.Objects.requireNonNull;
         ElectrumxContainerAutoConfiguration.class
 })
 public class BtcRpcExplorerContainerAutoConfiguration {
+
+    private static final int ELECTRUMX_DEFAULT_TCP_PORT = 50001;
     // currently only the image from "getumbrel" is supported
     private static final String DOCKER_IMAGE_NAME = "getumbrel/btc-rpc-explorer:v3.5.1@sha256:ebf4cdafc189761b909bb3e211b01a6b50d2f08097f3493543ed9c3174d83d89";
     private static final DockerImageName dockerImageName = DockerImageName.parse(DOCKER_IMAGE_NAME);
@@ -84,8 +86,10 @@ public class BtcRpcExplorerContainerAutoConfiguration {
 
         Integer electrumXContainerPort = Optional.ofNullable(this.properties.getElectrumx())
                 .map(ElectrumxProperties::getTcpport)
+                .filter(it -> it > 0)
                 .map(electrumxContainer::getMappedPort)
-                .orElse(electrumxContainer.getFirstMappedPort());
+                // default to the electrum tcp port - the first exposed port of electrumx is its rpc port
+                .orElseGet(() -> electrumxContainer.getMappedPort(ELECTRUMX_DEFAULT_TCP_PORT));
 
         String electrumServer = MoreTestcontainers.buildHostUrlWithoutProtocol("tcp", electrumXContainerPort);
 

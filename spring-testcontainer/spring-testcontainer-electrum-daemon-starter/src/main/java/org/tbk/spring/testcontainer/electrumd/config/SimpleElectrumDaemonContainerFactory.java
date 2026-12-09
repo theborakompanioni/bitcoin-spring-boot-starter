@@ -13,6 +13,7 @@ import org.testcontainers.containers.Container;
 import org.testcontainers.containers.wait.strategy.WaitStrategy;
 import org.testcontainers.utility.MountableFile;
 
+import javax.annotation.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -162,8 +163,16 @@ public final class SimpleElectrumDaemonContainerFactory {
     }
 
     private Optional<String> networkFlag(ElectrumDaemonContainer<?> container) {
-        return Optional.of(container.getEnvMap())
-                .map(it -> it.get(ELECTRUM_NETWORK_ENV_NAME))
+        return networkFlag(container.getEnvMap().get(ELECTRUM_NETWORK_ENV_NAME));
+    }
+
+    /**
+     * Electrum has flags for test networks only (e.g. "--testnet" or "--regtest") - mainnet is the default.
+     */
+    static Optional<String> networkFlag(@Nullable String network) {
+        return Optional.ofNullable(network)
+                .filter(it -> !it.isBlank())
+                .filter(it -> !"mainnet".equals(it))
                 .map(it -> "--" + it);
     }
 
@@ -183,15 +192,19 @@ public final class SimpleElectrumDaemonContainerFactory {
     }
 
     private Container.ExecResult tryLoadWallet(ElectrumDaemonContainer<?> container, WalletParams wallet) {
-        String[] commands = Stream.concat(
+        return daemonExec(container, loadWalletCommand(wallet));
+    }
+
+    static String[] loadWalletCommand(WalletParams wallet) {
+        return Stream.concat(
                 Stream.of(
                         // NOTE: there is no space between the "w" arg - otherwise electrum throws "no such file" error
                         "-w%s".formatted(wallet.getWalletPath()),
                         "load_wallet"
                 ),
-                wallet.getPassword().map("--password %s"::formatted).stream()
+                // option and value must be separate arguments - arguments are not split by whitespace
+                wallet.getPassword().stream().flatMap(it -> Stream.of("--password", it))
         ).toArray(String[]::new);
-        return daemonExec(container, commands);
     }
 
     private Container.ExecResult daemonExec(ElectrumDaemonContainer<?> container, String... commands) {

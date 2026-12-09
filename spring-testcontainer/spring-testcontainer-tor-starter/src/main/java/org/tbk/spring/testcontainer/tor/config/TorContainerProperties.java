@@ -94,7 +94,7 @@ public class TorContainerProperties extends AbstractContainerProperties implemen
 
             if (properties.hostPort <= 0) {
                 String errorMessage = String.format("'hostPort' must be a positive integer - got: %d", properties.hostPort);
-                errors.rejectValue("virtualPort", "virtualPort.invalid", errorMessage);
+                errors.rejectValue("hostPort", "hostPort.invalid", errorMessage);
             }
         }
     }
