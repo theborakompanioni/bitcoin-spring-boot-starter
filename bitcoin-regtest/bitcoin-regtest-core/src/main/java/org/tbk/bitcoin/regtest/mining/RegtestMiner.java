@@ -7,7 +7,7 @@ import java.util.List;
 public interface RegtestMiner {
 
     default List<Sha256Hash> mineBlocks(int count) {
-        return mineBlocks(1, new RegtestEaterAddressSupplier());
+        return mineBlocks(count, new RegtestEaterAddressSupplier());
     }
 
     List<Sha256Hash> mineBlocks(int count, CoinbaseRewardAddressSupplier addressSupplier);

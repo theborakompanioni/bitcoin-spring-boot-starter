@@ -35,6 +35,7 @@ import static java.util.Objects.requireNonNull;
 @AutoConfiguration
 @ConditionalOnClass(RegtestMiner.class)
 @ConditionalOnProperty(value = "org.tbk.bitcoin.regtest.mining.enabled", havingValue = "true")
+@ConditionalOnBean(BitcoinRegtestAutoConfigProperties.class)
 @AutoConfigureAfter(BitcoinRegtestAutoConfiguration.class)
 public class BitcoinRegtestMiningAutoConfiguration {
 
@@ -87,10 +88,7 @@ public class BitcoinRegtestMiningAutoConfiguration {
     }
 
     @Bean(destroyMethod = "stopAsync")
-    @ConditionalOnBean({
-            RegtestMiner.class,
-            MinMaxDurationScheduler.class
-    })
+    @ConditionalOnBean(value = RegtestMiner.class, name = "regtestMinerScheduler")
     @ConditionalOnMissingBean(ScheduledRegtestMining.class)
     @ConditionalOnProperty(value = "org.tbk.bitcoin.regtest.mining.scheduled-mining-enabled", havingValue = "true", matchIfMissing = true)
     ScheduledRegtestMining scheduledRegtestMining(RegtestMiner regtestMiner,
@@ -161,16 +159,11 @@ public class BitcoinRegtestMiningAutoConfiguration {
             long minMillis = minDuration.toMillis();
             long maxMillis = maxDuration.toMillis();
 
-            long randomMillis = (long) Math.max(
-                    minMillis,
-                    minMillis + (random.nextDouble() * (maxMillis - minMillis))
-            );
+            long randomMillis = minMillis + (long) (random.nextDouble() * (maxMillis - minMillis));
 
-            Duration durationTillNewBlock = Duration.ofMillis(randomMillis);
+            log.debug("Duration till next block: {}", Duration.ofMillis(randomMillis));
 
-            log.debug("Duration till next block: {}", durationTillNewBlock);
-
-            return new Schedule(durationTillNewBlock.toSeconds(), TimeUnit.SECONDS);
+            return new Schedule(randomMillis, TimeUnit.MILLISECONDS);
         }
     }
 }

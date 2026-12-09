@@ -26,7 +26,12 @@ public final class ScheduledRegtestMining extends AbstractScheduledService {
 
     @Override
     protected void runOneIteration() {
-        delegate.mineBlocks(1);
+        try {
+            delegate.mineBlocks(1);
+        } catch (RuntimeException e) {
+            // an exception would stop the service permanently - transient errors must not end scheduled mining
+            log.warn("Error while mining block: {}", e.getMessage());
+        }
     }
 
     @Override

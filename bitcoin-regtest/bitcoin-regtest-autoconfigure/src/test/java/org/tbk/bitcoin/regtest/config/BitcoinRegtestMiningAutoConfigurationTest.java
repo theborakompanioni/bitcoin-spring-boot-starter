@@ -7,6 +7,11 @@ import org.bitcoinj.crypto.ECKey;
 import org.bitcoinj.base.ScriptType;
 import org.consensusj.bitcoin.jsonrpc.BitcoinClient;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import com.google.common.util.concurrent.AbstractScheduledService.Scheduler;
+import org.tbk.bitcoin.regtest.mining.ScheduledRegtestMining;
+import java.time.Duration;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -17,7 +22,7 @@ import org.tbk.bitcoin.regtest.mining.RegtestMiner;
 import java.util.List;
 
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
@@ -57,6 +62,57 @@ class BitcoinRegtestMiningAutoConfigurationTest {
 
             verify(client).waitForServer(30);
         });
+    }
+
+    @Test
+    void itShouldStartScheduledMiningWithUserDefinedScheduler() {
+        this.contextRunner.withPropertyValues("org.tbk.bitcoin.regtest.mining.scheduled-mining-enabled=true")
+                .withBean("regtestMinerScheduler", Scheduler.class,
+                        () -> Scheduler.newFixedDelaySchedule(Duration.ofHours(1), Duration.ofHours(1)))
+                .run(context -> {
+                    assertThat(context.getStartupFailure(), is(nullValue()));
+                    assertThat(context.getBeansOfType(ScheduledRegtestMining.class).values(), hasSize(1));
+                });
+    }
+
+    @Test
+    void itShouldBackOffIfRegtestIsNotEnabled() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(
+                        BitcoinRegtestAutoConfiguration.class,
+                        BitcoinRegtestMiningAutoConfiguration.class
+                ))
+                .withPropertyValues("org.tbk.bitcoin.regtest.mining.enabled=true")
+                .run(context -> {
+                    assertThat(context.getStartupFailure(), is(nullValue()));
+                    assertThat(context.getBeansOfType(RegtestMiner.class).values(), is(empty()));
+                });
+    }
+
+    @Test
+    void itShouldRespectSubSecondSchedulerDurations() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        RegtestMiner miner = (count, addressSupplier) -> {
+            calls.incrementAndGet();
+            return List.of(Sha256Hash.ZERO_HASH);
+        };
+
+        BitcoinRegtestMiningAutoConfiguration.MinMaxDurationScheduler scheduler = BitcoinRegtestMiningAutoConfiguration.MinMaxDurationScheduler.builder()
+                .minDuration(Duration.ofMillis(200))
+                .maxDuration(Duration.ofMillis(300))
+                .build();
+
+        ScheduledRegtestMining sut = new ScheduledRegtestMining(miner, scheduler);
+        sut.startAsync().awaitRunning(Duration.ofSeconds(10));
+        try {
+            Thread.sleep(1_000);
+        } finally {
+            sut.stopAsync().awaitTerminated(Duration.ofSeconds(10));
+        }
+
+        // a delay of 200-300ms allows at most 6 blocks within 1s (one is mined right away).
+        // truncating the delay to whole seconds (0s) would mine blocks without any pause.
+        assertThat(calls.get(), is(both(greaterThanOrEqualTo(2)).and(lessThanOrEqualTo(6))));
     }
 
     @Configuration(proxyBeanMethods = false)
