@@ -331,8 +331,13 @@ subprojects {
 
     tasks.register('dependencyTree', DependencyReportTask) {}
 
+    // javadoc (and 'delombok', which only produces its sources) is built only if requested, e.g. for deployments
+    def javadocEnabled = project.hasProperty('javadocEnabled')
+    tasks.named('delombok') {
+        enabled = javadocEnabled
+    }
     javadoc {
-        onlyIf { project.hasProperty('javadocEnabled') }
+        enabled = javadocEnabled
         // Note: `source = delombok` is applied by plugin 'io.freefair.lombok' automatically
         failOnError = true
         options {
