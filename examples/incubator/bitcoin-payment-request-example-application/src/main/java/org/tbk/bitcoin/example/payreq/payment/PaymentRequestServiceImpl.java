@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.tbk.bitcoin.example.payreq.common.Network;
+import org.tbk.bitcoin.example.payreq.common.Satoshis;
 import org.tbk.bitcoin.example.payreq.lnd.CachedLndInfos;
 import org.tbk.bitcoin.example.payreq.order.Order;
 
@@ -28,7 +29,6 @@ import javax.money.CurrencyUnit;
 import javax.money.Monetary;
 import javax.money.MonetaryAmount;
 import java.io.IOException;
-import java.math.BigInteger;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -95,11 +95,11 @@ public class PaymentRequestServiceImpl implements PaymentRequestService {
 
         AddInvoiceResponse response;
         try {
-            BigInteger satoshi = Money.from(order.getPrice()).getNumberStripped().unscaledValue();
+            long satoshi = Satoshis.fromBitcoin(order.getPrice());
             LightningApi.Invoice invoice = LightningApi.Invoice.newBuilder()
                     .setCreationDate(now.getEpochSecond())
                     .setExpiry(Duration.between(now, validUntil).toSeconds())
-                    .setValue(satoshi.longValueExact())
+                    .setValue(satoshi)
                     .setMemo(order.getComment().orElse(""))
                     .build();
             Invoice request = new Invoice(invoice);

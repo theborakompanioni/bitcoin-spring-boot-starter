@@ -9,6 +9,7 @@ import org.jmolecules.ddd.annotation.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.tbk.bitcoin.example.payreq.common.Currencies;
 import org.tbk.bitcoin.example.payreq.common.Network;
+import org.tbk.bitcoin.example.payreq.common.Satoshis;
 import org.tbk.bitcoin.example.payreq.donation.api.query.DonationForm;
 import org.tbk.bitcoin.example.payreq.order.LineItem;
 import org.tbk.bitcoin.example.payreq.order.Order;
@@ -21,7 +22,6 @@ import javax.money.Monetary;
 import javax.money.convert.ConversionQueryBuilder;
 import javax.money.convert.CurrencyConversion;
 import javax.money.convert.MonetaryConversions;
-import java.math.BigInteger;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -67,9 +67,7 @@ class DonationServiceImpl implements DonationService {
             throw new ValidationException(errorMessage);
         }
 
-        BigInteger satoshiMonetaryAmount = bitcoinMonetaryAmount.getNumberStripped().unscaledValue();
-
-        Coin donationAmount = Coin.valueOf(satoshiMonetaryAmount.longValue());
+        Coin donationAmount = Coin.valueOf(Satoshis.fromBitcoin(bitcoinMonetaryAmount));
 
         String lineItemName = "Donation/" + donationAmount.toFriendlyString();
         LineItem lineItem = new LineItem(lineItemName, bitcoinMonetaryAmount);

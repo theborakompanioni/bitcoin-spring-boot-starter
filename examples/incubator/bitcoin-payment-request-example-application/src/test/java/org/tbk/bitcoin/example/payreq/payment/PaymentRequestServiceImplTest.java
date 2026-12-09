@@ -11,7 +11,9 @@ import org.javamoney.moneta.Money;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.lightningj.lnd.wrapper.SynchronousLndAPI;
+import org.lightningj.lnd.wrapper.message.AddInvoiceResponse;
 import org.lightningj.lnd.wrapper.message.Invoice;
+import org.mockito.ArgumentCaptor;
 import org.lightningj.lnd.wrapper.message.PaymentHash;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -23,6 +25,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.tbk.bitcoin.example.payreq.common.Network;
 import org.tbk.bitcoin.example.payreq.lnd.CachedLndInfos;
 import org.tbk.bitcoin.example.payreq.order.Order;
 
@@ -78,14 +81,20 @@ class PaymentRequestServiceImplTest {
         }
 
         @Bean
+        CachedLndInfos cachedLndInfos() {
+            return mock(CachedLndInfos.class);
+        }
+
+        @Bean
         PaymentRequestService paymentRequestService(BitcoinClient bitcoinClient,
                                                     SynchronousLndAPI lndApi,
                                                     PaymentRequests paymentRequests,
+                                                    CachedLndInfos cachedLndInfos,
                                                     PlatformTransactionManager transactionManager) {
             return new PaymentRequestServiceImpl(bitcoinClient,
                     lndApi,
                     paymentRequests,
-                    mock(CachedLndInfos.class),
+                    cachedLndInfos,
                     transactionManager);
         }
     }
@@ -105,10 +114,32 @@ class PaymentRequestServiceImplTest {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
+    @Autowired
+    private CachedLndInfos cachedLndInfos;
+
     @BeforeEach
     void setUp() {
-        reset(bitcoinClient, lndApi, paymentRequests);
+        reset(bitcoinClient, lndApi, paymentRequests, cachedLndInfos);
         when(paymentRequests.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void itShouldCreateLightningInvoiceWithAmountInSatoshis() throws Exception {
+        when(cachedLndInfos.supportsNetwork(any())).thenReturn(true);
+        when(lndApi.addInvoice(any(Invoice.class))).thenReturn(new AddInvoiceResponse());
+
+        sut.createLightningPayment(mockOrder(), Network.regtest, Instant.now().plus(Duration.ofHours(1)));
+
+        ArgumentCaptor<Invoice> invoiceCaptor = ArgumentCaptor.forClass(Invoice.class);
+        verify(lndApi).addInvoice(invoiceCaptor.capture());
+
+        // price of the mocked order is 0.001 BTC
+        assertThat(invoiceCaptor.getValue().getValue(), is(100_000L));
+    }
+
+    @Test
+    void itShouldCreateOnchainPaymentUrlWithAmountInBitcoin() {
+        assertThat(newOnchainPaymentRequest().getPaymentUrl(), is("bitcoin:%s?amount=0.001".formatted(ADDRESS)));
     }
 
     @Test

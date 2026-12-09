@@ -8,11 +8,10 @@ import org.bitcoinj.base.Address;
 import org.bitcoinj.base.Coin;
 import org.bitcoinj.core.NetworkParameters;
 import org.bitcoinj.params.MainNetParams;
-import org.javamoney.moneta.Money;
 import org.tbk.bitcoin.example.payreq.common.Network;
+import org.tbk.bitcoin.example.payreq.common.Satoshis;
 import org.tbk.bitcoin.example.payreq.order.Order;
 
-import java.math.BigInteger;
 import java.time.Instant;
 
 import static com.google.common.base.Preconditions.checkArgument;
@@ -70,8 +69,8 @@ public class BitcoinOnchainPaymentRequest extends PaymentRequest {
     @JsonProperty
     public String getPaymentUrl() {
         // String.format("bitcoin:%s?amount={}&label={}");
-        BigInteger satoshi = Money.from(getAmount()).getNumberStripped().unscaledValue();
-        return String.format("bitcoin:%s?amount=%s", address, Coin.valueOf(satoshi.longValue()).toPlainString());
+        long satoshi = Satoshis.fromBitcoin(getAmount());
+        return String.format("bitcoin:%s?amount=%s", address, Coin.valueOf(satoshi).toPlainString());
     }
 
     public Address toBitcoinjAddress() {
