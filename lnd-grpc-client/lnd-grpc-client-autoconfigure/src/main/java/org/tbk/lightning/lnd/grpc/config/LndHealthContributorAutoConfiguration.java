@@ -67,7 +67,7 @@ public class LndHealthContributorAutoConfiguration {
                 GetInfoResponse info = client.getInfo();
                 NetworkInfo networkInfo = client.getNetworkInfo();
 
-                builder.withDetail("lndAPI", detailBuilder
+                builder.withDetail("lndApi", detailBuilder
                         .put("info", LndHealthIndicator.createMapFromInfoResponse(info))
                         .put("networkInfo", ImmutableMap.<String, Object>builder()
                                 .put("graphDiameter", networkInfo.getGraphDiameter())

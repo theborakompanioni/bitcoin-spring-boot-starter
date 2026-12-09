@@ -15,9 +15,10 @@ import org.lightningj.lnd.wrapper.ValidationException;
 import org.lightningj.lnd.wrapper.message.GetInfoResponse;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandidate;
 import org.springframework.context.annotation.Bean;
 import org.tbk.lightning.lnd.grpc.LndRpcConfig;
 
@@ -37,7 +38,8 @@ import static java.util.Objects.requireNonNull;
 public class LndMetricsAutoConfiguration {
 
     @Bean
-    @ConditionalOnBean(SynchronousLndAPI.class)
+    @ConditionalOnSingleCandidate(SynchronousLndAPI.class)
+    @ConditionalOnMissingBean
     LndClientMetrics lndClientMetrics(SynchronousLndAPI client) {
         return new LndClientMetrics(client);
     }
