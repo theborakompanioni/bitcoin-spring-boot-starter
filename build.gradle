@@ -247,10 +247,17 @@ subprojects {
 
         springBoot {
             buildInfo {
-                properties {
-                    // overwrite "time" property to enable reproducible builds
-                    // see https://reproducible-builds.org/docs/timestamps/
-                    time = System.getenv('SOURCE_DATE_EPOCH') ?: null
+                // the build time would change 'build-info.properties' on every build, which makes the task and
+                // all tasks consuming its output (resources, jars, static analysis) never up-to-date.
+                // use SOURCE_DATE_EPOCH (seconds since epoch) if set, otherwise exclude the time to enable
+                // reproducible builds, see https://reproducible-builds.org/docs/timestamps/
+                def sourceDateEpoch = System.getenv('SOURCE_DATE_EPOCH')
+                if (sourceDateEpoch) {
+                    properties {
+                        time = java.time.Instant.ofEpochSecond(Long.parseLong(sourceDateEpoch)).toString()
+                    }
+                } else {
+                    excludes = ['time']
                 }
             }
         }
