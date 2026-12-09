@@ -161,8 +161,6 @@ subprojects {
     // build with the toolchain above, but stay compatible with Java 21 (language level, bytecode and API)
     tasks.withType(JavaCompile).configureEach {
         options.release = Integer.valueOf(JavaVersion.VERSION_21.getMajorVersion())
-        // lombok still uses sun.misc.Unsafe, silence the deprecation warnings (JEP 498) printed on every compilation
-        options.forkOptions.jvmArgs.add('--sun-misc-unsafe-memory-access=allow')
     }
 
     dependencyManagement {
