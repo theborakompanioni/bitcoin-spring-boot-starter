@@ -1,8 +1,17 @@
 package org.tbk.electrum;
 
 import org.junit.jupiter.api.Test;
+import org.tbk.electrum.model.RawTx;
+import org.tbk.electrum.model.Wallet;
 import org.tbk.electrum.rpc.ElectrumDaemonRpcService;
+import org.tbk.electrum.rpc.command.CreateParams;
+import org.tbk.electrum.rpc.command.CreateResponse;
+import org.tbk.electrum.rpc.command.GetTransactionParams;
 
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 class ElectrumClientImplTest {
@@ -32,5 +41,59 @@ class ElectrumClientImplTest {
     void itShouldCloseWithoutTransportResource() {
         ElectrumClientImpl sut = new ElectrumClientImpl(mock(ElectrumDaemonRpcService.class));
         sut.close();
+    }
+
+    @Test
+    void itShouldReportFinalizedHexTransactionAsSigned() {
+        ElectrumDaemonRpcService rpc = mock(ElectrumDaemonRpcService.class);
+        // a (truncated) hex serialized transaction
+        when(rpc.gettransaction("txid", "wallet")).thenReturn("0200000001");
+
+        ElectrumClientImpl sut = new ElectrumClientImpl(rpc);
+        RawTx rawTx = sut.getRawTransaction(GetTransactionParams.builder().txid("txid").walletPath("wallet").build());
+
+        assertThat(rawTx.getHex(), is("0200000001"));
+        assertThat(rawTx.isUnsigned(), is(false));
+    }
+
+    @Test
+    void itShouldReportPsbtAsUnsigned() {
+        ElectrumDaemonRpcService rpc = mock(ElectrumDaemonRpcService.class);
+        // base64 encoded psbt magic bytes ("psbt" + 0xff)
+        when(rpc.gettransaction("txid", null)).thenReturn("cHNidP8=");
+
+        ElectrumClientImpl sut = new ElectrumClientImpl(rpc);
+        RawTx rawTx = sut.getRawTransaction(GetTransactionParams.builder().txid("txid").build());
+
+        assertThat(rawTx.getHex(), is("70736274ff"));
+        assertThat(rawTx.isUnsigned(), is(true));
+    }
+
+    @Test
+    void itShouldCreateUnencryptedWalletWithoutPassword() {
+        ElectrumDaemonRpcService rpc = mock(ElectrumDaemonRpcService.class);
+        when(rpc.create(any(), any(), any(), any(), any())).thenReturn(CreateResponse.builder()
+                .seed("abandon ability")
+                .path("/wallet")
+                .build());
+
+        ElectrumClientImpl sut = new ElectrumClientImpl(rpc);
+        Wallet wallet = sut.createWallet(CreateParams.builder()
+                .walletPath("/wallet")
+                .encryptFile(false)
+                .build());
+
+        assertThat(wallet.getPath(), is("/wallet"));
+        verify(rpc).create(null, false, null, null, "/wallet");
+    }
+
+    @Test
+    void itShouldRejectEncryptedWalletWithoutPassword() {
+        ElectrumClientImpl sut = new ElectrumClientImpl(mock(ElectrumDaemonRpcService.class));
+
+        assertThrows(IllegalArgumentException.class, () -> sut.createWallet(CreateParams.builder()
+                .walletPath("/wallet")
+                .encryptFile(true)
+                .build()));
     }
 }

@@ -219,7 +219,7 @@ public class ElectrumClientImpl implements ElectrumClient {
 
     @Override
     public Wallet createWallet(CreateParams params) {
-        if (params.getEncryptFile() != null &&
+        if (Boolean.TRUE.equals(params.getEncryptFile()) &&
             params.getPassword() == null) {
             throw new IllegalArgumentException("'password' must not be empty if encryption is enabled");
         }
@@ -368,7 +368,7 @@ public class ElectrumClientImpl implements ElectrumClient {
 
         return SimpleRawTx.builder()
                 .hex(HexFormat.of().formatHex(raw))
-                .signed(looksLikePsbt(gettransaction))
+                .signed(!looksLikePsbt(gettransaction))
                 .build();
     }
 

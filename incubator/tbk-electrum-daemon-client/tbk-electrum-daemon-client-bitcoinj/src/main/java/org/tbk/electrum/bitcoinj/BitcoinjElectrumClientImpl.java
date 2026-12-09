@@ -53,6 +53,7 @@ public class BitcoinjElectrumClientImpl implements BitcoinjElectrumClient {
     public List<ECKey> getPublicKeys(GetPubkeysParams params) {
         return delegate.getPublicKeys(org.tbk.electrum.rpc.command.GetPubkeysParams.builder()
                         .address(params.getAddress().toString())
+                        .walletPath(params.getWalletPath())
                         .build()).stream()
                 .map(it -> ECKey.fromPublicOnly(HexFormat.of().parseHex(it)))
                 .toList();
