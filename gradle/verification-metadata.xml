@@ -290,6 +290,7 @@
             <trusting group="jakarta.annotation" name="jakarta.annotation-api" version="3.0.0"/>
          </trusted-key>
          <trusted-key id="5A30B8AA009E39B9289DBA3DA3F9322595482DC1" group="org.knowm.xchange"/>
+         <trusted-key id="5E7D42F58249A287BD7384DA25A73BFC746E1035" group="org.htmlunit"/>
          <trusted-key id="60200AC4AE761F1614D6C46766D68DAA073BE985">
             <trusting group="ch.qos.logback"/>
             <trusting group="org.slf4j"/>
