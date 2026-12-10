@@ -1,152 +1,176 @@
-(function() {
-    // we do not have to start immediately, as the user first needs to scan
-    // the qr code and make and authenticate with a wallet.
-    // most of the time, this takes more than 3 seconds.
-    const loginScriptMode = "%%_LNURL_AUTH_LOGIN_SCRIPT_MODE_%%" || "ERROR"; // "ANONYMOUS", "AUTHENTICATED", "ERROR"
-    const loginErrorMessage = "%%_LNURL_AUTH_LOGIN_ERROR_MESSAGE_%%" || "Unknown error.";
-    const initialDelayInMillis = parseInt("%%_LNURL_AUTH_INITIAL_DELAY_%%") || 3000;
-    const pollingIntervalInMillis = parseInt("%%_LNURL_AUTH_POLLING_INTERVAL_%%") || 3000;
-    const maxAttempts = parseInt("%%_LNURL_AUTH_MAX_ATTEMPTS_%%") || 100;
-    const sessionMigrateEndpoint = "%%_LNURL_AUTH_SESSION_MIGRATION_ENDPOINT_%%";
+/*
+ * Script of the default lnurl-auth login page. Configured by the data attributes of the element "lnurl-auth".
+ *
+ * Migrates the session once the event "authenticated" arrives, and polls the session endpoint as fallback.
+ */
+(function () {
+    'use strict';
 
-    const migrateSession = () => {
-        // using Fetch API is the only way to handle redirects properly.
-        // https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch
-        return fetch(sessionMigrateEndpoint, {
-            method: 'GET',
-            headers: {
-                'Accept': 'application/json'
-            },
-            mode: 'same-origin',
-            referrerPolicy: 'no-referrer'
-        }).then(res => {
-            // session migration was successful if endpoint responds with 200 and an url in the body
-            const success = res.type === 'basic'
-                            && res.ok === true
-                            && res.status === 200;
+    const root = document.getElementById('lnurl-auth');
+    if (!root || !root.dataset.sessionMigrationUrl) {
+        return;
+    }
 
-            // throw an error if session migration failed so downstream
-            // can handle this case in the `catch` clause of the promise
-            if (!success) {
-                throw new Error('Session migration failed', { cause: res });
-            }
-
-            return res;
-        }).then(res => {
-          return res.json().then((body) => {
-                // session migration was successful if endpoint responds with 200 and an url in the body
-            const success = body['status'] === 'OK'
-                          && !!body['headers']
-                          && !!body['headers']['location'];
-
-            // throw an error if session migration failed so downstream
-            // can handle this case in the `catch` clause of the promise
-            if (!success) {
-              throw new Error('Erroneous migration response', { cause: res });
-            }
-            return body['headers']['location'];
-        });
-      });
+    // all values are rendered by the server
+    const config = {
+        loginUrl: root.dataset.loginUrl,
+        sessionMigrationUrl: root.dataset.sessionMigrationUrl,
+        sessionEventsUrl: root.dataset.sessionEventsUrl,
+        initialDelay: Number(root.dataset.initialDelay),
+        pollingInterval: Number(root.dataset.pollingInterval),
+        maxAttempts: Number(root.dataset.maxAttempts)
     };
 
-    const migrateSessionRecursive = (interval, maxAttempts, attemptCounter, onSuccess, onError) => {
-        if (attemptCounter >= maxAttempts) {
-            console.log('Login max attempts of ' + maxAttempts + ' reached - will stop session migration attempts.');
-            onError('Login timeout.');
+    // the server responds with '{"status": "OK", "headers": {"location": "..."}}' once the session is migrated
+    function parseTargetUrl(responseText) {
+        try {
+            const body = JSON.parse(responseText);
+            const success = body && body.status === 'OK' && body.headers && body.headers.location;
+            return success ? body.headers.location : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    // resolves with the target url if the session has been migrated - rejects otherwise
+    function migrateSession() {
+        return new Promise(function (resolve, reject) {
+            const request = new XMLHttpRequest();
+            request.open('GET', config.sessionMigrationUrl);
+            request.setRequestHeader('Accept', 'application/json');
+            // a hanging request must not stop polling
+            request.timeout = 10000;
+            request.onload = function () {
+                const targetUrl = request.status === 200 ? parseTargetUrl(request.responseText) : null;
+                if (targetUrl) {
+                    resolve(targetUrl);
+                } else {
+                    reject(new Error('Session not migrated (yet): ' + request.status));
+                }
+            };
+            request.onerror = request.ontimeout = request.onabort = function () {
+                reject(new Error('Request failed'));
+            };
+            request.send();
+        });
+    }
+
+    // a session must only be migrated by one request at a time: polling and the event share the pending attempt
+    let pendingMigration = null;
+    let navigating = false;
+
+    // resolves with true if the browser navigates to the target url, false otherwise
+    function tryMigrateSession() {
+        if (navigating) {
+            return Promise.resolve(true);
+        }
+        if (!pendingMigration) {
+            pendingMigration = migrateSession().then(function (targetUrl) {
+                navigating = true;
+                window.location.assign(targetUrl);
+                closeEventSource();
+                return true;
+            }, function () {
+                return false;
+            }).then(function (result) {
+                pendingMigration = null;
+                return result;
+            });
+        }
+        return pendingMigration;
+    }
+
+    let eventSource = null;
+
+    function closeEventSource() {
+        if (eventSource) {
+            eventSource.close();
+            eventSource = null;
+        }
+    }
+
+    // e.g. the EventSource of HtmlUnit is a stub without 'close' that never connects
+    function isEventSourceSupported() {
+        return typeof window.EventSource === 'function' && typeof window.EventSource.prototype.close === 'function';
+    }
+
+    function listenForAuthentication() {
+        if (!config.sessionEventsUrl || !isEventSourceSupported()) {
             return;
         }
+        eventSource = new EventSource(config.sessionEventsUrl);
+        eventSource.addEventListener('authenticated', function () {
+            closeEventSource();
+            // polling retries if the session cannot be migrated
+            tryMigrateSession();
+        });
+    }
 
-        console.log('Login attempt: ' + attemptCounter);
-        migrateSession().then(targetUrl => {
-            console.log('Login success.');
-            onSuccess(targetUrl);
-        }).catch(error => {
-            if (attemptCounter === maxAttempts) {
-                console.log('Login error - giving up.');
-                onError('Login timeout.');
+    function showTimeout() {
+        closeEventSource();
+        document.getElementById('lnurl-auth-waiting').hidden = true;
+        document.getElementById('lnurl-auth-timeout').hidden = false;
+    }
+
+    function poll(attempt) {
+        if (attempt >= config.maxAttempts) {
+            showTimeout();
+            return;
+        }
+        tryMigrateSession().then(function (navigatingToTarget) {
+            if (!navigatingToTarget) {
+                window.setTimeout(function () {
+                    poll(attempt + 1);
+                }, config.pollingInterval);
+            }
+        });
+    }
+
+    // `navigator.clipboard` is not available on sites served over plain http (e.g. onion services)
+    // and can be denied (e.g. in iframes) - fall back to copying the selected text of the input field
+    function copyToClipboard(inputField) {
+        if (navigator.clipboard) {
+            return navigator.clipboard.writeText(inputField.value).catch(function () {
+                return copySelection(inputField);
+            });
+        }
+        return copySelection(inputField);
+    }
+
+    function copySelection(inputField) {
+        return new Promise(function (resolve, reject) {
+            inputField.select();
+            const success = document.execCommand && document.execCommand('copy');
+            inputField.blur();
+            if (success) {
+                resolve();
             } else {
-                console.log('Login not yet ready - continuing..');
-                window.setTimeout(() => {
-                    migrateSessionRecursive(interval, maxAttempts, attemptCounter + 1, onSuccess, onError);
-                }, interval);
+                reject(new Error('Cannot copy value to clipboard'));
             }
         });
-    };
+    }
 
-    (function init() {
-        function copyToClipboard(inputField) {
-            // The `navigator.clipboard` API might not be available, e.g. on sites served over HTTP (onion).
-            if (!navigator.clipboard) {
-              return copyToClipboardFallback(inputField, 'Cannot copy value to clipboard');
-            }
-
-            return navigator.clipboard
-              .writeText(inputField.value)
-              .then(() => true)
-              .catch((e) => copyToClipboardFallback(fallbackInputField, 'Cannot copy value to clipboard'))
-        }
-
-        function copyToClipboardFallback(inputField, errorMessage) {
-            return new Promise((resolve, reject) => {
-              inputField.select()
-              const success = document.execCommand && document.execCommand('copy')
-              inputField.blur()
-              success ? resolve(success) : reject(new Error(errorMessage))
-            })
-        }
-
-        function addClickHandlerToElements(elements, callback) {
-            elements.forEach(elem => elem.addEventListener("click", callback, false));
-        }
-
-        function addClickHandlerToElementOfClass(className, callback) {
-            addClickHandlerToElements(Array.from(document.getElementsByClassName(className)), callback);
-        }
-        function addClickHandlerToElementById(elementId, callback) {
-            addClickHandlerToElements([document.getElementById(elementId)], callback);
-        }
-
-        function onLoginSuccess(targetUrl) {
-            console.log('Redirecting to ' + targetUrl);
-            window.location.href = targetUrl;
-        }
-
-        function onLoginError(errorMessage) {
-            document.getElementById("lnurl-auth-error-message").innerText = errorMessage;
-            document.body.classList.remove(loginScriptMode.toLowerCase());
-            document.body.classList.add("error");
-        }
-
-        addClickHandlerToElementOfClass("js-back-button", () => window.history.back());
-        addClickHandlerToElementOfClass("js-reload-button", () => window.location.reload(true));
-        addClickHandlerToElementById("lnurl-auth-copy-button", (event) => {
-            const lnurlInputElem = document.getElementById("lnurl-auth-lnurl-input");
-            if (event.target && lnurlInputElem) {
-                const formerTargetElemInnerText = event.target.innerText;
-                copyToClipboard(lnurlInputElem)
-                  .then(() => {
-                      event.target.innerText = " 👍 ";
-                      window.setTimeout(() => {
-                          event.target.innerText = formerTargetElemInnerText;
-                      }, 1337);
-                  })
-                  .catch((err) => {
-                    console.error('Async: Could not copy text: ', err);
-                  });
-            }
+    const copyButton = document.getElementById('lnurl-auth-copy-button');
+    const copyButtonText = copyButton.textContent;
+    copyButton.addEventListener('click', function () {
+        copyToClipboard(document.getElementById('lnurl-auth-lnurl-input')).then(function () {
+            copyButton.textContent = 'copied';
+            window.setTimeout(function () {
+                copyButton.textContent = copyButtonText;
+            }, 1500);
+        }, function (error) {
+            console.warn(error);
         });
+    });
 
-        if (loginScriptMode === "ANONYMOUS") {
-            window.setTimeout(() => {
-                window.setTimeout(() => {
-                    migrateSessionRecursive(pollingIntervalInMillis, maxAttempts, 0, onLoginSuccess, onLoginError);
-                }, initialDelayInMillis);
-            }, 4);
-        } else if (loginScriptMode === "ERROR") {
-            document.getElementById("error-message").innerText = loginErrorMessage;
-        }
+    // load a new challenge - without query parameters, as a previous error or logout message is outdated
+    document.getElementById('lnurl-auth-reload-button').addEventListener('click', function () {
+        window.location.assign(config.loginUrl);
+    });
 
-        // add class "anonymous", "authenticated" or "error" to body element to make hidden elements appear
-        document.body.classList.add(loginScriptMode.toLowerCase());
-    })();
+    listenForAuthentication();
+
+    window.setTimeout(function () {
+        poll(0);
+    }, config.initialDelay);
 })();

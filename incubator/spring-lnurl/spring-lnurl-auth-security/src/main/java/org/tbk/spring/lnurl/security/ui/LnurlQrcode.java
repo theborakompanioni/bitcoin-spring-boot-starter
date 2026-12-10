@@ -1,72 +1,53 @@
 package org.tbk.spring.lnurl.security.ui;
 
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.EncodeHintType;
 import com.google.zxing.WriterException;
+import com.google.zxing.client.j2se.MatrixToImageWriter;
+import com.google.zxing.qrcode.QRCodeWriter;
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.util.FastByteArrayOutputStream;
 import org.tbk.lnurl.Lnurl;
 
-import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.net.URI;
 import java.util.Base64;
+import java.util.Map;
+import java.util.Optional;
 
 import static com.google.common.base.Preconditions.checkArgument;
-import static java.util.Objects.requireNonNull;
 
 @Slf4j
-final class LnurlQrcode implements Lnurl {
-    private static final Base64.Encoder base64Encoder = Base64.getEncoder();
+final class LnurlQrcode {
+    private static final Map<EncodeHintType, ?> HINTS = Map.of(
+            EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.L,
+            EncodeHintType.MARGIN, 0
+    );
 
-    private final Lnurl lnurl;
-    private final int size;
+    private LnurlQrcode() {
+        throw new UnsupportedOperationException();
+    }
 
-    LnurlQrcode(Lnurl lnurl, int size) {
+    /**
+     * Creates a QR code of the given lnurl as png image.
+     *
+     * @return the image as data uri, e.g. "data:image/png;base64,...", or empty if it could not be created
+     */
+    static Optional<String> toPngDataUri(Lnurl lnurl, int size) {
         checkArgument(size > 0, "'size' must be a positive integer");
-        this.lnurl = requireNonNull(lnurl);
-        this.size = size;
-    }
-
-    @Override
-    public URI toUri() {
-        return lnurl.toUri();
-    }
-
-    @Override
-    public String toLnurlString() {
-        return lnurl.toLnurlString();
-    }
-
-    public String createHtmlImageTagOrFallbackTag() {
         try {
-            return createHtmlImageTag();
-        } catch (IOException e) {
-            log.warn("Could not write lnurl-auth qr code on default login page. Will use fallback to text! Error: {}", e.getMessage());
-            return createFallbackTag();
+            return Optional.of("data:image/png;base64," + Base64.getEncoder().encodeToString(toPng(lnurl, size)));
+        } catch (IOException | WriterException e) {
+            log.warn("Could not create lnurl-auth qr code - page will only display the lnurl as text: {}", e.getMessage());
+            return Optional.empty();
         }
     }
 
-    public String createHtmlImageTag() throws IOException {
-        String encoding = createDataImageTagValue();
-        String alt = this.toLnurlString();
-
-        return String.format("<img src=\"%s\" alt=\"%s\" height=\"%d\" width=\"%d\" />", encoding, alt, size, size);
-    }
-
-    private String createFallbackTag() {
-        return String.format("<div>%s</div>", this.toLnurlString());
-    }
-
-    private String createDataImageTagValue() throws IOException {
-        BufferedImage image = createQrCodeImage();
-        byte[] imageBytes = LnurlQrcodeUtils.imageToPng(image);
-
-        return String.format("data:image/png;base64,%s", base64Encoder.encodeToString(imageBytes));
-    }
-
-    private BufferedImage createQrCodeImage() throws IOException {
-        try {
-            return LnurlQrcodeUtils.generateQrCodeImage(this, this.size);
-        } catch (WriterException e) {
-            throw new IOException("Error creating qr code from lnurl", e);
+    private static byte[] toPng(Lnurl lnurl, int size) throws IOException, WriterException {
+        var matrix = new QRCodeWriter().encode(lnurl.toLnurlString(), BarcodeFormat.QR_CODE, size, size, HINTS);
+        try (FastByteArrayOutputStream os = new FastByteArrayOutputStream(1_024)) {
+            MatrixToImageWriter.writeToStream(matrix, "png", os);
+            return os.toByteArray();
         }
     }
 }

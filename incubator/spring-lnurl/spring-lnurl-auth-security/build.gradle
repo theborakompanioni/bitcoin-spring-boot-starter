@@ -23,4 +23,5 @@ dependencies {
     integTestImplementation project(':incubator:spring-lnurl:spring-lnurl-auth-simple')
     integTestImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
     integTestImplementation 'org.springframework.boot:spring-boot-starter-security'
+    integTestImplementation 'org.htmlunit:htmlunit'
 }

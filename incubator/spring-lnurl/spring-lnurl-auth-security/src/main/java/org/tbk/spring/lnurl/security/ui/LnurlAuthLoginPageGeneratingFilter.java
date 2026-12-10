@@ -8,252 +8,175 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
-import lombok.Getter;
-import lombok.Setter;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.WebAttributes;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.util.Assert;
+import org.springframework.util.StringUtils;
 import org.springframework.web.filter.GenericFilterBean;
 import org.tbk.lnurl.auth.LnurlAuth;
 import org.tbk.lnurl.auth.LnurlAuthFactory;
-import org.tbk.spring.lnurl.security.ui.LoginScriptGenerator.ScriptConfig;
+import org.tbk.spring.lnurl.security.session.LnurlAuthK1Repository;
+import org.tbk.spring.lnurl.security.ui.LoginPageRenderer.LoginForm;
+import org.tbk.spring.lnurl.security.ui.LoginPageRenderer.Message;
 
+import javax.annotation.Nullable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.Optional;
 
 import static java.util.Objects.requireNonNull;
 
 /**
- * For internal use with namespace configuration in the case where a user doesn't
- * configure a login page. The configuration code will insert this filter in the chain
- * instead.
+ * Serves the default login page on requests matching the given matcher - usually {@code GET} {@link Urls#loginPage()}.
  *
- * <p>
- * Will only work if a redirect is used to the login page.
- * There is currently no way to customize the behaviour.
- * Depending on demand for customizations future implementations will be more configurable.
+ * <p>{@code ?script=default} and {@code ?stylesheet=default} serve its script and stylesheet.
+ * Links get the prefix the matcher adds to {@link Urls#loginPage()}, e.g. the base path of a
+ * {@code PathPatternRequestMatcher.Builder}.
  */
-@Slf4j
 public class LnurlAuthLoginPageGeneratingFilter extends GenericFilterBean {
 
     private static final String HTML_CONTENT_TYPE = new MediaType("text", "html", StandardCharsets.UTF_8).toString();
     private static final String STYLESHEET_CONTENT_TYPE = new MediaType("text", "css", StandardCharsets.UTF_8).toString();
-    private static final String JAVASCRIPT_CONTENT_TYPE = new MediaType("application", "javascript", StandardCharsets.UTF_8).toString();
+    private static final String JAVASCRIPT_CONTENT_TYPE = new MediaType("text", "javascript", StandardCharsets.UTF_8).toString();
 
-    @Setter
-    @Getter
-    private boolean enabled = true;
+    private static final String LOGIN_ERROR_MESSAGE = "Login failed. Please try again.";
+    private static final String LOGOUT_MESSAGE = "You have been logged out.";
 
-    private final String k1AttributeName;
-
-    // the url to the login page html should be delivered
-    private final String loginPageUrl;
-
-    // the url for browser session migration after wallet signed in
-    private final String sessionAuthenticationUrl;
+    /**
+     * The paths of the login page and the endpoints it calls - without context path.
+     * {@code sessionEvents} is {@code null} if the page should only poll.
+     */
+    public record Urls(String loginPage, String sessionMigration, @Nullable String sessionEvents) {
+        public Urls {
+            Assert.hasText(loginPage, "'loginPage' must not be empty");
+            Assert.isTrue(loginPage.indexOf('?') < 0 && loginPage.indexOf('#') < 0, "'loginPage' must not contain a query or fragment");
+            Assert.hasText(sessionMigration, "'sessionMigration' must not be empty");
+            Assert.isTrue(sessionEvents == null || StringUtils.hasText(sessionEvents), "'sessionEvents' must be null or not empty");
+        }
+    }
 
     private final LnurlAuthFactory lnurlAuthFactory;
 
-    private final String logoutSuccessUrl;
+    private final LnurlAuthK1Repository k1Repository;
 
-    private final String failureUrl;
+    private final Urls urls;
 
-    private final String loginScriptUrl;
+    private final LoginPagePollingOptions pollingOptions;
 
-    private final String loginStylesheetUrl;
+    private final RequestMatcher requestMatcher;
 
-    private final LoginPageGenerator loginPageGenerator;
+    private final LoginPageRenderer renderer = new LoginPageRenderer();
 
-    public LnurlAuthLoginPageGeneratingFilter(LnurlAuthFactory lnurlAuthFactory,
-                                              String defaultLoginPageUrl,
-                                              String sessionAuthenticationUrl,
-                                              String k1AttributeName) {
-        Assert.hasText(k1AttributeName, "'k1AttributeName' must not be empty");
-        Assert.hasText(defaultLoginPageUrl, "'defaultLoginPageUrl' must not be empty");
-        Assert.hasText(sessionAuthenticationUrl, "'sessionAuthenticationUrl' must not be empty");
-
+    public LnurlAuthLoginPageGeneratingFilter(RequestMatcher requestMatcher,
+                                              LnurlAuthFactory lnurlAuthFactory,
+                                              LnurlAuthK1Repository k1Repository,
+                                              Urls urls,
+                                              LoginPagePollingOptions pollingOptions) {
+        this.requestMatcher = requireNonNull(requestMatcher);
         this.lnurlAuthFactory = requireNonNull(lnurlAuthFactory);
-        this.loginPageUrl = defaultLoginPageUrl;
-        this.sessionAuthenticationUrl = sessionAuthenticationUrl;
-        this.k1AttributeName = k1AttributeName;
-
-        this.logoutSuccessUrl = this.loginPageUrl + "?logout";
-        this.failureUrl = this.loginPageUrl + "?error";
-        this.loginScriptUrl = this.loginPageUrl + "?script=default";
-        this.loginStylesheetUrl = this.loginPageUrl + "?stylesheet=default";
-
-        this.loginPageGenerator = new LoginPageGenerator(ScriptConfig.builder()
-                .initialDelay(Duration.ofSeconds(3))
-                .pollingInterval(Duration.ofSeconds(3))
-                .maxAttempts(100)
-                .build());
+        this.k1Repository = requireNonNull(k1Repository);
+        this.urls = requireNonNull(urls);
+        this.pollingOptions = requireNonNull(pollingOptions);
     }
 
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
-        if (request instanceof HttpServletRequest httpRequest && response instanceof HttpServletResponse httpResponse) {
-            doFilter(httpRequest, httpResponse, chain);
+        if (request instanceof HttpServletRequest httpRequest
+            && response instanceof HttpServletResponse httpResponse
+            && requestMatcher.matches(httpRequest)) {
+            handle(httpRequest, httpResponse);
         } else {
             chain.doFilter(request, response);
         }
     }
 
-    private void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {
-        if (this.isEnabled()) {
-            boolean scriptRequest = isLoginScriptRequest(request);
-            if (scriptRequest) {
-                writeLoginScript(request, response);
-                return;
-            }
+    private void handle(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        if (hasParameter(request, "script")) {
+            write(response, JAVASCRIPT_CONTENT_TYPE, renderer.script());
+        } else if (hasParameter(request, "stylesheet")) {
+            write(response, STYLESHEET_CONTENT_TYPE, renderer.stylesheet());
+        } else {
+            write(response, HTML_CONTENT_TYPE, renderLoginPage(request));
+        }
+    }
 
-            boolean stylesheetRequest = isLoginStylesheetRequest(request);
-            if (stylesheetRequest) {
-                writeLoginStylesheet(request, response);
-                return;
-            }
+    private String renderLoginPage(HttpServletRequest request) {
+        String root = request.getContextPath() + pathPrefix(request);
+        String baseUrl = root + urls.loginPage();
+        String stylesheetUrl = baseUrl + "?stylesheet=default";
 
-            boolean loginPageRequest = isLoginUrlRequest(request)
-                    || isLogoutSuccess(request)
-                    || isErrorPage(request);
-            if (loginPageRequest) {
-                LnurlAuth lnurlAuth = lnurlAuthFactory.createLnUrlAuth();
-
-                // we do not want already logged-in users to generate a new k1 value
-                // the polling script will trigger errors and the user will be logged out
-                // two solutions:
-                //   1. redirect user to other page
-                //   2. show a default "you are already logged in" message (without loading the script)
-                boolean alreadyLoggedIn = request.getUserPrincipal() != null;
-                if (!alreadyLoggedIn) {
-                    // create session so the user is identified
-                    HttpSession session = request.getSession(true);
-                    session.setAttribute(k1AttributeName, lnurlAuth.getK1().toHex());
-                }
-
-                writeLoginPage(request, response, lnurlAuth);
-
-                return;
-            }
+        // logged-in users must not start a new login: if another wallet signed the new challenge,
+        // the session would switch to that user
+        boolean authenticated = request.getUserPrincipal() != null;
+        if (authenticated) {
+            return renderer.renderAuthenticated(stylesheetUrl);
         }
 
-        chain.doFilter(request, response);
+        Message message = message(request);
+
+        LnurlAuth lnurlAuth = lnurlAuthFactory.createLnUrlAuth();
+        k1Repository.save(request, lnurlAuth.getK1());
+
+        return renderer.renderLoginForm(new LoginForm(
+                baseUrl,
+                stylesheetUrl,
+                baseUrl + "?script=default",
+                root + urls.sessionMigration(),
+                urls.sessionEvents() == null ? null : root + urls.sessionEvents(),
+                lnurlAuth.toLnurl(),
+                pollingOptions,
+                message
+        ));
     }
 
-    @SuppressFBWarnings(value = "XSS_SERVLET", justification = "false positive")
-    private void writeLoginStylesheet(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        String script = this.loginPageGenerator.createStylesheet();
-
-        response.setContentType(STYLESHEET_CONTENT_TYPE);
-        response.setContentLength(script.getBytes(StandardCharsets.UTF_8).length);
-        response.getWriter().write(script);
+    /**
+     * Returns the part of the request path between context path and {@link Urls#loginPage()} - empty if the path
+     * does not end with it.
+     */
+    private String pathPrefix(HttpServletRequest request) {
+        String path = request.getRequestURI().substring(request.getContextPath().length()).replaceAll(";[^/]*", "");
+        String loginPage = urls.loginPage();
+        int prefixLength = path.length() - loginPage.length();
+        boolean prefixed = prefixLength > 0 && path.regionMatches(true, prefixLength, loginPage, 0, loginPage.length());
+        return prefixed ? path.substring(0, prefixLength) : "";
     }
 
-    @SuppressFBWarnings(value = "XSS_SERVLET", justification = "false positive")
-    private void writeLoginScript(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        // prevent logged-in users from invoking browser session migration - this would log out the user
-        // as an AuthenticationException is thrown, which invalidates the user's authentication.
-        // it is better not to load the script, regardless the configuration of the underlying application.
-        // better: 1) redirect authenticated users before the login page is loaded or
-        //         2) requesting the login page will trigger a logout -> user needs to log in again.
-        String authenticationUrl = request.getContextPath() + this.sessionAuthenticationUrl;
-
-        Optional<String> errorMessage = Optional.ofNullable(request.getSession(false))
-                .map(it -> it.getAttribute(WebAttributes.AUTHENTICATION_EXCEPTION))
-                .map(it -> (AuthenticationException) it)
-                .map(Throwable::getMessage);
-
-        String content = this.loginPageGenerator.createScript(authenticationUrl, request.getUserPrincipal(), errorMessage.orElse(null));
-
-        response.setContentType(JAVASCRIPT_CONTENT_TYPE);
-        response.setContentLength(content.getBytes(StandardCharsets.UTF_8).length);
-        response.getWriter().write(content);
-    }
-
-    private void writeLoginPage(HttpServletRequest request, HttpServletResponse response, LnurlAuth lnurlAuth) throws IOException {
-        LnurlQrcode lnurlQrcode = new LnurlQrcode(lnurlAuth.toLnurl(), 300);
-
-        String stylesheetUrl = request.getContextPath() + this.loginStylesheetUrl;
-        String scriptUrl = request.getContextPath() + this.loginScriptUrl;
-
-        String content = this.loginPageGenerator.createLoginPage(stylesheetUrl, scriptUrl, lnurlQrcode);
-
-        writeHtml(request, response, content);
-    }
-
-    /*private void writeAlreadyLoggedInPage(HttpServletRequest request, HttpServletResponse response, String errorMessage) throws IOException {
-        writeLoginHtml(request, response, () -> {
-
-            String stylesheetUrl = request.getContextPath() + this.loginStylesheetUrl;
-            String scriptUrl = request.getContextPath() + this.loginScriptUrl;
-
-            return this.loginPageGenerator.createErrorPage(stylesheetUrl, scriptUrl, errorMessage);
-        });
-    }*/
-
-    /*
-    private void writeLoginErrorPage(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        String errorMessage = Optional.ofNullable(request.getSession(false))
-                .map(session -> session.getAttribute(WebAttributes.AUTHENTICATION_EXCEPTION))
-                .map(ex -> (AuthenticationException) ex)
-                .map(Throwable::getMessage)
-                .orElse("Unknown Error");
-
-        String stylesheetUrl = request.getContextPath() + this.loginStylesheetUrl;
-        String scriptUrl = request.getContextPath() + this.loginScriptUrl;
-
-        String content = this.loginPageGenerator.createErrorPage(stylesheetUrl, scriptUrl, errorMessage);
-
-        writeHtml(request, response, content);
-    }*/
-
-    @SuppressFBWarnings(value = "XSS_SERVLET", justification = "false positive")
-    private void writeHtml(HttpServletRequest request, HttpServletResponse response, String content) throws IOException {
-        response.setContentType(HTML_CONTENT_TYPE);
-        response.setContentLength(content.getBytes(StandardCharsets.UTF_8).length);
-        response.getWriter().write(content);
-    }
-
-    private boolean isLogoutSuccess(HttpServletRequest request) {
-        return matches(request, this.logoutSuccessUrl);
-    }
-
-    private boolean isLoginUrlRequest(HttpServletRequest request) {
-        return matches(request, this.loginPageUrl);
-    }
-
-    private boolean isErrorPage(HttpServletRequest request) {
-        return matches(request, this.failureUrl);
-    }
-
-    private boolean isLoginScriptRequest(HttpServletRequest request) {
-        return matches(request, this.loginScriptUrl);
-    }
-
-    private boolean isLoginStylesheetRequest(HttpServletRequest request) {
-        return matches(request, this.loginStylesheetUrl);
-    }
-
-    private boolean matches(HttpServletRequest request, String url) {
-        if (url == null || !HttpMethod.GET.matches(request.getMethod())) {
-            return false;
+    @Nullable
+    private static Message message(HttpServletRequest request) {
+        if (hasParameter(request, "error")) {
+            return new Message(Message.Type.ERROR, popAuthenticationErrorMessage(request));
         }
-        String uri = request.getRequestURI();
-        int pathParamIndex = uri.indexOf(';');
-        if (pathParamIndex > 0) {
-            // strip everything after the first semicolon
-            uri = uri.substring(0, pathParamIndex);
+        if (hasParameter(request, "logout")) {
+            return new Message(Message.Type.INFO, LOGOUT_MESSAGE);
         }
-        if (request.getQueryString() != null) {
-            uri += "?" + request.getQueryString();
+        return null;
+    }
+
+    // removed, so it is only shown once
+    private static String popAuthenticationErrorMessage(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session == null) {
+            return LOGIN_ERROR_MESSAGE;
         }
-        if ("".equals(request.getContextPath())) {
-            return uri.equals(url);
+        Object exception = session.getAttribute(WebAttributes.AUTHENTICATION_EXCEPTION);
+        session.removeAttribute(WebAttributes.AUTHENTICATION_EXCEPTION);
+
+        if (exception instanceof AuthenticationException e && StringUtils.hasText(e.getMessage())) {
+            return e.getMessage();
         }
-        return uri.equals(request.getContextPath() + url);
+        return LOGIN_ERROR_MESSAGE;
+    }
+
+    @SuppressFBWarnings(value = "SERVLET_PARAMETER", justification = "only the presence of the parameter is checked")
+    private static boolean hasParameter(HttpServletRequest request, String name) {
+        return request.getParameter(name) != null;
+    }
+
+    private static void write(HttpServletResponse response, String contentType, String content) throws IOException {
+        byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+        response.setContentType(contentType);
+        response.setContentLength(bytes.length);
+        response.getOutputStream().write(bytes);
     }
 }

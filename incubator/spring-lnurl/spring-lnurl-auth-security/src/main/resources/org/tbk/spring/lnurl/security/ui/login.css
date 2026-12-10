@@ -53,11 +53,6 @@ a {
   border-radius: 3px;
 }
 
-.btn.secondary {
-  color: #570DF8;
-  background-color: #fff;
-}
-
 .btn.primary {
   color: #fff;
   background-color: #570DF8;
@@ -87,19 +82,6 @@ a {
 .description-text {
   margin-top: 32px;
   padding: 9px 0 3px;
-}
-.description-text {
-   padding: 9px 0 3px;
-}
-
-.form-action {
-  margin-top: 32px;
-  display: flex;
-  justify-content: space-between;
-}
-
-.form-action .btn.secondary {
-  padding-left: 0;
 }
 
 .input {
@@ -150,25 +132,20 @@ a {
     border-bottom-right-radius: 0;
 }
 
-.visible-on-anonymous {
-  display: none;
-}
-.anonymous .visible-on-anonymous {
-    display: block;
-}
-
-.visible-on-authenticated {
-  display: none;
-}
-.authenticated .visible-on-authenticated {
-    display: block;
+.message {
+  margin-top: 24px;
+  padding: 9px 12px;
+  border-radius: 3px;
 }
 
-.visible-on-error {
-  display: none;
+.message.error {
+  color: #9B1C1C;
+  background-color: #FDE8E8;
 }
-.error .visible-on-error {
-    display: block;
+
+.message.info {
+  color: #1E429F;
+  background-color: #E1EFFE;
 }
 
 /* For Mobile View */
