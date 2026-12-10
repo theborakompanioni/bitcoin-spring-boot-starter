@@ -37,16 +37,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - upgrade: update lnd testcontainer from v0.18.4-beta to v0.21.8-beta
 - upgrade: update docker getumbrel/btc-rpc-explorer from v3.3.0 to v3.5.1
 - upgrade: update testcontainers from v1.20.4 to v2.0.5
-- upgrade: update spring-boot from v3.4.4 to v3.5.9
-- upgrade: update lombok from v1.18.30 to v1.18.42
-- upgrade: update sqlite from v3.48.0.0 to v3.54.1.0
+- upgrade: update lombok from v1.18.30 to v1.18.48
+- upgrade: update sqlite from v3.48.0.0 to v3.55.0.0
 - upgrade: update zxing v3.5.3 to v3.5.4
 - upgrade: update hibernate-community-dialects from v6.6.11.Final to v7.4.15.Final (version managed by spring-boot)
 - upgrade: update guava from v33.0.0-jre to v33.8.0-jre
 - upgrade: update secp256k1-kmp from v0.17.1 to v0.24.0
 - upgrade: update bitcoin-kmp from v0.22.1 to v0.32.0
 - upgrade: update lightning-kmp from v1.9.0 to v1.13.2
-- upgrade: update spring-tor from v0.9.0 to v0.10.0
+- upgrade: update spring-tor from v0.9.0 to v0.12.0
 
 ### Added
 - feat: ability to provide own wait strategy for cln testcontainers
