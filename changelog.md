@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - testcontainer: remove `spring-testcontainer-electrum-personal-server-starter` (incompatible with Bitcoin Core v30+ and Electrum v4.7+)
 - electrum: moved electrum RPC related code to distinct package
 - electrum: compatibility wit electrum v4.6.0
-- electrum: upgrade electrum testcontainer from v3.3.8 to v4.8.1
+- electrum: upgrade electrum testcontainer from v3.3.8 to v4.8.4
 - upgrade: update spring-boot from v3.4.4 to v4.2.0
 - upgrade: update xchange from v5.1.0 to v6.0.0
 - upgrade: update protobuf from v3.25.9 to v4 (version managed by spring-boot)
