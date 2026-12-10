@@ -1,402 +1,305 @@
 package org.tbk.spring.lnurl.security;
 
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.ApplicationEvent;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.SmartApplicationListener;
+import org.springframework.core.Ordered;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
-import org.springframework.security.config.annotation.SecurityConfigurer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
-import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter;
-import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.util.Assert;
-import org.springframework.web.util.UriComponentsBuilder;
 import org.tbk.lnurl.auth.K1Manager;
 import org.tbk.lnurl.auth.LnurlAuthFactory;
+import org.tbk.spring.lnurl.security.session.HttpSessionLnurlAuthK1Repository;
+import org.tbk.spring.lnurl.security.session.LnurlAuthK1Repository;
 import org.tbk.spring.lnurl.security.session.LnurlAuthSessionAuthenticationFilter;
-import org.tbk.spring.lnurl.security.session.LnurlAuthSessionAuthenticationFilter.SuccessHandlerCustomizer;
 import org.tbk.spring.lnurl.security.session.LnurlAuthSessionAuthenticationProvider;
 import org.tbk.spring.lnurl.security.session.LnurlAuthSessionAuthenticationSuccessHandler;
+import org.tbk.spring.lnurl.security.session.LnurlAuthSessionEventsBroker;
+import org.tbk.spring.lnurl.security.session.LnurlAuthSessionEventsFilter;
 import org.tbk.spring.lnurl.security.ui.LnurlAuthLoginPageGeneratingFilter;
+import org.tbk.spring.lnurl.security.ui.LoginPagePollingOptions;
 import org.tbk.spring.lnurl.security.userdetails.LnurlAuthUserPairingService;
+import org.tbk.spring.lnurl.security.wallet.LnurlAuthWalletActionEvent;
 import org.tbk.spring.lnurl.security.wallet.LnurlAuthWalletAuthenticationFilter;
 import org.tbk.spring.lnurl.security.wallet.LnurlAuthWalletAuthenticationProvider;
 
+import javax.annotation.Nullable;
+import java.time.Duration;
+
 import static java.util.Objects.requireNonNull;
 
-public class LnurlAuthConfigurer extends AbstractHttpConfigurer<LnurlAuthConfigurer, HttpSecurity> {
-    private static final String DEFAULT_LOGIN_PAGE_URL = "/lnurl-auth/login";
-    private static final String DEFAULT_WALLET_LOGIN_URL = "/lnurl-auth/wallet/login";
-    private static final String DEFAULT_SESSION_LOGIN_URL = "/lnurl-auth/session/migrate";
-    private static final String DEFAULT_SESSION_K1_KEY = "LNURL_AUTH_K1";
+/**
+ * Adds lnurl-auth login to {@link HttpSecurity}. Create it with {@link #create}.
+ *
+ * <p>Endpoints are matched like the ones of form login - with the {@code PathPatternRequestMatcher.Builder}
+ * of the application, e.g. including its base path.
+ */
+public final class LnurlAuthConfigurer extends AbstractHttpConfigurer<LnurlAuthConfigurer, HttpSecurity> {
+    public static final String DEFAULT_LOGIN_PAGE_URL = "/lnurl-auth/login";
+    public static final String DEFAULT_WALLET_LOGIN_URL = "/lnurl-auth/wallet/login";
+    public static final String DEFAULT_SESSION_LOGIN_URL = "/lnurl-auth/session/migrate";
+    public static final String DEFAULT_SESSION_EVENTS_URL = "/lnurl-auth/session/events";
 
-    public static String defaultLoginPageUrl() {
-        return DEFAULT_LOGIN_PAGE_URL;
-    }
-
-    public static String defaultWalletLoginUrl() {
-        return DEFAULT_WALLET_LOGIN_URL;
-    }
-
-    public static String defaultSessionLoginUrl() {
-        return DEFAULT_SESSION_LOGIN_URL;
-    }
-
-    public static String defaultSessionK1Key() {
-        return DEFAULT_SESSION_K1_KEY;
-    }
-
-    /**
-     * Creates a new instance with default login page disabled.
-     * You can enable it by providing an {@link LnurlAuthFactory} later,
-     * or by using factory method {@link #createWithDefaultLoginPage}.
-     *
-     * @return a new instance of {@link LnurlAuthConfigurer} with default login page disabled
-     */
     public static LnurlAuthConfigurer create(K1Manager k1Manager, LnurlAuthUserPairingService pairingService) {
-        return new LnurlAuthConfigurer()
-                .k1Manager(k1Manager)
-                .pairingService(pairingService)
-                .loginPageEndpoint(LoginPageEndpointConfig::disable);
+        return new LnurlAuthConfigurer(k1Manager, pairingService);
     }
 
-    /**
-     * Creates a new instance with default login page enabled.
-     *
-     * @return a new instance of {@link LnurlAuthConfigurer} with default login page enabled
-     */
-    public static LnurlAuthConfigurer createWithDefaultLoginPage(K1Manager k1Manager,
-                                                                 LnurlAuthUserPairingService pairingService,
-                                                                 LnurlAuthFactory lnurlAuthFactory) {
-        return create(k1Manager, pairingService)
-                .lnurlAuthFactory(lnurlAuthFactory)
-                .loginPageEndpoint(LoginPageEndpointConfig::enable);
-    }
+    private final K1Manager k1Manager;
 
-    private final SessionEndpointConfig sessionEndpointConfig = new SessionEndpointConfig();
+    private final LnurlAuthUserPairingService pairingService;
+
+    private LnurlAuthK1Repository k1Repository = new HttpSessionLnurlAuthK1Repository();
+
     private final WalletEndpointConfig walletEndpointConfig = new WalletEndpointConfig();
+    private final SessionEndpointConfig sessionEndpointConfig = new SessionEndpointConfig();
+    private final SessionEventsEndpointConfig sessionEventsEndpointConfig = new SessionEventsEndpointConfig();
     private final LoginPageEndpointConfig loginPageEndpointConfig = new LoginPageEndpointConfig();
 
-    private K1Manager k1Manager;
-
-    private LnurlAuthUserPairingService pairingService;
-
-    private LnurlAuthFactory lnurlAuthFactory;
-
-    /**
-     * Creates a new instance.
-     *
-     * <p>
-     * Most of spring's internal {@link SecurityConfigurer} have default constructors,
-     * so we try to provide a similar approach - even when some attributes are effectively non-nullable
-     * like {@link #k1Manager}, {@link #pairingService}.
-     *
-     * @see org.springframework.security.config.annotation.web.configurers.HeadersConfigurer#HeadersConfigurer()
-     */
-    public LnurlAuthConfigurer() {
+    private LnurlAuthConfigurer(K1Manager k1Manager, LnurlAuthUserPairingService pairingService) {
+        this.k1Manager = requireNonNull(k1Manager, "'k1Manager' must not be null");
+        this.pairingService = requireNonNull(pairingService, "'pairingService' must not be null");
     }
 
     /**
-     * Add the {@link K1Manager} that is used to verify `k1` values in authorization attempts.
-     *
-     * @param k1Manager the {@link K1Manager}
-     * @return the {@link LnurlAuthConfigurer} for further customizations
+     * Sets where the {@code k1} of the challenge shown to a browser is stored. Defaults to the http session.
      */
-    public LnurlAuthConfigurer k1Manager(K1Manager k1Manager) {
-        this.k1Manager = requireNonNull(k1Manager);
+    public LnurlAuthConfigurer k1Repository(LnurlAuthK1Repository k1Repository) {
+        this.k1Repository = requireNonNull(k1Repository, "'k1Repository' must not be null");
         return this;
     }
 
-    /**
-     * Add the {@link LnurlAuthUserPairingService} that is used to link session and wallet authorization
-     * mechanisms. This service is used to pair a users browser session with a previously made wallet
-     * authentication request.
-     *
-     * @param pairingService the {@link LnurlAuthUserPairingService}
-     * @return the {@link LnurlAuthConfigurer} for further customizations
-     */
-    public LnurlAuthConfigurer pairingService(LnurlAuthUserPairingService pairingService) {
-        this.pairingService = requireNonNull(pairingService);
+    public LnurlAuthConfigurer walletEndpoint(Customizer<WalletEndpointConfig> customizer) {
+        customizer.customize(walletEndpointConfig);
         return this;
     }
 
-    /**
-     * Add the {@link LnurlAuthFactory} that is used create lnurl-auth challenges.
-     * If a non-null value is provided, the default login page will be enabled.
-     *
-     * @param lnurlAuthFactory the {@link LnurlAuthFactory}
-     * @return the {@link LnurlAuthConfigurer} for further customizations
-     */
-    public LnurlAuthConfigurer lnurlAuthFactory(LnurlAuthFactory lnurlAuthFactory) {
-        this.lnurlAuthFactory = lnurlAuthFactory;
-        if (lnurlAuthFactory == null) {
-            this.loginPageEndpointConfig.disable();
-        }
+    public LnurlAuthConfigurer sessionEndpoint(Customizer<SessionEndpointConfig> customizer) {
+        customizer.customize(sessionEndpointConfig);
         return this;
     }
 
-    @Override
-    public void init(HttpSecurity http) {
-        if (k1Manager == null) {
-            String errorMessage = "Cannot create lnurl-auth authentication handling when 'k1Manager' is null. "
-                    + "Please add the necessary bean or disable lnurl-auth authentication.";
-            throw new IllegalStateException(errorMessage);
-        }
+    public LnurlAuthConfigurer sessionEventsEndpoint(Customizer<SessionEventsEndpointConfig> customizer) {
+        customizer.customize(sessionEventsEndpointConfig);
+        return this;
+    }
 
-        if (pairingService == null) {
-            String errorMessage = "Cannot create lnurl-auth authentication handling when 'pairingService' is null. "
-                    + "Please add the necessary bean or disable lnurl-auth authentication.";
-            throw new IllegalStateException(errorMessage);
-        }
-
-        if (loginPageEndpointConfig.enabled) {
-            if (lnurlAuthFactory == null) {
-                String errorMessage = "Cannot create default lnurl-auth login page when 'lnurlAuthFactory' is null. "
-                        + "Consider adding the necessary bean or disable default login page generation.";
-                throw new IllegalStateException(errorMessage);
-            }
-        }
+    public LnurlAuthConfigurer loginPageEndpoint(Customizer<LoginPageEndpointConfig> customizer) {
+        customizer.customize(loginPageEndpointConfig);
+        return this;
     }
 
     @Override
     public void configure(HttpSecurity http) {
-        AuthenticationManager authenticationManager = http.getSharedObject(AuthenticationManager.class);
-        SessionAuthenticationStrategy sessionAuthenticationStrategy = http.getSharedObject(SessionAuthenticationStrategy.class);
-
-        LnurlAuthWalletAuthenticationFilter walletAuthFilter = new LnurlAuthWalletAuthenticationFilter(walletEndpointConfig.authorizationRequestBaseUri);
-        walletAuthFilter.setAuthenticationManager(authenticationManager);
-
-        LnurlAuthSessionAuthenticationFilter sessionAuthFilter = new LnurlAuthSessionAuthenticationFilter(
-                sessionEndpointConfig.getRequestMatcher(),
-                sessionEndpointConfig.sessionK1Key,
-                sessionEndpointConfig.successHandlerCustomizer);
-        sessionAuthFilter.setAuthenticationManager(authenticationManager);
-        sessionAuthFilter.setSessionAuthenticationStrategy(sessionAuthenticationStrategy);
-
         http
-                .authenticationProvider(postProcess(walletAuthenticationProvider()))
-                .addFilterAfter(postProcess(walletAuthFilter), SecurityContextHolderAwareRequestFilter.class);
+                .authenticationProvider(postProcess(new LnurlAuthWalletAuthenticationProvider(k1Manager, pairingService)))
+                .addFilterAfter(postProcess(walletFilter(http)), SecurityContextHolderAwareRequestFilter.class)
+                .authenticationProvider(postProcess(new LnurlAuthSessionAuthenticationProvider(pairingService)))
+                .addFilterAfter(postProcess(sessionFilter(http)), SecurityContextHolderAwareRequestFilter.class);
 
-        http
-                .authenticationProvider(postProcess(sessionAuthenticationProvider()))
-                .addFilterAfter(postProcess(sessionAuthFilter), SecurityContextHolderAwareRequestFilter.class);
+        if (sessionEventsEndpointConfig.enabled) {
+            http.addFilterAfter(postProcess(sessionEventsFilter(http)), SecurityContextHolderAwareRequestFilter.class);
+        }
 
-        if (loginPageEndpointConfig.enabled) {
-            requireNonNull(lnurlAuthFactory, "Sanity check: 'lnurlAuthFactory' must not be null");
-
-            LnurlAuthLoginPageGeneratingFilter loginPageGeneratingFilter = new LnurlAuthLoginPageGeneratingFilter(
-                    lnurlAuthFactory, loginPageEndpointConfig.authorizationRequestBaseUri,
-                    sessionEndpointConfig.authorizationRequestBaseUri, sessionEndpointConfig.sessionK1Key);
-            http.addFilterAfter(postProcess(loginPageGeneratingFilter), SecurityContextHolderAwareRequestFilter.class);
+        if (loginPageEndpointConfig.lnurlAuthFactory != null) {
+            http.addFilterAfter(postProcess(loginPageFilter()), SecurityContextHolderAwareRequestFilter.class);
         }
     }
 
-    protected LnurlAuthWalletAuthenticationProvider walletAuthenticationProvider() {
-        return new LnurlAuthWalletAuthenticationProvider(k1Manager, pairingService);
+    private LnurlAuthWalletAuthenticationFilter walletFilter(HttpSecurity http) {
+        LnurlAuthWalletAuthenticationFilter filter = new LnurlAuthWalletAuthenticationFilter(
+                getRequestMatcherBuilder().matcher(HttpMethod.GET, walletEndpointConfig.baseUri));
+        filter.setAuthenticationManager(http.getSharedObject(AuthenticationManager.class));
+        return filter;
     }
 
-    protected LnurlAuthSessionAuthenticationProvider sessionAuthenticationProvider() {
-        return new LnurlAuthSessionAuthenticationProvider(pairingService);
+    private LnurlAuthSessionAuthenticationFilter sessionFilter(HttpSecurity http) {
+        LnurlAuthSessionAuthenticationFilter filter = new LnurlAuthSessionAuthenticationFilter(
+                getRequestMatcherBuilder().matcher(HttpMethod.GET, sessionEndpointConfig.baseUri), k1Repository);
+        LnurlAuthSessionAuthenticationSuccessHandler successHandler = new LnurlAuthSessionAuthenticationSuccessHandler();
+        RequestCache requestCache = http.getSharedObject(RequestCache.class);
+        if (requestCache != null) {
+            successHandler.setRequestCache(requestCache);
+        }
+        sessionEndpointConfig.successHandlerCustomizer.customize(successHandler);
+        filter.setAuthenticationSuccessHandler(successHandler);
+        filter.setAuthenticationManager(http.getSharedObject(AuthenticationManager.class));
+        filter.setSessionAuthenticationStrategy(http.getSharedObject(SessionAuthenticationStrategy.class));
+        SecurityContextRepository securityContextRepository = http.getSharedObject(SecurityContextRepository.class);
+        if (securityContextRepository != null) {
+            filter.setSecurityContextRepository(securityContextRepository);
+        }
+        return filter;
+    }
+
+    private LnurlAuthSessionEventsFilter sessionEventsFilter(HttpSecurity http) {
+        LnurlAuthSessionEventsBroker broker = new LnurlAuthSessionEventsBroker(sessionEventsEndpointConfig.maxStreams);
+        registerListener(http, broker);
+        return new LnurlAuthSessionEventsFilter(
+                getRequestMatcherBuilder().matcher(HttpMethod.GET, sessionEventsEndpointConfig.baseUri),
+                k1Repository, pairingService, broker, sessionEventsEndpointConfig.timeout);
+    }
+
+    private LnurlAuthLoginPageGeneratingFilter loginPageFilter() {
+        LnurlAuthLoginPageGeneratingFilter.Urls urls = new LnurlAuthLoginPageGeneratingFilter.Urls(
+                loginPageEndpointConfig.baseUri,
+                sessionEndpointConfig.baseUri,
+                sessionEventsEndpointConfig.enabled ? sessionEventsEndpointConfig.baseUri : null);
+        return new LnurlAuthLoginPageGeneratingFilter(
+                getRequestMatcherBuilder().matcher(HttpMethod.GET, loginPageEndpointConfig.baseUri),
+                loginPageEndpointConfig.lnurlAuthFactory, k1Repository, urls, loginPageEndpointConfig.pollingOptions);
     }
 
     /**
-     * Returns the {@link LnurlAuthConfigurer.WalletEndpointConfig} for configuring the LNURL Authorization Server's
-     * Wallet Endpoint.
-     *
-     * @return the {@link LnurlAuthConfigurer.WalletEndpointConfig}
+     * Notifies the broker of wallet logins and closes its streams on shutdown, before the web server stops.
      */
-    public LnurlAuthConfigurer.WalletEndpointConfig walletEndpoint() {
-        return this.walletEndpointConfig;
+    private static void registerListener(HttpSecurity http, LnurlAuthSessionEventsBroker broker) {
+        if (!(http.getSharedObject(ApplicationContext.class) instanceof ConfigurableApplicationContext context)) {
+            throw new IllegalStateException("Session events need a ConfigurableApplicationContext");
+        }
+        context.addApplicationListener(new SmartApplicationListener() {
+            @Override
+            public boolean supportsEventType(Class<? extends ApplicationEvent> eventType) {
+                return LnurlAuthWalletActionEvent.class.isAssignableFrom(eventType)
+                       || ContextClosedEvent.class.isAssignableFrom(eventType);
+            }
+
+            // first: a failing listener stops the listeners after it
+            @Override
+            public int getOrder() {
+                return Ordered.HIGHEST_PRECEDENCE;
+            }
+
+            @Override
+            public void onApplicationEvent(ApplicationEvent event) {
+                if (event instanceof LnurlAuthWalletActionEvent walletEvent) {
+                    broker.notifyAuthenticated(walletEvent.getAuthentication().getAuth().getK1());
+                } else if (event instanceof ContextClosedEvent closed && closed.getApplicationContext() == context) {
+                    broker.closeAll();
+                }
+            }
+        });
     }
 
-    /**
-     * Configures the LNURL Authorization Server's Wallet Endpoint.
-     *
-     * @param walletEndpointConfigCustomizer the {@link Customizer} to provide more options
-     *                                       for the {@link LnurlAuthConfigurer.WalletEndpointConfig}
-     * @return the {@link LnurlAuthConfigurer} for further customizations
-     */
-    public LnurlAuthConfigurer walletEndpoint(Customizer<WalletEndpointConfig> walletEndpointConfigCustomizer) {
-        walletEndpointConfigCustomizer.customize(this.walletEndpointConfig);
-        return this;
+    private static String path(String baseUri) {
+        Assert.isTrue(baseUri != null && baseUri.startsWith("/") && baseUri.indexOf('?') < 0 && baseUri.indexOf('#') < 0,
+                "'baseUri' must be a path without query or fragment");
+        return baseUri;
     }
 
-    public final class WalletEndpointConfig {
+    public static final class WalletEndpointConfig {
+        private String baseUri = DEFAULT_WALLET_LOGIN_URL;
 
-        private String authorizationRequestBaseUri = defaultWalletLoginUrl();
+        private WalletEndpointConfig() {
+        }
 
-        /**
-         * Sets the base {@code URI} used for wallet authorization requests.
-         *
-         * @param authorizationRequestBaseUri the base {@code URI} used for wallet authorization
-         *                                    requests
-         * @return the {@link LnurlAuthConfigurer.WalletEndpointConfig} for further configuration
-         */
-        public WalletEndpointConfig baseUri(String authorizationRequestBaseUri) {
-            Assert.hasText(authorizationRequestBaseUri, "authorizationRequestBaseUri cannot be empty");
-            this.authorizationRequestBaseUri = authorizationRequestBaseUri;
+        public WalletEndpointConfig baseUri(String baseUri) {
+            this.baseUri = path(baseUri);
+            return this;
+        }
+    }
+
+    public static final class SessionEndpointConfig {
+        private String baseUri = DEFAULT_SESSION_LOGIN_URL;
+
+        private Customizer<LnurlAuthSessionAuthenticationSuccessHandler> successHandlerCustomizer = Customizer.withDefaults();
+
+        private SessionEndpointConfig() {
+        }
+
+        public SessionEndpointConfig baseUri(String baseUri) {
+            this.baseUri = path(baseUri);
             return this;
         }
 
         /**
-         * Returns the {@link LnurlAuthConfigurer} for further configuration.
-         *
-         * @return the {@link LnurlAuthConfigurer}
+         * Customizes the success handler, e.g. its default target url.
          */
-        public LnurlAuthConfigurer and() {
-            return LnurlAuthConfigurer.this;
+        public SessionEndpointConfig successHandlerCustomizer(Customizer<LnurlAuthSessionAuthenticationSuccessHandler> successHandlerCustomizer) {
+            this.successHandlerCustomizer = requireNonNull(successHandlerCustomizer, "'successHandlerCustomizer' must not be null");
+            return this;
         }
     }
 
-    /**
-     * Returns the {@link LnurlAuthConfigurer.SessionEndpointConfig} for configuring the LNURL Authorization Server's
-     * Session Endpoint.
-     *
-     * @return the {@link LnurlAuthConfigurer.SessionEndpointConfig}
-     */
-    public LnurlAuthConfigurer.SessionEndpointConfig sessionEndpoint() {
-        return this.sessionEndpointConfig;
-    }
+    public static final class SessionEventsEndpointConfig {
+        private String baseUri = DEFAULT_SESSION_EVENTS_URL;
 
-    /**
-     * Configures the LNURL Authorization Server's Session Endpoint.
-     *
-     * @param sessionEndpointCustomizer the {@link Customizer} to provide more options
-     *                                  for the {@link LnurlAuthConfigurer.SessionEndpointConfig}
-     * @return the {@link LnurlAuthConfigurer} for further customizations
-     */
-    public LnurlAuthConfigurer sessionEndpoint(Customizer<SessionEndpointConfig> sessionEndpointCustomizer) {
-        sessionEndpointCustomizer.customize(this.sessionEndpointConfig);
-        return this;
-    }
+        private Duration timeout = Duration.ofSeconds(30);
 
-    public final class SessionEndpointConfig {
+        private int maxStreams = 1_000;
 
-        private String authorizationRequestBaseUri = defaultSessionLoginUrl();
+        private boolean enabled = true;
 
-        private String sessionK1Key = defaultSessionK1Key();
+        private SessionEventsEndpointConfig() {
+        }
 
-        private SuccessHandlerCustomizer successHandlerCustomizer = successHandler -> {
-        };
-
-        /**
-         * Sets the base {@code URI} used for session authorization requests.
-         *
-         * @param authorizationRequestBaseUri the base {@code URI} used for session authorization
-         *                                    requests
-         * @return the {@link LnurlAuthConfigurer.SessionEndpointConfig} for further configuration
-         */
-        public SessionEndpointConfig baseUri(String authorizationRequestBaseUri) {
-            Assert.hasText(authorizationRequestBaseUri, "authorizationRequestBaseUri cannot be empty");
-            this.authorizationRequestBaseUri = authorizationRequestBaseUri;
+        public SessionEventsEndpointConfig baseUri(String baseUri) {
+            this.baseUri = path(baseUri);
             return this;
         }
 
         /**
-         * Sets the name of the property in the session used as LNURL `k1` value.
-         *
-         * @param sessionK1Key the name of the key to find `k1` in the user session
-         * @return the {@link LnurlAuthConfigurer.SessionEndpointConfig} for further configuration
+         * Sets how long a stream stays open. Browsers reconnect after it closed. Defaults to 30 seconds.
          */
-        public SessionEndpointConfig sessionK1Key(String sessionK1Key) {
-            Assert.hasText(sessionK1Key, "sessionK1Key cannot be empty");
-            this.sessionK1Key = sessionK1Key;
+        public SessionEventsEndpointConfig timeout(Duration timeout) {
+            Assert.isTrue(timeout != null && timeout.isPositive(), "'timeout' must be positive");
+            this.timeout = timeout;
             return this;
         }
 
         /**
-         * Sets a customizer for the success handler {@link LnurlAuthSessionAuthenticationSuccessHandler}.
-         * This can be used to customize the target url, redirect strategy, etc.
-         *
-         * @param successHandlerCustomizer the customizer applied to the success handler
-         * @return the {@link LnurlAuthConfigurer.SessionEndpointConfig} for further configuration
+         * Sets the maximum number of open streams. Further clients get {@code 204 No Content}. Defaults to 1000.
          */
-        public SessionEndpointConfig successHandlerCustomizer(SuccessHandlerCustomizer successHandlerCustomizer) {
-            Assert.notNull(successHandlerCustomizer, "successHandlerCustomizer cannot be null");
-            this.successHandlerCustomizer = successHandlerCustomizer;
+        public SessionEventsEndpointConfig maxStreams(int maxStreams) {
+            Assert.isTrue(maxStreams > 0, "'maxStreams' must be positive");
+            this.maxStreams = maxStreams;
             return this;
         }
 
         /**
-         * Returns the {@link LnurlAuthConfigurer} for further configuration.
-         *
-         * @return the {@link LnurlAuthConfigurer}
+         * Disables the event stream - the login page then only polls.
          */
-        public LnurlAuthConfigurer and() {
-            return LnurlAuthConfigurer.this;
-        }
-
-        private RequestMatcher getRequestMatcher() {
-            String pathWithoutQuery = UriComponentsBuilder.fromUriString(authorizationRequestBaseUri)
-                    .replaceQuery("")
-                    .fragment(null)
-                    .build().toUriString();
-            return PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, pathWithoutQuery);
+        public SessionEventsEndpointConfig disable() {
+            this.enabled = false;
+            return this;
         }
     }
 
+    public static final class LoginPageEndpointConfig {
+        private String baseUri = DEFAULT_LOGIN_PAGE_URL;
 
-    /**
-     * Returns the {@link LnurlAuthConfigurer.LoginPageEndpointConfig} for configuring the LNURL Authorization Server's
-     * Login Endpoint.
-     *
-     * @return the {@link LnurlAuthConfigurer.LoginPageEndpointConfig}
-     */
-    public LnurlAuthConfigurer.LoginPageEndpointConfig loginPageEndpoint() {
-        return this.loginPageEndpointConfig;
-    }
+        @Nullable
+        private LnurlAuthFactory lnurlAuthFactory;
 
-    /**
-     * Configures the LNURL Authorization Server's Login Page Endpoint.
-     *
-     * @param loginPageEndpointConfigCustomizer the {@link Customizer} to provide more options
-     *                                          for the {@link LnurlAuthConfigurer.LoginPageEndpointConfig}
-     * @return the {@link LnurlAuthConfigurer} for further customizations
-     */
-    public LnurlAuthConfigurer loginPageEndpoint(Customizer<LoginPageEndpointConfig> loginPageEndpointConfigCustomizer) {
-        loginPageEndpointConfigCustomizer.customize(this.loginPageEndpointConfig);
-        return this;
-    }
+        private LoginPagePollingOptions pollingOptions = LoginPagePollingOptions.defaults();
 
-    public final class LoginPageEndpointConfig {
-
-        private String authorizationRequestBaseUri = defaultLoginPageUrl();
-
-        private boolean enabled;
-
-        /**
-         * Sets the base {@code URI} used for login page requests.
-         *
-         * @param authorizationRequestBaseUri the base {@code URI} used for login page requests
-         * @return the {@link LnurlAuthConfigurer.LoginPageEndpointConfig} for further configuration
-         */
-        public LoginPageEndpointConfig baseUri(String authorizationRequestBaseUri) {
-            Assert.hasText(authorizationRequestBaseUri, "authorizationRequestBaseUri cannot be empty");
-            this.authorizationRequestBaseUri = authorizationRequestBaseUri;
-            return this;
-        }
-
-        public LoginPageEndpointConfig disable() {
-            return enable(false);
-        }
-
-        public LoginPageEndpointConfig enable() {
-            return enable(true);
-        }
-
-        public LoginPageEndpointConfig enable(boolean enabled) {
-            this.enabled = enabled;
-            return this;
+        private LoginPageEndpointConfig() {
         }
 
         /**
-         * Returns the {@link LnurlAuthConfigurer} for further configuration.
-         *
-         * @return the {@link LnurlAuthConfigurer}
+         * Enables the default login page, which shows challenges created by the given factory.
          */
-        public LnurlAuthConfigurer and() {
-            return LnurlAuthConfigurer.this;
+        public LoginPageEndpointConfig lnurlAuthFactory(LnurlAuthFactory lnurlAuthFactory) {
+            this.lnurlAuthFactory = requireNonNull(lnurlAuthFactory, "'lnurlAuthFactory' must not be null");
+            return this;
+        }
+
+        public LoginPageEndpointConfig baseUri(String baseUri) {
+            this.baseUri = path(baseUri);
+            return this;
+        }
+
+        public LoginPageEndpointConfig pollingOptions(LoginPagePollingOptions pollingOptions) {
+            this.pollingOptions = requireNonNull(pollingOptions, "'pollingOptions' must not be null");
+            return this;
         }
     }
 }
