@@ -16,35 +16,16 @@ import java.util.Optional;
 public final class BitcoindRegtestTestHelper {
     private static final Duration WAIT_FOR_SERVER_TIMEOUT = Duration.ofSeconds(30);
 
-    public static void createLegacyDefaultWalletIfNecessary(BitcoinClient bitcoinJsonRpcClient) throws IOException {
-        boolean ready = bitcoinJsonRpcClient.waitForServer(Math.toIntExact(WAIT_FOR_SERVER_TIMEOUT.toSeconds()));
-        if (!ready) {
-            throw new IllegalStateException("Server is not ready");
-        }
-
-        int bitcoinCoreVersion = bitcoinJsonRpcClient.getNetworkInfo().getVersion();
-
-        // bitcoin core 0.21+ will not create default wallet (named "") if it doesn't exist - lets create it
-        // this prevents errors for certain operations that need a loaded wallet
-        // e.g. "generatetoaddress" would result in error:
-        // "No wallet is loaded. Load a wallet using loadwallet or create a new one with createwallet."
-        boolean shouldCreateDefaultWallet = bitcoinCoreVersion >= 210000;
-        if (shouldCreateDefaultWallet) {
-            String defaultWalletName = ""; // default wallet is named ""
-            createWalletIfNecessary(bitcoinJsonRpcClient, defaultWalletName, false);
-        }
-    }
-
     public static void createDescriptorWallet(BitcoinClient bitcoinJsonRpcClient, String walletName) throws IOException {
         boolean ready = bitcoinJsonRpcClient.waitForServer(Math.toIntExact(WAIT_FOR_SERVER_TIMEOUT.toSeconds()));
         if (!ready) {
             throw new IllegalStateException("Server is not ready");
         }
 
-        createWalletIfNecessary(bitcoinJsonRpcClient, walletName, true);
+        createWalletIfNecessary(bitcoinJsonRpcClient, walletName);
     }
 
-    private static synchronized void createWalletIfNecessary(BitcoinClient bitcoinJsonRpcClient, String walletName, boolean descriptors) throws IOException {
+    private static synchronized void createWalletIfNecessary(BitcoinClient bitcoinJsonRpcClient, String walletName) throws IOException {
         List<String> walletList = bitcoinJsonRpcClient.listWallets();
         if (!walletList.contains(walletName)) {
             // args for call to "createwallet". See https://developer.bitcoin.org/reference/rpc/createwallet.html
@@ -54,7 +35,7 @@ public final class BitcoindRegtestTestHelper {
                     .put("blank", Optional.of(false))
                     .put("passphrase", Optional.empty())
                     .put("avoid_reuse", Optional.of(false))
-                    .put("descriptors", Optional.of(descriptors))
+                    .put("descriptors", Optional.of(true))
                     .put("load_on_startup", Optional.empty())
                     .build();
 
