@@ -24,10 +24,6 @@ public class LnurlAuthSessionAuthenticationProvider extends AbstractTokenAuthent
     protected UserDetails retrieveUser(Authentication authentication) throws AuthenticationException {
         LnurlAuthSessionToken auth = (LnurlAuthSessionToken) authentication;
 
-        if (auth.isAuthenticated()) {
-            throw new LnurlAuthenticationException("Already authenticated.");
-        }
-
         return lnurlAuthUserPairingService.findPairedUserByK1(auth.getK1())
                 .orElseThrow(() -> new LnurlAuthenticationException("Cannot migrate session."));
     }

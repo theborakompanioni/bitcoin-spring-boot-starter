@@ -12,8 +12,8 @@ import java.io.IOException;
 @Slf4j
 public final class LnurlAuthSessionAuthenticationSuccessHandler extends SavedRequestAwareAuthenticationSuccessHandler {
 
-    LnurlAuthSessionAuthenticationSuccessHandler() {
-        this.setRedirectStrategy(new LnurlAuthSessionRedirectStrategy(this.getRedirectStrategy()));
+    public LnurlAuthSessionAuthenticationSuccessHandler() {
+        this.setRedirectStrategy(new LnurlAuthSessionRedirectStrategy());
     }
 
     @Override

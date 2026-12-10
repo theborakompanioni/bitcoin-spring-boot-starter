@@ -12,8 +12,7 @@ import org.springframework.util.Assert;
 import static java.util.Objects.requireNonNull;
 
 /**
- * Best parts copied from {@link AbstractUserDetailsAuthenticationProvider}
- * and applied to lnurl-auth token authentication.
+ * Base of the lnurl-auth providers, modeled after {@link AbstractUserDetailsAuthenticationProvider}.
  */
 public abstract class AbstractTokenAuthenticationProvider implements AuthenticationProvider {
 
@@ -23,11 +22,15 @@ public abstract class AbstractTokenAuthenticationProvider implements Authenticat
     public Authentication authenticate(Authentication authentication) throws AuthenticationException {
         Assert.isTrue(supports(authentication.getClass()), "Unsupported authentication class");
 
+        if (authentication.isAuthenticated()) {
+            throw new LnurlAuthenticationException("Already authenticated.");
+        }
+
         UserDetails userDetails = retrieveUser(authentication);
 
         Assert.notNull(userDetails, "retrieveUser returned null - a violation of the interface contract");
 
-        getAuthenticationChecks().check(userDetails);
+        authenticationChecks.check(userDetails);
 
         return createSuccessAuthentication(authentication, userDetails);
     }
@@ -35,10 +38,6 @@ public abstract class AbstractTokenAuthenticationProvider implements Authenticat
     protected abstract UserDetails retrieveUser(Authentication authentication) throws AuthenticationException;
 
     protected abstract Authentication createSuccessAuthentication(Authentication authentication, UserDetails user);
-
-    protected UserDetailsChecker getAuthenticationChecks() {
-        return this.authenticationChecks;
-    }
 
     public void setAuthenticationChecks(UserDetailsChecker authenticationChecks) {
         this.authenticationChecks = requireNonNull(authenticationChecks);

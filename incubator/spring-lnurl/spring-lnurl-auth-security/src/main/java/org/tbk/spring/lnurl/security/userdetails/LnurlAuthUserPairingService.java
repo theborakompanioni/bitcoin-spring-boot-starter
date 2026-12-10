@@ -9,30 +9,16 @@ import java.util.Optional;
 public interface LnurlAuthUserPairingService {
 
     /**
-     * Pair a user with the <code>k1</code> from {@link SignedLnurlAuth#getK1()}.
-     * This method is called during the wallet authentication process and typically
-     * invoked from an external device by scanning a QR-Code.
+     * Pairs a user with {@link SignedLnurlAuth#getK1()} - called by the wallet endpoint with a verified request.
+     * Usually finds or creates the user of {@link SignedLnurlAuth#getLinkingKey()}.
      *
-     * <p>
-     * Standard use-case is to find a user by its linking key via {@link SignedLnurlAuth#getLinkingKey()}.
-     * This is the place to create a user if it does not exist yet.
-     * Optionally, base this decision on the action param from {@link SignedLnurlAuth#getAction()}.
-     *
-     * <p>
-     * The given {@link SignedLnurlAuth} object is already validated and verified.
-     *
-     * @param auth The signed lnurl-auth arguments.
-     * @return An existing or newly created user object.
+     * @return the paired user
      */
     UserDetails pairUserWithK1(SignedLnurlAuth auth);
 
     /**
-     * Find a user previously paired with {@link LnurlAuthUserPairingService#findPairedUserByK1(K1)}.
-     * This method is called during the session authentication process and typically
-     * invoked by a browser.
-     *
-     * @param k1 The <code>k1</code> value used to look up a user.
-     * @return An existing user previously paired with the <code>k1</code> value.
+     * Finds the user paired by {@link #pairUserWithK1(SignedLnurlAuth)} - called often by the session and
+     * session events endpoints.
      */
     Optional<UserDetails> findPairedUserByK1(K1 k1);
 }
