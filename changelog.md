@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - electrum: moved electrum RPC related code to distinct package
 - electrum: compatibility wit electrum v4.6.0
 - electrum: upgrade electrum testcontainer from v3.3.8 to v4.8.4
+- upgrade: update bitcoin testcontainer from v27 to v30 (no legacy wallets)
+- testcontainer: bitcoind container no longer passes `-upnp` (removed in Bitcoin Core v29)
+- upgrade: update cln testcontainer from v24.11.1 to v25.12
+- regtest: `BitcoindRegtestTestHelper.createLegacyDefaultWalletIfNecessary` is removed - use `createDescriptorWallet`
 - upgrade: update spring-boot from v3.4.4 to v4.2.0
 - upgrade: update xchange from v5.1.0 to v6.0.0
 - upgrade: update protobuf from v3.25.9 to v4 (version managed by spring-boot)
@@ -29,9 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - build: compile with Java 25, artifacts remain compatible with Java 21
-- upgrade: update tor testcontainer from v0.4.7.8 to v0.4.9.11
-- upgrade: update lnd testcontainer from v0.18.4-beta to v0.21.3-beta
-- upgrade: update docker getumbrel/btc-rpc-explorer from v3.3.0 to v3.5.0
+- upgrade: update tor testcontainer from v0.4.7.8 to v0.4.9.18
+- upgrade: update lnd testcontainer from v0.18.4-beta to v0.21.8-beta
+- upgrade: update docker getumbrel/btc-rpc-explorer from v3.3.0 to v3.5.1
 - upgrade: update testcontainers from v1.20.4 to v2.0.2
 - upgrade: update spring-boot from v3.4.4 to v3.5.9
 - upgrade: update lombok from v1.18.30 to v1.18.42
