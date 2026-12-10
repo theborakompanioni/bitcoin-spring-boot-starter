@@ -14,7 +14,6 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.tbk.lnurl.auth.*;
 import org.tbk.spring.lnurl.security.AbstractTokenAuthenticationProvider;
-import org.tbk.spring.lnurl.security.LnurlAuthenticationException;
 import org.tbk.spring.lnurl.security.userdetails.LnurlAuthUserPairingService;
 
 import java.util.HexFormat;
@@ -36,10 +35,6 @@ public class LnurlAuthWalletAuthenticationProvider extends AbstractTokenAuthenti
     @Override
     protected UserDetails retrieveUser(Authentication authentication) throws AuthenticationException {
         LnurlAuthWalletToken token = (LnurlAuthWalletToken) authentication;
-
-        if (token.isAuthenticated()) {
-            throw new LnurlAuthenticationException("Already authenticated.");
-        }
 
         SignedLnurlAuth auth = token.getAuth();
         K1 k1 = auth.getK1();

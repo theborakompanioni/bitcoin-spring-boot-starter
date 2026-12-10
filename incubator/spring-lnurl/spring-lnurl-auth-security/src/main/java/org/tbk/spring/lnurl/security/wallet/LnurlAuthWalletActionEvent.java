@@ -5,8 +5,7 @@ import org.springframework.context.ApplicationEvent;
 import static java.util.Objects.requireNonNull;
 
 /**
- * Application event which indicates an incoming lnurl-auth action from a wallet.
- * The event is only triggered if the request is valid and a {@link LnurlAuthWalletToken} is present.
+ * Published after a wallet has been authenticated.
  */
 public final class LnurlAuthWalletActionEvent extends ApplicationEvent {
 

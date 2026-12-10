@@ -2,12 +2,10 @@ package org.tbk.spring.lnurl.security;
 
 import com.google.common.net.HttpHeaders;
 import fr.acinq.secp256k1.Hex;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.authentication.event.AbstractAuthenticationFailureEvent;
 import org.springframework.security.authentication.event.AuthenticationFailureBadCredentialsEvent;
@@ -21,31 +19,25 @@ import org.tbk.lnurl.simple.auth.SimpleK1;
 import org.tbk.lnurl.simple.auth.SimpleLnurlAuth;
 import org.tbk.lnurl.test.SimpleLnurlWallet;
 import org.tbk.spring.lnurl.security.test.app1.LnurlAuthTestApplication;
+import org.tbk.spring.lnurl.security.test.shared.TestWallets;
 import org.tbk.spring.lnurl.security.wallet.LnurlAuthWalletActionEvent;
 import org.tbk.spring.lnurl.security.wallet.LnurlAuthWalletToken;
 
 import java.net.URI;
-import java.security.SecureRandom;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
-import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(
-        webEnvironment = WebEnvironment.RANDOM_PORT,
-        classes = LnurlAuthTestApplication.class
-)
-@AutoConfigureMockMvc(print = MockMvcPrint.LOG_DEBUG, printOnlyOnFailure = false)
+@SpringBootTest(classes = LnurlAuthTestApplication.class)
+@AutoConfigureMockMvc
 @ActiveProfiles("test")
 @RecordApplicationEvents
 class LnurlWalletAuthenticationFilterTest {
-    private static final SecureRandom random = new SecureRandom();
-
     @Autowired
     private K1Manager k1Manager;
 
@@ -55,13 +47,7 @@ class LnurlWalletAuthenticationFilterTest {
     @Autowired
     private ApplicationEvents applicationEvents;
 
-    private static SimpleLnurlWallet testWallet;
-
-    @BeforeAll
-    static void setUpAll() {
-        byte[] seed = random.generateSeed(256);
-        testWallet = SimpleLnurlWallet.fromSeed(seed);
-    }
+    private final SimpleLnurlWallet testWallet = TestWallets.random();
 
     @BeforeEach
     void setUp() {
@@ -70,7 +56,7 @@ class LnurlWalletAuthenticationFilterTest {
 
     @Test
     void walletLoginMissingParamsError() throws Exception {
-        mockMvc.perform(get(LnurlAuthConfigurer.defaultWalletLoginUrl()))
+        mockMvc.perform(get(LnurlAuthConfigurer.DEFAULT_WALLET_LOGIN_URL))
                 .andDo(print())
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status", is("ERROR")))
@@ -93,7 +79,7 @@ class LnurlWalletAuthenticationFilterTest {
 
     @Test
     void walletLoginSuccess() throws Exception {
-        URI url = URI.create("https://localhost" + LnurlAuthConfigurer.defaultWalletLoginUrl());
+        URI url = URI.create("https://localhost" + LnurlAuthConfigurer.DEFAULT_WALLET_LOGIN_URL);
         LnurlAuth lnurlAuth = SimpleLnurlAuth.create(url, k1Manager.create());
 
         SignedLnurlAuth signedLnurlAuth = testWallet.authorize(lnurlAuth);
@@ -130,7 +116,7 @@ class LnurlWalletAuthenticationFilterTest {
     void walletLoginSuccessWithAction() throws Exception {
         LnurlAuth.Action action = LnurlAuth.Action.AUTH;
 
-        URI url = URI.create("https://localhost" + LnurlAuthConfigurer.defaultWalletLoginUrl());
+        URI url = URI.create("https://localhost" + LnurlAuthConfigurer.DEFAULT_WALLET_LOGIN_URL);
         LnurlAuth lnurlAuth = SimpleLnurlAuth.create(url, k1Manager.create(), action);
 
         SignedLnurlAuth signedLnurlAuth = testWallet.authorize(lnurlAuth);
@@ -152,7 +138,7 @@ class LnurlWalletAuthenticationFilterTest {
     @Test
     void walletLoginSuccessWithForwardHeader() throws Exception {
         String forwardedHost = "example.com";
-        URI url = URI.create("https://localhost" + LnurlAuthConfigurer.defaultWalletLoginUrl());
+        URI url = URI.create("https://localhost" + LnurlAuthConfigurer.DEFAULT_WALLET_LOGIN_URL);
         LnurlAuth lnurlAuth = SimpleLnurlAuth.create(url, k1Manager.create());
 
         SignedLnurlAuth signedLnurlAuth = testWallet.authorize(lnurlAuth);
@@ -174,7 +160,7 @@ class LnurlWalletAuthenticationFilterTest {
 
     @Test
     void walletLoginInvalidK1() throws Exception {
-        URI loginUri = URI.create("https://localhost" + LnurlAuthConfigurer.defaultWalletLoginUrl());
+        URI loginUri = URI.create("https://localhost" + LnurlAuthConfigurer.DEFAULT_WALLET_LOGIN_URL);
         LnurlAuth lnurlAuth = SimpleLnurlAuth.create(loginUri, k1Manager.create());
 
         SignedLnurlAuth signedLnurlAuth = testWallet.authorize(lnurlAuth);
@@ -205,7 +191,7 @@ class LnurlWalletAuthenticationFilterTest {
 
     @Test
     void walletLoginMismatchingSig() throws Exception {
-        URI loginUri = URI.create("https://localhost" + LnurlAuthConfigurer.defaultWalletLoginUrl());
+        URI loginUri = URI.create("https://localhost" + LnurlAuthConfigurer.DEFAULT_WALLET_LOGIN_URL);
 
         K1 realK1 = k1Manager.create(); // known to the service - we use it to make the request
         K1 fakeK1 = SimpleK1.fromHex("00".repeat(32)); // unknown to service - we use it to sign the request
@@ -239,7 +225,7 @@ class LnurlWalletAuthenticationFilterTest {
 
     @Test
     void walletLoginUnverifiableSig() throws Exception {
-        URI loginUri = URI.create("https://localhost" + LnurlAuthConfigurer.defaultWalletLoginUrl());
+        URI loginUri = URI.create("https://localhost" + LnurlAuthConfigurer.DEFAULT_WALLET_LOGIN_URL);
 
         K1 k1 = k1Manager.create();
         SignedLnurlAuth signedLnurlAuth = testWallet.authorize(SimpleLnurlAuth.create(loginUri, k1));
@@ -266,7 +252,7 @@ class LnurlWalletAuthenticationFilterTest {
 
     @Test
     void walletLoginInvalidKey() throws Exception {
-        URI loginUri = URI.create("https://localhost" + LnurlAuthConfigurer.defaultWalletLoginUrl());
+        URI loginUri = URI.create("https://localhost" + LnurlAuthConfigurer.DEFAULT_WALLET_LOGIN_URL);
 
         LnurlAuth lnurlAuth = SimpleLnurlAuth.create(loginUri, k1Manager.create());
 
@@ -301,7 +287,7 @@ class LnurlWalletAuthenticationFilterTest {
 
     @Test
     void walletLoginMismatchingKey() throws Exception {
-        URI loginUri = URI.create("https://localhost" + LnurlAuthConfigurer.defaultWalletLoginUrl());
+        URI loginUri = URI.create("https://localhost" + LnurlAuthConfigurer.DEFAULT_WALLET_LOGIN_URL);
 
         LnurlAuth lnurlAuth = SimpleLnurlAuth.create(loginUri, k1Manager.create());
 
@@ -335,7 +321,7 @@ class LnurlWalletAuthenticationFilterTest {
 
     @Test
     void walletLoginMissingTagParam() throws Exception {
-        URI loginUri = URI.create("https://localhost" + LnurlAuthConfigurer.defaultWalletLoginUrl());
+        URI loginUri = URI.create("https://localhost" + LnurlAuthConfigurer.DEFAULT_WALLET_LOGIN_URL);
 
         LnurlAuth lnurlAuth = SimpleLnurlAuth.create(loginUri, k1Manager.create());
 
@@ -368,7 +354,7 @@ class LnurlWalletAuthenticationFilterTest {
 
     @Test
     void walletLoginInvalidTagParam() throws Exception {
-        URI loginUri = URI.create("https://localhost" + LnurlAuthConfigurer.defaultWalletLoginUrl());
+        URI loginUri = URI.create("https://localhost" + LnurlAuthConfigurer.DEFAULT_WALLET_LOGIN_URL);
 
         LnurlAuth lnurlAuth = SimpleLnurlAuth.create(loginUri, k1Manager.create());
 

@@ -43,12 +43,10 @@ public final class LnurlAuthWalletToken extends AbstractAuthenticationToken {
         return null;
     }
 
+    // null until authenticated - Spring calls 'getName()' on unauthenticated tokens, e.g. for disabled users
     @Override
+    @Nullable
     public Object getPrincipal() {
-        if (!this.isAuthenticated()) {
-            throw new IllegalStateException("Cannot call method 'getPrincipal' on unauthenticated wallet token");
-        }
-
         return principal;
     }
 
