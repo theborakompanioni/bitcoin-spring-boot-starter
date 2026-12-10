@@ -106,8 +106,6 @@ public class BitcoindContainerAutoConfiguration {
                 .add("-dns=" + this.properties.getCommandValueByKey("dns").orElse("0"))
                 // dnsseed: Query for peer addresses via DNS lookup, if low on addresses.
                 .add("-dnsseed=" + this.properties.getCommandValueByKey("dnsseed").orElse("0"))
-                // upnp: Use UPnP to map the listening port.
-                .add("-upnp=" + this.properties.getCommandValueByKey("upnp").orElse("0"))
                 // networkactive: enable all P2P network activity.
                 .add("-networkactive=" + this.properties.getCommandValueByKey("networkactive").orElse("0"))
                 .add("-txindex=" + this.properties.getCommandValueByKey("txindex").orElse("1"))

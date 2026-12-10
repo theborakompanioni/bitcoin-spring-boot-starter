@@ -60,8 +60,6 @@ org.tbk.spring.testcontainer.bitcoind:
     - '-logips=1'
     # Append comment to the user agent string.
     - '-uacomment=tbk-bitcoin-regtest-example'
-    # Allows you to test address relay on localhost.
-    - '-addrmantest=1'
     # Send trace/debug info to console instead of debug.log.
     - '-printtoconsole=1'
 

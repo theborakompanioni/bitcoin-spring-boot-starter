@@ -37,7 +37,7 @@ import java.util.Optional;
         ignoreUnknownFields = false
 )
 public class BitcoindContainerProperties extends AbstractContainerProperties implements Validator {
-    private static final String DEFAULT_DOCKER_IMAGE_NAME = "polarlightning/bitcoind:27.0@sha256:7ac359cacd1c667fae321fe049d3d860eb85f1f14aff805e96246c5dc70f2f13";
+    private static final String DEFAULT_DOCKER_IMAGE_NAME = "polarlightning/bitcoind:30.0@sha256:6b15e7efb79995a18441806f509e40316428a901f1cdc5c54cd25b03ac513cb9";
     private static final DockerImageName defaultDockerImageName = DockerImageName.parse(DEFAULT_DOCKER_IMAGE_NAME);
 
     private static final int MAINNET_DEFAULT_RPC_PORT = 8332;
