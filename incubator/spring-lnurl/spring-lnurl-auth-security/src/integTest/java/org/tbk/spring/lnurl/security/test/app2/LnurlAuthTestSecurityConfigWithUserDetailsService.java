@@ -25,7 +25,7 @@ import static org.springframework.security.config.Customizer.withDefaults;
 @EnableWebSecurity
 @Configuration(proxyBeanMethods = false)
 @RequiredArgsConstructor
-class LnurlAuthTestSecurityDeprecatedConfig implements WebSecurityCustomizer {
+class LnurlAuthTestSecurityConfigWithUserDetailsService implements WebSecurityCustomizer {
 
     @NonNull
     private final LnurlAuthUserPairingService pairingService;

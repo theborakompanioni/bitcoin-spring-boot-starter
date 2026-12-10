@@ -1,7 +1,13 @@
 package org.tbk.spring.lnurl.security;
 
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.tbk.lnurl.auth.LinkingKey;
@@ -11,6 +17,10 @@ import org.tbk.lnurl.simple.SimpleLnurl;
 import org.tbk.lnurl.simple.auth.SimpleLinkingKey;
 import org.tbk.lnurl.simple.auth.SimpleLnurlAuth;
 import org.tbk.lnurl.test.LnurlWallet;
+import org.tbk.spring.lnurl.security.session.HttpSessionLnurlAuthK1Repository;
+import org.tbk.spring.lnurl.security.test.app1.LnurlAuthTestApplication;
+import org.tbk.spring.lnurl.security.test.app2.LnurlAuthTestApplicationWithUserDetailsService;
+import org.tbk.spring.lnurl.security.test.shared.TestWallets;
 
 import java.util.Optional;
 
@@ -20,13 +30,43 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-final class LnurlAuthFlowTestBase {
+/**
+ * The whole login flow with the endpoints of lnurl-auth: create a challenge, sign it with a wallet and migrate
+ * the session of the browser - for different configurations.
+ */
+class LnurlAuthFlowTest {
 
-    private LnurlAuthFlowTestBase() {
-        throw new UnsupportedOperationException();
+    @Nested
+    @SpringBootTest(classes = LnurlAuthTestApplication.class)
+    @AutoConfigureMockMvc
+    @ActiveProfiles("test")
+    class DefaultConfig {
+        @Autowired
+        private MockMvc mockMvc;
+
+        @Test
+        void itShouldLogin() throws Exception {
+            assertLoginFlow(mockMvc);
+        }
     }
 
-    static void testLnurlAuthLoginSuccess(MockMvc mockMvc, LnurlWallet testWallet) throws Exception {
+    @Nested
+    @SpringBootTest(classes = LnurlAuthTestApplicationWithUserDetailsService.class)
+    @AutoConfigureMockMvc
+    @ActiveProfiles("test")
+    class WithUserDetailsService {
+        @Autowired
+        private MockMvc mockMvc;
+
+        @Test
+        void itShouldLogin() throws Exception {
+            assertLoginFlow(mockMvc);
+        }
+    }
+
+    private static void assertLoginFlow(MockMvc mockMvc) throws Exception {
+        LnurlWallet testWallet = TestWallets.random();
+
         /*
          * STEP 1: Create a session for web user (containing a newly created 'k1' value)
          *
@@ -61,7 +101,7 @@ final class LnurlAuthFlowTestBase {
 
         // assert that the user still cannot see any guarded resource
         mockMvc.perform(get("/authenticated")
-                        .sessionAttr(LnurlAuthConfigurer.defaultSessionK1Key(), lnurlAuth.getK1().toHex()))
+                        .sessionAttr(HttpSessionLnurlAuthK1Repository.DEFAULT_ATTRIBUTE_NAME, lnurlAuth.getK1().toHex()))
                 .andExpect(status().isForbidden());
 
         /*
@@ -77,8 +117,8 @@ final class LnurlAuthFlowTestBase {
          * - called after a websocket response (pro: best UX; con: more complex)
          * - etc.
          */
-        MvcResult migrateResult = mockMvc.perform(get(LnurlAuthConfigurer.defaultSessionLoginUrl())
-                        .sessionAttr(LnurlAuthConfigurer.defaultSessionK1Key(), lnurlAuth.getK1().toHex()))
+        MvcResult migrateResult = mockMvc.perform(get(LnurlAuthConfigurer.DEFAULT_SESSION_LOGIN_URL)
+                        .sessionAttr(HttpSessionLnurlAuthK1Repository.DEFAULT_ATTRIBUTE_NAME, lnurlAuth.getK1().toHex()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(header().string(HttpHeaders.LOCATION, is("/")))
                 .andExpect(redirectedUrl("/"))

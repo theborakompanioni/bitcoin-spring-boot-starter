@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.tbk.lnurl.auth.LnurlAuth;
 import org.tbk.lnurl.auth.LnurlAuthFactory;
-import org.tbk.spring.lnurl.security.LnurlAuthConfigurer;
+import org.tbk.spring.lnurl.security.session.HttpSessionLnurlAuthK1Repository;
 
 import java.security.Principal;
 
@@ -33,7 +33,7 @@ public class LnurlAuthTestCtrl {
     public ResponseEntity<String> initLogin(HttpSession session) {
         LnurlAuth lnurlAuth = lnurlAuthFactory.createLnUrlAuth();
 
-        session.setAttribute(LnurlAuthConfigurer.defaultSessionK1Key(), lnurlAuth.getK1().toHex());
+        session.setAttribute(HttpSessionLnurlAuthK1Repository.DEFAULT_ATTRIBUTE_NAME, lnurlAuth.getK1().toHex());
 
         return ResponseEntity.ok(lnurlAuth.toLnurl().toLnurlString());
     }

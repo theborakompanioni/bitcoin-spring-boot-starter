@@ -8,11 +8,11 @@ import org.tbk.spring.lnurl.security.test.shared.LnurlAuthTestConfig;
 
 @SpringBootApplication(proxyBeanMethods = false)
 @Import(LnurlAuthTestConfig.class)
-public class LnurlAuthTestApplicationWithDeprecatedConfig {
+public class LnurlAuthTestApplicationWithUserDetailsService {
 
     public static void main(String[] args) {
         new SpringApplicationBuilder()
-                .sources(LnurlAuthTestApplicationWithDeprecatedConfig.class)
+                .sources(LnurlAuthTestApplicationWithUserDetailsService.class)
                 .web(WebApplicationType.SERVLET)
                 .profiles("test")
                 .run(args);

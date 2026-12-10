@@ -20,7 +20,7 @@ public class LnurlAuthTestConfig {
     @Bean
     LnurlAuthFactory lnurlAuthFactory() {
         // any url well do - we just need the query string in tests
-        URI loginUrl = URI.create("https://localhost" + LnurlAuthConfigurer.defaultWalletLoginUrl());
+        URI loginUrl = URI.create("https://localhost" + LnurlAuthConfigurer.DEFAULT_WALLET_LOGIN_URL);
 
         return new SimpleLnurlAuthFactory(loginUrl, k1Manager());
     }
