@@ -25,7 +25,7 @@ import java.util.Optional;
         ignoreUnknownFields = false
 )
 public class ClnContainerProperties extends AbstractContainerProperties implements Validator {
-    private static final String DEFAULT_DOCKER_IMAGE_NAME = "polarlightning/clightning:24.11.1@sha256:36bdb7d1826b23264863905a85ae93e24548a4db6979420a1cac69e905f4a316";
+    private static final String DEFAULT_DOCKER_IMAGE_NAME = "polarlightning/clightning:25.12@sha256:a9cf89b0e1afacca961dcc8d3cc7a94a0dbc87854d0714dcd86849ba9dc388fb";
     private static final DockerImageName defaultDockerImageName = DockerImageName.parse(DEFAULT_DOCKER_IMAGE_NAME);
 
     private static final String DEFAULT_NETWORK = "regtest";
