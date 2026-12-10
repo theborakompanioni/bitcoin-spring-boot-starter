@@ -19,6 +19,7 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.tbk.lnurl.auth.K1Manager;
 import org.tbk.lnurl.auth.LnurlAuthFactory;
 import org.tbk.spring.lnurl.security.LnurlAuthConfigurer;
+import org.tbk.spring.lnurl.security.session.HttpSessionLnurlAuthK1Repository;
 import org.tbk.spring.lnurl.security.userdetails.LnurlAuthUserPairingService;
 
 @Slf4j
@@ -28,7 +29,7 @@ import org.tbk.spring.lnurl.security.userdetails.LnurlAuthUserPairingService;
 class LnurlAuthExampleApplicationSecurityConfig implements WebSecurityCustomizer {
     static final String LNURL_AUTH_LOGIN_PAGE_PATH = "/login";
     static final String LNURL_AUTH_WALLET_LOGIN_PATH = "/api/v1/lnurl-auth/login/wallet";
-    static final String LNURL_AUTH_SESSION_LOGIN_PATH = "/api/v1/lnurl-auth/login/session?redirect=/authenticated.html";
+    static final String LNURL_AUTH_SESSION_LOGIN_PATH = "/api/v1/lnurl-auth/login/session";
     static final String LNURL_AUTH_SESSION_K1_KEY = "my_lnurl_auth_k1";
 
     public static String lnurlAuthLoginPagePath() {
@@ -100,22 +101,15 @@ class LnurlAuthExampleApplicationSecurityConfig implements WebSecurityCustomizer
                  * An overly verbose definition of the lnurl-auth authorization filter configuration.
                  * This should demonstrate the ability of creating more customized setups.
                  */
-                .with(new LnurlAuthConfigurer(), it -> it.k1Manager(lnurlAuthk1Manager)
-                        .pairingService(lnurlAuthUserPairingService)
-                        .lnurlAuthFactory(lnurlAuthFactory)
+                .with(LnurlAuthConfigurer.create(lnurlAuthk1Manager, lnurlAuthUserPairingService), it -> it
+                        .k1Repository(new HttpSessionLnurlAuthK1Repository(lnurlAuthSessionK1Key()))
                         .loginPageEndpoint(login -> login
-                                .enable(true)
+                                .lnurlAuthFactory(lnurlAuthFactory)
                                 .baseUri(lnurlAuthLoginPagePath())
                         )
                         .sessionEndpoint(session -> session
                                 .baseUri(lnurlAuthSessionLoginPath())
-                                .sessionK1Key(lnurlAuthSessionK1Key())
-                                .successHandlerCustomizer(successHandler -> {
-                                    successHandler.setDefaultTargetUrl("/");
-                                    successHandler.setTargetUrlParameter("redirect");
-                                    successHandler.setAlwaysUseDefaultTargetUrl(false);
-                                    successHandler.setUseReferer(false);
-                                })
+                                .successHandlerCustomizer(successHandler -> successHandler.setDefaultTargetUrl("/authenticated.html"))
                         )
                         .walletEndpoint(wallet -> wallet.baseUri(lnurlAuthWalletLoginPath()))
                 );
