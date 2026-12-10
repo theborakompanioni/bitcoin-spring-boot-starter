@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - upgrade: update protobuf from v3.25.9 to v4 (version managed by spring-boot)
 - upgrade: update cln-grpc-client from v24.11.1 to v25.2.0
 - lnurl: k1 values expire 5 minutes after their creation (instead of 5 minutes after their last access)
+- lnurl-auth: `LnurlAuthConfigurer.create(..)` is the only way to create the configurer - `createWithDefaultLoginPage`, the setters and `and()` are removed
+- lnurl-auth: the login page is enabled with `loginPageEndpoint(it -> it.lnurlAuthFactory(..))`
+- lnurl-auth: base uris must be paths without query, the `default*Url()` getters are replaced by `DEFAULT_*_URL` constants
+- lnurl-auth: `k1Repository(..)` replaces `sessionK1Key(..)`
+- lnurl-auth: the session endpoint uses the `SecurityContextRepository` and `RequestCache` of the application
+- lnurl-auth: `LnurlAuthWalletAuthenticationFilter#addAuthenticationListener` is removed - listen for `LnurlAuthWalletActionEvent`
 - lnurl: `K1Cache` and `K1Manager` have new methods `reserve` and `release`, which must be implemented atomically by caches shared between application instances
 - cln: a user-provided `clnChannel` bean is no longer shut down by the autoconfiguration
 - example: key paths of the electrum shell example must be quoted, e.g. `--path "m/84'/1'/0'/0/0"`
