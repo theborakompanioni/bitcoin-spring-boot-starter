@@ -154,7 +154,6 @@ Start and run:
 - [x] [cln](https://github.com/ElementsProject/lightning) with `spring-testcontainer-cln-starter`
 - [x] [lnd](https://github.com/LightningNetwork/lnd) with `spring-testcontainer-lnd-starter`
 - [x] [ElectrumX](https://github.com/spesmilo/electrumx) with `spring-testcontainer-electrumx-starter`
-- [x] [Electrum Personal Server](https://github.com/chris-belcher/electrum-personal-server) with `spring-testcontainer-electrum-personal-server-starter`
 - [x] [Electrum](https://github.com/spesmilo/electrum) with `spring-testcontainer-electrum-daemon-starter`
 - [x] [Tor](https://www.torproject.org/) with [`spring-testcontainer-tor-starter`](spring-testcontainer/spring-testcontainer-tor-starter)
 

@@ -13,8 +13,6 @@ import org.tbk.spring.testcontainer.bitcoind.config.BitcoindContainerAutoConfigu
 import org.tbk.spring.testcontainer.electrumd.ElectrumDaemonContainer;
 import org.tbk.spring.testcontainer.electrumx.ElectrumxContainer;
 import org.tbk.spring.testcontainer.electrumx.config.ElectrumxContainerAutoConfiguration;
-import org.tbk.spring.testcontainer.eps.ElectrumPersonalServerContainer;
-import org.tbk.spring.testcontainer.eps.config.ElectrumPersonalServerContainerAutoConfiguration;
 import org.tbk.spring.testcontainer.tor.TorContainer;
 import org.tbk.spring.testcontainer.tor.config.TorContainerAutoConfiguration;
 
@@ -28,7 +26,6 @@ import static org.tbk.spring.testcontainer.core.MoreTestcontainers.buildInternal
 @AutoConfigureAfter({
         BitcoindContainerAutoConfiguration.class,
         ElectrumxContainerAutoConfiguration.class,
-        ElectrumPersonalServerContainerAutoConfiguration.class,
         TorContainerAutoConfiguration.class,
 })
 public class ElectrumDaemonContainerAutoConfiguration {
@@ -66,17 +63,6 @@ public class ElectrumDaemonContainerAutoConfiguration {
                                                                                  ElectrumxContainer<?> electrumServer) {
         verifyCompatibilityWithElectrumx(config, electrumServer);
 
-        ElectrumDaemonContainerConfig configWithServer = config.toBuilder()
-                .server(String.format("%s:s", buildInternalContainerUrlWithoutProtocol(electrumServer, 50002)))
-                .build();
-        return containerFactory.createStartedElectrumDaemonContainer(configWithServer);
-    }
-
-    @Bean(name = "electrumDaemonContainer", destroyMethod = "stop")
-    @ConditionalOnMissingBean(ElectrumDaemonContainer.class)
-    @ConditionalOnBean(ElectrumPersonalServerContainer.class)
-    ElectrumDaemonContainer<?> electrumDaemonContainerWithElectrumPersonalServerTestcontainer(ElectrumDaemonContainerConfig config,
-                                                                                              ElectrumPersonalServerContainer<?> electrumServer) {
         ElectrumDaemonContainerConfig configWithServer = config.toBuilder()
                 .server(String.format("%s:s", buildInternalContainerUrlWithoutProtocol(electrumServer, 50002)))
                 .build();

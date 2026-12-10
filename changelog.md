@@ -6,6 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ## Breaking
+- testcontainer: remove `spring-testcontainer-electrum-personal-server-starter` (incompatible with Bitcoin Core v30+ and Electrum v4.7+)
 - electrum: moved electrum RPC related code to distinct package
 - electrum: compatibility wit electrum v4.6.0
 - electrum: upgrade electrum testcontainer from v3.3.8 to v4.8.1

@@ -197,7 +197,6 @@ Before you start, please read the [contributing guidelines](contributing.md).
 - cln gRPC client (GitHub): https://github.com/theborakompanioni/cln-grpc-client
 - lightning-kmp (GitHub): https://github.com/ACINQ/lightning-kmp
 - ElectrumX Server (GitHub): https://github.com/spesmilo/electrumx ([Docker](https://hub.docker.com/r/lukechilds/electrumx))
-- Electrum Personal Server (GitHub): https://github.com/chris-belcher/electrum-personal-server ([Docker](https://hub.docker.com/r/btcpayserver/eps))
 - Electrum Client (GitHub): https://github.com/spesmilo/electrum ([Docker](https://github.com/theborakompanioni/docker-electrum-daemon/pkgs/container/electrum-daemon))
 - ConsensusJ (GitHub): https://github.com/ConsensusJ/consensusj
 - JeroMq (GitHub): https://github.com/zeromq/jeromq

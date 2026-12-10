@@ -21,16 +21,10 @@ Start and run [ElectrumX](https://github.com/spesmilo/electrumx) instances.
 
 It can be used in combination with [spring-testcontainer-bitcoind-starter](#spring-testcontainer-bitcoind-starter)!
 
-### spring-testcontainer-electrum-personal-server-starter
-Start and run [Electrum Personal Server](https://github.com/chris-belcher/electrum-personal-server) instances.
-
-It can be used in combination with [spring-testcontainer-bitcoind-starter](#spring-testcontainer-bitcoind-starter)!
-
 ### spring-testcontainer-electrum-daemon-starter
 Start and run [Electrum](https://github.com/spesmilo/electrum) daemons. 
 
-It can be used in combination with [spring-testcontainer-electrumx-starter](#spring-testcontainer-electrumx-starter)
-and [spring-testcontainer-electrum-personal-server-starter](#spring-testcontainer-electrum-personal-server-starter)!
+It can be used in combination with [spring-testcontainer-electrumx-starter](#spring-testcontainer-electrumx-starter)!
 
 ### spring-testcontainer-tor-starter
 Start and run [Tor](https://www.torproject.org/) daemons. 
