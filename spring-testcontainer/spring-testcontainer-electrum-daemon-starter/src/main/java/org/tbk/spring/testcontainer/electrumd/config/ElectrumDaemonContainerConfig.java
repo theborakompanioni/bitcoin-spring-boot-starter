@@ -23,7 +23,7 @@ import static org.tbk.spring.testcontainer.electrumd.config.ElectrumDaemonContai
 public class ElectrumDaemonContainerConfig {
 
     // currently only the image from "theborakompanioni" is supported
-    static final String DEFAULT_DOCKER_IMAGE_NAME = "ghcr.io/theborakompanioni/electrum-daemon:4.8.1@sha256:c04d922a5e7aa67ff2e59e989dd60e1af04936e362a86a3bb84f3cc65e093d03";
+    static final String DEFAULT_DOCKER_IMAGE_NAME = "ghcr.io/theborakompanioni/electrum-daemon:4.8.4@sha256:0dbc0ed6f6c5ef73371f927a36710fafd2ebe0c8d5db4034a8ea0b2ee6d78f5b";
     static final DockerImageName defaultDockerImageName = DockerImageName.parse(DEFAULT_DOCKER_IMAGE_NAME);
 
     // the container entrypoint starts electrum (python) once for every config entry before starting the daemon,
