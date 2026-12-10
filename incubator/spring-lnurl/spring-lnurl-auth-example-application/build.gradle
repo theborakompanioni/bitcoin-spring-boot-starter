@@ -48,3 +48,11 @@ dependencies {
     exampleTestImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
     exampleTestImplementation 'org.springframework.boot:spring-boot-starter-restclient'
 }
+
+// signs an lnurl-auth challenge like a wallet, e.g. `./gradlew devWallet --args="lnurl1... [wallet name]"`
+tasks.register('devWallet', JavaExec) {
+    group = 'application'
+    description = 'Signs an lnurl-auth challenge of the local example application like a wallet.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'org.tbk.lightning.lnurl.example.dev.DevWallet'
+}

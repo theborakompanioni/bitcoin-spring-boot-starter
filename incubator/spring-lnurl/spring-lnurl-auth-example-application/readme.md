@@ -20,6 +20,14 @@ Currently, there is only [Simple Bitcoin Wallet][simple_bitcoin_wallet_github] t
 Other wallets will probably support it in the near future. Alternatively, you can use [lnpass][lnpass_homepage]
 during development for testing or demonstrating the Lightning Login process.
 
+#### Localhost (simulated wallet)
+Run the app without Tor, open http://localhost:8080/login and copy the lnurl shown there. Then sign it like a wallet would:
+```shell
+just spring-lnurl-auth-local
+just spring-lnurl-auth-sign lnurl1... # optional: a wallet name, the same name logs in the same user
+```
+The page logs in by itself.
+
 #### Onion Service
 
 Start the application with
