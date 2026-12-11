@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - build: compile with Java 25, artifacts remain compatible with Java 21
+- upgrade: update gradle from v8.12 to v9.9.4
 - upgrade: update tor testcontainer from v0.4.7.8 to v0.4.9.18
 - upgrade: update lnd testcontainer from v0.18.4-beta to v0.21.8-beta
 - upgrade: update docker getumbrel/btc-rpc-explorer from v3.3.0 to v3.5.1
