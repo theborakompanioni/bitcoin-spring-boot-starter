@@ -74,9 +74,7 @@ public class BitcoindContainerAutoConfiguration {
         DockerImageName dockerImageName = this.properties.getImage()
                 .orElseThrow(() -> new RuntimeException("Container image must not be empty"));
 
-        String dockerContainerName = String.format("%s-%s", dockerImageName.getUnversionedPart(),
-                        Integer.toHexString(System.identityHashCode(this)))
-                .replace("/", "-");
+        String dockerContainerName = MoreTestcontainers.buildContainerName(dockerImageName, this);
 
         BitcoindContainer<?> bitcoindContainer = new BitcoindContainer<>(dockerImageName)
                 .withCreateContainerCmdModifier(MoreTestcontainers.cmdModifiers().withName(dockerContainerName))
@@ -122,31 +120,20 @@ public class BitcoindContainerAutoConfiguration {
                 .map(val -> String.format("-rpcpassword=%s", val))
                 .ifPresent(optionalCommandsBuilder::add);
 
-        ImmutableList.Builder<String> commandsBuilder = ImmutableList.<String>builder()
+        List<String> predefinedCommands = ImmutableList.<String>builder()
                 .addAll(requiredCommandsBuilder.build())
                 .addAll(overridingDefaults)
-                .addAll(optionalCommandsBuilder.build());
-
-        List<String> predefinedKeys = commandsBuilder.build().stream()
-                .map(BitcoindConfigEntry::valueOf)
-                .flatMap(Optional::stream)
-                .map(BitcoindConfigEntry::getName)
-                .toList();
-
-        List<String> userGivenCommands = this.properties.getCommands();
-        List<String> allowedUserGivenCommands = userGivenCommands.stream()
-                .map(BitcoindConfigEntry::valueOf)
-                .flatMap(Optional::stream)
-                .filter(it -> !predefinedKeys.contains(it.getName()))
-                .map(BitcoindConfigEntry::toCommandString)
-                .toList();
-
-        return commandsBuilder
-                .addAll(allowedUserGivenCommands)
+                .addAll(optionalCommandsBuilder.build())
                 .build();
+
+        return MoreTestcontainers.appendUserCommands("-", predefinedCommands, this.properties.getCommands());
     }
 
 
+    /**
+     * @deprecated unused - will be removed in a future release
+     */
+    @Deprecated
     @Value
     @Builder
     public static class BitcoindConfigEntry {

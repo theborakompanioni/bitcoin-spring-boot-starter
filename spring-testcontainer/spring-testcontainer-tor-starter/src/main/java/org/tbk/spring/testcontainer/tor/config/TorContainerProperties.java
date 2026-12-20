@@ -13,7 +13,6 @@ import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 @Data
 @EqualsAndHashCode(callSuper = false)
@@ -43,11 +42,6 @@ public class TorContainerProperties extends AbstractContainerProperties implemen
         return getHiddenServices().values().stream()
                 .map(HiddenServiceDefinition::getHostPort)
                 .toList();
-    }
-
-    @Override
-    public Optional<String> getCommandValueByKey(String key) {
-        return Optional.empty();
     }
 
     @Override

@@ -1,5 +1,6 @@
 package org.tbk.spring.testcontainer.core;
 
+import com.google.common.base.CharMatcher;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import org.testcontainers.utility.DockerImageName;
@@ -142,6 +143,13 @@ public abstract class AbstractContainerProperties implements ContainerProperties
                 .filter(it -> it.equals(option) || it.startsWith(option + "="))
                 .map(it -> it.length() == option.length() ? "" : it.substring(option.length() + 1))
                 .findFirst();
+    }
+
+    /**
+     * Testcontainers splits commands on whitespaces - values that are part of a command must not contain any.
+     */
+    protected static boolean containsWhitespaces(String value) {
+        return CharMatcher.whitespace().matchesAnyOf(value);
     }
 
     public Map<String, String> getEnvironmentWithDefaults() {

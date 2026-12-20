@@ -131,9 +131,7 @@ public class TorContainerAutoConfiguration {
     }
 
     private String dockerContainerName() {
-        return String.format("%s-%s", dockerImageName.getUnversionedPart(),
-                        Integer.toHexString(System.identityHashCode(this)))
-                .replace("/", "-");
+        return MoreTestcontainers.buildContainerName(dockerImageName, this);
     }
 
     private Map<String, String> buildEnvMap() {

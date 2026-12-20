@@ -57,11 +57,6 @@ public class ElectrumDaemonContainerProperties extends AbstractContainerProperti
     }
 
     @Override
-    public Optional<String> getCommandValueByKey(String key) {
-        return Optional.empty();
-    }
-
-    @Override
     public boolean supports(Class<?> clazz) {
         return clazz == ElectrumDaemonContainerProperties.class;
     }

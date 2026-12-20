@@ -9,7 +9,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 import org.tbk.spring.testcontainer.core.AbstractContainerProperties;
-import org.testcontainers.shaded.com.google.common.base.CharMatcher;
 
 import java.time.Duration;
 import java.util.Collections;
@@ -154,10 +153,6 @@ public class LndContainerProperties extends AbstractContainerProperties implemen
                 }
             }
         }
-    }
-
-    private static boolean containsWhitespaces(String value) {
-        return CharMatcher.whitespace().matchesAnyOf(value);
     }
 }
 

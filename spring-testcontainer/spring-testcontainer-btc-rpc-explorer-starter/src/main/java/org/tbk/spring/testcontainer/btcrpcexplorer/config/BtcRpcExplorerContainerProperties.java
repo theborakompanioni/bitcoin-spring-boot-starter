@@ -14,7 +14,6 @@ import org.tbk.spring.testcontainer.core.AbstractContainerProperties;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 @Data
 @EqualsAndHashCode(callSuper = false)
@@ -52,11 +51,6 @@ public class BtcRpcExplorerContainerProperties extends AbstractContainerProperti
 
     public BtcRpcExplorerContainerProperties() {
         super(null, Collections.emptyList(), defaultEnvironment);
-    }
-
-    @Override
-    public Optional<String> getCommandValueByKey(String key) {
-        return Optional.empty();
     }
 
     @Override

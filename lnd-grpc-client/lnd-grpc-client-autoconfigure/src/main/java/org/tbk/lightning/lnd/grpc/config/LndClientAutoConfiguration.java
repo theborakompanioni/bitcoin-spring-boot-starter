@@ -99,7 +99,7 @@ public class LndClientAutoConfiguration {
 
     private byte[] lndRpcMacaroon() {
         if (StringUtils.hasText(properties.getMacaroonFilePath())) {
-            return lndRpcMacaroonFromFile();
+            return readAllBytes(properties.getMacaroonFilePath(), "macaroonFile");
         } else if (StringUtils.hasText(properties.getMacaroonBase64())) {
             return lndRpcMacaroonFromBase64();
         } else {
@@ -110,18 +110,6 @@ public class LndClientAutoConfiguration {
     private byte[] lndRpcMacaroonFromBase64() {
         requireNonNull(properties.getMacaroonBase64(), "'macaroonBase64' must not be null");
         return Base64.getDecoder().decode(properties.getMacaroonBase64());
-    }
-
-    @SneakyThrows
-    @SuppressFBWarnings("PATH_TRAVERSAL_IN")
-    private byte[] lndRpcMacaroonFromFile() {
-        requireNonNull(properties.getMacaroonFilePath(), "'macaroonFilePath' must not be null");
-
-        File macaroonFile = new File(properties.getMacaroonFilePath());
-        checkArgument(macaroonFile.exists(), "'macaroonFile' must exist");
-        checkArgument(macaroonFile.canRead(), "'macaroonFile' must be readable");
-
-        return Files.readAllBytes(macaroonFile.toPath());
     }
 
     static class OnCertSpecified extends AnyNestedCondition {

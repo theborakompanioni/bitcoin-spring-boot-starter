@@ -156,9 +156,7 @@ public class BtcRpcExplorerContainerAutoConfiguration {
                 .addAll(this.properties.getExposedPorts())
                 .build();
 
-        String dockerContainerName = "%s-%s".formatted(dockerImageName.getUnversionedPart(),
-                        Integer.toHexString(System.identityHashCode(this)))
-                .replace("/", "-");
+        String dockerContainerName = MoreTestcontainers.buildContainerName(dockerImageName, this);
 
         BtcRpcExplorerContainer<?> btcRpcExplorerContainer = new BtcRpcExplorerContainer<>(dockerImageName)
                 .withCreateContainerCmdModifier(MoreTestcontainers.cmdModifiers().withName(dockerContainerName))

@@ -7,11 +7,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 import org.tbk.spring.testcontainer.core.AbstractContainerProperties;
-import org.testcontainers.shaded.com.google.common.base.CharMatcher;
 
 import java.util.Collections;
 import java.util.Map;
-import java.util.Optional;
 
 @Data
 @EqualsAndHashCode(callSuper = false)
@@ -60,11 +58,6 @@ public class ElectrumxContainerProperties extends AbstractContainerProperties im
 
     public ElectrumxContainerProperties() {
         super(null, Collections.emptyList(), defaultEnvironment);
-    }
-
-    @Override
-    public Optional<String> getCommandValueByKey(String key) {
-        return Optional.empty();
     }
 
     @Override
@@ -127,10 +120,6 @@ public class ElectrumxContainerProperties extends AbstractContainerProperties im
             String errorMessage = "'DAEMON_URL' env var is not allowed";
             errors.rejectValue("environment", "environment.invalid", errorMessage);
         }
-    }
-
-    private static boolean containsWhitespaces(String value) {
-        return CharMatcher.whitespace().matchesAnyOf(value);
     }
 }
 

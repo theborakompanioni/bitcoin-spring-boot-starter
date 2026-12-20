@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - upgrade: update bitcoin-kmp from v0.22.1 to v0.34.1
 - upgrade: update lightning-kmp from v1.9.0 to v1.14.0
 - upgrade: update spring-tor from v0.9.0 to v0.12.0
+- testcontainer: deprecate unused `BitcoindConfigEntry`, `LndConfigEntry` and `ClnConfigEntry`
 
 ### Added
 - feat: ability to provide own wait strategy for cln testcontainers

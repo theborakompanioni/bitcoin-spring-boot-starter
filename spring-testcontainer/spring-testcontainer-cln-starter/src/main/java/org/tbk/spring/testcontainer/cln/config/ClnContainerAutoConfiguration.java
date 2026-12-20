@@ -71,9 +71,7 @@ public class ClnContainerAutoConfiguration {
         DockerImageName dockerImageName = this.properties.getImage()
                 .orElseThrow(() -> new RuntimeException("Container image must not be empty"));
 
-        String dockerContainerName = String.format("%s-%s", dockerImageName.getUnversionedPart(),
-                        Integer.toHexString(System.identityHashCode(this)))
-                .replace("/", "-");
+        String dockerContainerName = MoreTestcontainers.buildContainerName(dockerImageName, this);
 
         return new ClnContainer<>(dockerImageName)
                 .dependsOn(bitcoindContainer)
@@ -127,31 +125,20 @@ public class ClnContainerAutoConfiguration {
                 .add("--bitcoin-retry-timeout=" + Duration.ofSeconds(10).toSeconds())
                 .build();
 
-        ImmutableList.Builder<String> commandsBuilder = ImmutableList.<String>builder()
+        List<String> predefinedCommands = ImmutableList.<String>builder()
                 .addAll(requiredCommands)
                 .addAll(optionalCommands)
                 .addAll(overridingDefaultsCommands)
-                .addAll(bitcoinCommands);
-
-        List<String> predefinedKeys = commandsBuilder.build().stream()
-                .map(ClnConfigEntry::valueOf)
-                .flatMap(Optional::stream)
-                .map(ClnConfigEntry::getName)
-                .toList();
-
-        List<String> userGivenCommands = this.properties.getCommands();
-        List<String> allowedUserGivenCommands = userGivenCommands.stream()
-                .map(ClnConfigEntry::valueOf)
-                .flatMap(Optional::stream)
-                .filter(it -> !predefinedKeys.contains(it.getName()))
-                .map(ClnConfigEntry::toCommandString)
-                .toList();
-
-        return commandsBuilder
-                .addAll(allowedUserGivenCommands)
+                .addAll(bitcoinCommands)
                 .build();
+
+        return MoreTestcontainers.appendUserCommands("--", predefinedCommands, this.properties.getCommands());
     }
 
+    /**
+     * @deprecated unused - will be removed in a future release
+     */
+    @Deprecated
     @Value
     @Builder
     public static class ClnConfigEntry {

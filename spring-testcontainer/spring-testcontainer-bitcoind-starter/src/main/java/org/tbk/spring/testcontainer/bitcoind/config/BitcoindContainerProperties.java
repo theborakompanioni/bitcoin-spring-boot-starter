@@ -8,7 +8,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 import org.tbk.spring.testcontainer.core.AbstractContainerProperties;
-import org.testcontainers.shaded.com.google.common.base.CharMatcher;
 import org.testcontainers.utility.DockerImageName;
 
 import java.util.List;
@@ -215,10 +214,6 @@ public class BitcoindContainerProperties extends AbstractContainerProperties imp
                 }
             }
         }
-    }
-
-    private static boolean containsWhitespaces(String value) {
-        return CharMatcher.whitespace().matchesAnyOf(value);
     }
 
     private static boolean isValidPort(int port) {

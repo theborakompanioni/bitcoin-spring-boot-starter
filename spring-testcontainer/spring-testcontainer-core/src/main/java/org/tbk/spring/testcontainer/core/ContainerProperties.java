@@ -53,7 +53,9 @@ public interface ContainerProperties {
         return Collections.emptyMap();
     }
 
-    Optional<String> getCommandValueByKey(String key);
+    default Optional<String> getCommandValueByKey(String key) {
+        return Optional.empty();
+    }
 
     Optional<Duration> getStartupTimeout();
 }

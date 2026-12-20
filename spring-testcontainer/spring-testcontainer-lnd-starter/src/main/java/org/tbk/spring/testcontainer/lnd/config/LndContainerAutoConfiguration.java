@@ -68,9 +68,7 @@ public class LndContainerAutoConfiguration {
                 .addAll(this.properties.getExposedPorts())
                 .build();
 
-        String dockerContainerName = String.format("%s-%s", dockerImageName.getUnversionedPart(),
-                        Integer.toHexString(System.identityHashCode(this)))
-                .replace("/", "-");
+        String dockerContainerName = MoreTestcontainers.buildContainerName(dockerImageName, this);
 
         return new LndContainer<>(dockerImageName)
                 .dependsOn(bitcoindContainer)
@@ -136,31 +134,20 @@ public class LndContainerAutoConfiguration {
                 .add("--bitcoin.defaultchanconfs=" + this.properties.getCommandValueByKey("bitcoin.defaultchanconfs").orElse("1"))
                 .build();
 
-        ImmutableList.Builder<String> commandsBuilder = ImmutableList.<String>builder()
+        List<String> predefinedCommands = ImmutableList.<String>builder()
                 .addAll(requiredCommands)
                 .addAll(optionalCommands)
                 .addAll(overridingDefaultsCommands)
-                .addAll(bitcoinCommands);
-
-        List<String> predefinedKeys = commandsBuilder.build().stream()
-                .map(LndConfigEntry::valueOf)
-                .flatMap(Optional::stream)
-                .map(LndConfigEntry::getName)
-                .toList();
-
-        List<String> userGivenCommands = this.properties.getCommands();
-        List<String> allowedUserGivenCommands = userGivenCommands.stream()
-                .map(LndConfigEntry::valueOf)
-                .flatMap(Optional::stream)
-                .filter(it -> !predefinedKeys.contains(it.getName()))
-                .map(LndConfigEntry::toCommandString)
-                .toList();
-
-        return commandsBuilder
-                .addAll(allowedUserGivenCommands)
+                .addAll(bitcoinCommands)
                 .build();
+
+        return MoreTestcontainers.appendUserCommands("--", predefinedCommands, this.properties.getCommands());
     }
 
+    /**
+     * @deprecated unused - will be removed in a future release
+     */
+    @Deprecated
     @Value
     @Builder
     public static class LndConfigEntry {

@@ -95,10 +95,8 @@ public final class SimpleElectrumDaemonContainerFactory {
     }
 
     private String dockerContainerName(ElectrumDaemonContainerConfig config) {
-        return String.format("%s-%s-%d", config.getDockerImageName().getUnversionedPart(),
-                        Integer.toHexString(System.identityHashCode(this)),
-                        containerNameIdCounter.getAndIncrement())
-                .replace("/", "-");
+        return "%s-%d".formatted(MoreTestcontainers.buildContainerName(config.getDockerImageName(), this),
+                containerNameIdCounter.getAndIncrement());
     }
 
     private void copyWalletsToContainerIfNecessary(ElectrumDaemonContainerConfig config,
