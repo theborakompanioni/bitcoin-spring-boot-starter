@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - example: key paths of the electrum shell example must be quoted, e.g. `--path "m/84'/1'/0'/0/0"`
 - upgrade: update consensusj from v0.6.5 to v0.7.0-beta3
 - upgrade: update bitcoinj from v0.16.2 to v0.17.1
+- testcontainer: remove deprecated constructors of `AbstractContainerProperties` without default image
+- testcontainer: remove `BitcoindConfigEntry`, `LndConfigEntry` and `ClnConfigEntry`
 
 ### Changed
 - build: compile with Java 25, artifacts remain compatible with Java 21
@@ -47,7 +49,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - upgrade: update bitcoin-kmp from v0.22.1 to v0.34.1
 - upgrade: update lightning-kmp from v1.9.0 to v1.14.0
 - upgrade: update spring-tor from v0.9.0 to v0.12.0
-- testcontainer: deprecate unused `BitcoindConfigEntry`, `LndConfigEntry` and `ClnConfigEntry`
 
 ### Added
 - feat: ability to provide own wait strategy for cln testcontainers

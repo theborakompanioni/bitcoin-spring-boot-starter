@@ -1,9 +1,6 @@
 package org.tbk.spring.testcontainer.cln.config;
 
 import com.google.common.collect.ImmutableList;
-import lombok.Builder;
-import lombok.NonNull;
-import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -24,7 +21,6 @@ import org.testcontainers.utility.DockerImageName;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.Optional;
 
 import static java.util.Objects.requireNonNull;
 
@@ -134,50 +130,4 @@ public class ClnContainerAutoConfiguration {
 
         return MoreTestcontainers.appendUserCommands("--", predefinedCommands, this.properties.getCommands());
     }
-
-    /**
-     * @deprecated unused - will be removed in a future release
-     */
-    @Deprecated
-    @Value
-    @Builder
-    public static class ClnConfigEntry {
-        public static Optional<ClnConfigEntry> valueOf(String command) {
-            String commandPrefix = "--";
-            return Optional.ofNullable(command)
-                    .filter(it -> it.startsWith(commandPrefix))
-                    .map(it -> it.split(commandPrefix, 2)[1])
-                    .map(it -> {
-                        boolean withoutValue = !it.contains("=");
-                        if (withoutValue) {
-                            return ClnConfigEntry.builder()
-                                    .name(it)
-                                    .build();
-                        }
-
-                        String[] parts = it.split("=", 2);
-
-                        return ClnConfigEntry.builder()
-                                .name(parts[0])
-                                .value(parts[1])
-                                .build();
-                    });
-        }
-
-        @NonNull
-        String name;
-
-        String value;
-
-        public Optional<String> getValue() {
-            return Optional.ofNullable(value);
-        }
-
-        public String toCommandString() {
-            return "--" + this.name + getValue()
-                    .map(it -> "=" + it)
-                    .orElse("");
-        }
-    }
-
 }

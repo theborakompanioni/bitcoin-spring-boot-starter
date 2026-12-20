@@ -44,24 +44,6 @@ public abstract class AbstractContainerProperties implements ContainerProperties
         this(defaultImage, Collections.emptyList());
     }
 
-    /**
-     * @apiNote Scheduled to be removed in v0.13.0
-     * @deprecated use {@link #AbstractContainerProperties(DockerImageName, List<String>)}
-     */
-    @Deprecated
-    protected AbstractContainerProperties(List<String> reservedCommands) {
-        this(null, reservedCommands, Collections.emptyMap());
-    }
-
-    /**
-     * @apiNote Scheduled to be removed in v0.13.0
-     * @deprecated use {@link #AbstractContainerProperties(DockerImageName, List<String>, Map<String, String>)}
-     */
-    @Deprecated
-    protected AbstractContainerProperties(List<String> reservedCommands, Map<String, String> defaultEnvironment) {
-        this(null, reservedCommands, defaultEnvironment);
-    }
-
     protected AbstractContainerProperties(@Nullable DockerImageName defaultImage, List<String> reservedCommands) {
         this(defaultImage, reservedCommands, Collections.emptyMap());
     }

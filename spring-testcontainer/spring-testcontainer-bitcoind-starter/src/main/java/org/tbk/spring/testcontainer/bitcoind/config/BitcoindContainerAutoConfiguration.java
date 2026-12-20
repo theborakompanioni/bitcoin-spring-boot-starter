@@ -1,9 +1,6 @@
 package org.tbk.spring.testcontainer.bitcoind.config;
 
 import com.google.common.collect.ImmutableList;
-import lombok.Builder;
-import lombok.NonNull;
-import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -15,7 +12,6 @@ import org.tbk.spring.testcontainer.core.MoreTestcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 import java.util.List;
-import java.util.Optional;
 
 import static com.google.common.base.Preconditions.checkState;
 import static java.util.Objects.requireNonNull;
@@ -127,51 +123,5 @@ public class BitcoindContainerAutoConfiguration {
                 .build();
 
         return MoreTestcontainers.appendUserCommands("-", predefinedCommands, this.properties.getCommands());
-    }
-
-
-    /**
-     * @deprecated unused - will be removed in a future release
-     */
-    @Deprecated
-    @Value
-    @Builder
-    public static class BitcoindConfigEntry {
-        public static Optional<BitcoindConfigEntry> valueOf(String command) {
-            String commandPrefix = "-";
-            return Optional.ofNullable(command)
-                    .filter(it -> it.startsWith(commandPrefix))
-                    .map(it -> it.split(commandPrefix, 2)[1])
-                    .map(it -> {
-                        boolean withoutValue = !it.contains("=");
-                        if (withoutValue) {
-                            return BitcoindConfigEntry.builder()
-                                    .name(it)
-                                    .build();
-                        }
-
-                        String[] parts = it.split("=", 2);
-
-                        return BitcoindConfigEntry.builder()
-                                .name(parts[0])
-                                .value(parts[1])
-                                .build();
-                    });
-        }
-
-        @NonNull
-        String name;
-
-        String value;
-
-        public Optional<String> getValue() {
-            return Optional.ofNullable(value);
-        }
-
-        public String toCommandString() {
-            return "-" + this.name + getValue()
-                    .map(it -> "=" + it)
-                    .orElse("");
-        }
     }
 }
