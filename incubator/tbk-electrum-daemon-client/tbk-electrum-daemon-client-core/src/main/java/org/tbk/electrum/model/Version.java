@@ -1,11 +1,22 @@
 package org.tbk.electrum.model;
 
+import lombok.*;
+
 import java.util.Optional;
 
-public interface Version {
+@Value
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+public class Version {
+    public static Version from(String version) {
+        return new Version(version, SemanticVersion.tryParse(version).orElse(null));
+    }
 
-    String getVersion();
+    @NonNull
+    String version;
 
-    Optional<SemanticVersion> getSemanticVersion();
+    SemanticVersion semanticVersion;
 
+    public Optional<SemanticVersion> getSemanticVersion() {
+        return Optional.ofNullable(this.semanticVersion);
+    }
 }

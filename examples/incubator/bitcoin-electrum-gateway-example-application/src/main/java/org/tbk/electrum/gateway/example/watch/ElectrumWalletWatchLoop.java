@@ -11,9 +11,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.tbk.electrum.ElectrumClient;
 import org.tbk.electrum.common.ListAddressParams;
 import org.tbk.electrum.common.WalletParams;
-import org.tbk.electrum.rpc.command.ChangeGapLimitParams;
-import org.tbk.electrum.rpc.command.IsSynchronizedParams;
-import org.tbk.electrum.rpc.command.LoadWalletParams;
 
 import javax.annotation.Nullable;
 import java.time.LocalDateTime;
@@ -70,24 +67,16 @@ public class ElectrumWalletWatchLoop extends AbstractScheduledService {
 
     @Override
     protected void startUp() throws InterruptedException {
-        this.client.loadWallet(LoadWalletParams.builder()
-                .walletPath(walletParams.getWalletPath())
-                .password(walletParams.getPassword().orElse(null))
-                .build());
+        this.client.loadWallet(walletParams.getWalletPath(), walletParams.getPassword().orElse(null));
 
-        this.options.getGapLimit().ifPresent(it -> client.changeGapLimit(ChangeGapLimitParams.builder()
-                .walletPath(walletParams.getWalletPath())
-                .gaplimit(it)
-                .build()));
+        this.options.getGapLimit().ifPresent(it -> client.changeGapLimit(it, walletParams.getWalletPath()));
 
         while (!this.client.getInfo().isConnected()) {
             log.info("waiting till daemon is connected ({})", walletParams.getWalletPath());
             Thread.sleep(1000L);
         }
 
-        while (!this.client.isWalletSynchronized(IsSynchronizedParams.builder()
-                .walletPath(walletParams.getWalletPath())
-                .build())) {
+        while (!this.client.isWalletSynchronized(walletParams.getWalletPath())) {
             log.info("waiting till wallet is synchronized ({})", walletParams.getWalletPath());
             Thread.sleep(1000L);
         }

@@ -1,11 +1,43 @@
 package org.tbk.electrum.model;
 
+import lombok.Builder;
+import lombok.NonNull;
+import lombok.Value;
+
+import java.util.List;
 import java.util.Optional;
 
-public interface AddressWithBalance {
-    String getAddress();
+@Value
+@Builder
+public class AddressWithBalance {
+    public static AddressWithBalance from(List<String> values) {
+        if (values.size() < 2) {
+            throw new IllegalArgumentException("'values' must contain at least two entries");
+        }
+        return AddressWithBalance.builder()
+                .address(values.get(0))
+                .balance(TxoValue.ofBtc(values.get(1)))
+                .label(values.size() < 3 ? null : toLabel(values.get(2))
+                        .orElse(null))
+                .build();
+    }
 
-    TxoValue getBalance();
+    private static Optional<String> toLabel(String value) {
+        return Optional.ofNullable(value)
+                .filter(it -> !"''".equals(it))
+                .map(it -> !it.startsWith("'") ? it : it.substring(1, it.length() - 1))
+                .map(it -> !it.endsWith("'") ? it : it.substring(0, it.length() - 2));
+    }
 
-    Optional<String> getLabel();
+    @NonNull
+    String address;
+
+    @NonNull
+    TxoValue balance;
+
+    String label;
+
+    public Optional<String> getLabel() {
+        return Optional.ofNullable(label);
+    }
 }

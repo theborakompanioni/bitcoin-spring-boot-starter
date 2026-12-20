@@ -9,7 +9,6 @@ import org.tbk.bitcoin.regtest.scenario.RegtestAction;
 import org.tbk.electrum.bitcoinj.BitcoinjElectrumClient;
 import org.tbk.electrum.bitcoinj.model.BitcoinjBalance;
 import org.tbk.electrum.common.WalletParams;
-import org.tbk.electrum.rpc.command.GetBalanceParams;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -69,9 +68,7 @@ public final class AwaitSpendableBalanceAction implements RegtestAction<Coin> {
             Coin coin = Flux.interval(this.checkInterval)
                     .doOnNext(it -> log.trace("Waiting balance of {} by electrum.. ({} attempt)",
                             this.expectedAmount.toFriendlyString(), it))
-                    .map(it -> this.client.getBalance(GetBalanceParams.builder()
-                            .walletPath(wallet.getWalletPath())
-                            .build()))
+                    .map(it -> this.client.getBalance(wallet.getWalletPath()))
                     .doOnNext(balance -> {
                         log.trace("Balance: {} total", balance.getTotal().toFriendlyString());
                         log.trace("         {} confirmed", balance.getConfirmed().toFriendlyString());

@@ -15,8 +15,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
-import org.tbk.electrum.bitcoinj.common.GetPubkeysParams;
-import org.tbk.electrum.bitcoinj.common.IsMineParams;
 import org.tbk.electrum.bitcoinj.model.BitcoinjBalance;
 import org.tbk.electrum.bitcoinj.model.BitcoinjUtxos;
 import org.tbk.electrum.common.ListAddressParams;
@@ -27,9 +25,7 @@ import reactor.core.publisher.Flux;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
@@ -97,11 +93,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
         List<ListWalletEntry> wallets = sut.delegate().listOpenWallets();
 
         if (wallets.isEmpty()) {
-            Boolean success = sut.delegate().loadWallet(LoadWalletParams.builder()
-                    .walletPath(defaultWalletParams.getWalletPath())
-                    .password(defaultWalletParams.getPassword().orElse(null))
-                    .build());
-            assertThat(success, is(true));
+            sut.delegate().loadWallet(defaultWalletParams.getWalletPath(), defaultWalletParams.getPassword().orElse(null));
 
             wallets = sut.delegate().listOpenWallets();
         }
@@ -119,9 +111,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
     void testWalletSynchronized() {
         // wallet might need some time to be synchronized as some addresses beyond the gap limit are created in other methods
         Boolean walletSynchronized = Flux.interval(Duration.ofMillis(100))
-                .map(it -> sut.delegate().isWalletSynchronized(IsSynchronizedParams.builder()
-                        .walletPath(defaultWalletParams.getWalletPath())
-                        .build()))
+                .map(it -> sut.delegate().isWalletSynchronized(defaultWalletParams.getWalletPath()))
                 .filter(it -> it)
                 .blockFirst(Duration.ofSeconds(10));
 
@@ -130,25 +120,16 @@ class SimpleBitcoinjElectrumClientContainerTest {
 
     @Test
     void testOwnerOfAddress() {
-        Boolean ownerOfAddress = sut.isOwnerOfAddress(IsMineParams.builder()
-                .address(firstAddress)
-                .walletPath(defaultWalletParams.getWalletPath())
-                .build());
+        Boolean ownerOfAddress = sut.isOwnerOfAddress(firstAddress, defaultWalletParams.getWalletPath());
         assertThat("address is controlled by wallet", ownerOfAddress, is(true));
 
-        Boolean ownerOfAddress2 = sut.isOwnerOfAddress(IsMineParams.builder()
-                .address(addressNotControlledByWallet)
-                .walletPath(defaultWalletParams.getWalletPath())
-                .build());
+        Boolean ownerOfAddress2 = sut.isOwnerOfAddress(addressNotControlledByWallet, defaultWalletParams.getWalletPath());
         assertThat("address is not controlled by wallet", ownerOfAddress2, is(false));
     }
 
     @Test
     void testGetPublicKeys() {
-        List<ECKey> publicKeys = sut.getPublicKeys(GetPubkeysParams.builder()
-                .address(firstAddress)
-                .walletPath(defaultWalletParams.getWalletPath())
-                .build());
+        List<ECKey> publicKeys = sut.getPublicKeys(firstAddress, defaultWalletParams.getWalletPath());
 
         ECKey firstPublicKey = publicKeys.stream().findFirst()
                 .orElseThrow(IllegalStateException::new);
@@ -169,7 +150,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
 
     @Test
     void testGetUnusedAddress() {
-        Address unusedAddress = sut.getUnusedAddress().orElseThrow();
+        Address unusedAddress = sut.getUnusedAddress(null).orElseThrow();
 
         assertThat(unusedAddress, is(notNullValue()));
         assertThat(unusedAddress.getOutputScriptType(), is(ScriptType.P2WPKH));
@@ -177,9 +158,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
 
     @Test
     void testCreateNewAddress() {
-        Address newAddress = sut.createNewAddress(CreateNewAddressParams.builder()
-                .walletPath(defaultWalletParams.getWalletPath())
-                .build());
+        Address newAddress = sut.createNewAddress(defaultWalletParams.getWalletPath());
 
         assertThat(newAddress, is(notNullValue()));
         assertThat(newAddress.getOutputScriptType(), is(ScriptType.P2WPKH));
@@ -187,9 +166,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
 
     @Test
     void testGetAddressBalance() {
-        Address newAddress = sut.createNewAddress(CreateNewAddressParams.builder()
-                .walletPath(defaultWalletParams.getWalletPath())
-                .build());
+        Address newAddress = sut.createNewAddress(defaultWalletParams.getWalletPath());
         BitcoinjBalance addressBalance = sut.getAddressBalance(newAddress);
 
         assertThat(addressBalance, is(notNullValue()));
@@ -202,9 +179,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
 
     @Test
     void testGetBalance() {
-        BitcoinjBalance balance = sut.getBalance(GetBalanceParams.builder()
-                .walletPath(defaultWalletParams.getWalletPath())
-                .build());
+        BitcoinjBalance balance = sut.getBalance(defaultWalletParams.getWalletPath());
 
         assertThat(balance, is(notNullValue()));
         assertThat(balance.getTotal(), is(notNullValue()));
@@ -216,9 +191,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
 
     @Test
     void testGetUtxosByAddress() {
-        Address newAddress = sut.createNewAddress(CreateNewAddressParams.builder()
-                .walletPath(defaultWalletParams.getWalletPath())
-                .build());
+        Address newAddress = sut.createNewAddress(defaultWalletParams.getWalletPath());
         BitcoinjUtxos addressUnspent = sut.getUtxosByAddress(newAddress);
 
         assertThat(addressUnspent, is(notNullValue()));

@@ -14,12 +14,10 @@ import org.tbk.bitcoin.regtest.scenario.BitcoinRegtestActions;
 import org.tbk.electrum.bitcoinj.BitcoinjElectrumClient;
 import org.tbk.electrum.common.WalletParams;
 import org.tbk.electrum.model.OnchainHistory;
-import org.tbk.electrum.model.SimpleTxoValue;
+import org.tbk.electrum.model.TxoValue;
 import org.tbk.electrum.rpc.command.AddRequestParams;
 import org.tbk.electrum.rpc.command.CreateParams;
-import org.tbk.electrum.rpc.command.GetBalanceParams;
 import org.tbk.electrum.rpc.command.GetInfoResponse;
-import org.tbk.electrum.rpc.command.LoadWalletParams;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.util.retry.Retry;
@@ -56,12 +54,7 @@ public class SimpleElectrumRegtestFaucet implements ElectrumRegtestFaucet {
     }
 
     private void createWalletIfNecessaryOrThrow() {
-        LoadWalletParams loadWalletParams = LoadWalletParams.builder()
-                .walletPath(walletParams.getWalletPath())
-                .password(walletParams.getPassword().orElse(null))
-                .build();
-
-        boolean walletAlreadyLoaded = tryLoadWallet(loadWalletParams);
+        boolean walletAlreadyLoaded = tryLoadWallet();
         if (!walletAlreadyLoaded) {
             this.electrumClient.delegate().createWallet(CreateParams.builder()
                     .walletPath(walletParams.getWalletPath())
@@ -69,16 +62,17 @@ public class SimpleElectrumRegtestFaucet implements ElectrumRegtestFaucet {
                     .passphrase("faucet")
                     .encryptFile(walletParams.getPassword().isPresent())
                     .build());
-            boolean walletLoadedAfterCreation = tryLoadWallet(loadWalletParams);
+            boolean walletLoadedAfterCreation = tryLoadWallet();
             if (!walletLoadedAfterCreation) {
-                throw new IllegalStateException("Cannot load faucet wallet '%s'".formatted(loadWalletParams.getWalletPath()));
+                throw new IllegalStateException("Cannot load faucet wallet '%s'".formatted(walletParams.getWalletPath()));
             }
         }
     }
 
-    private boolean tryLoadWallet(LoadWalletParams params) {
+    private boolean tryLoadWallet() {
         try {
-            return this.electrumClient.delegate().loadWallet(params);
+            this.electrumClient.delegate().loadWallet(walletParams.getWalletPath(), walletParams.getPassword().orElse(null));
+            return true;
         } catch (Exception e) {
             log.trace("Exception while trying to load wallet: {}", e.getMessage());
             return false;
@@ -95,7 +89,7 @@ public class SimpleElectrumRegtestFaucet implements ElectrumRegtestFaucet {
 
         Mono<Address> rewardAddress = Mono.fromCallable(() -> electrumClient.delegate().addRequest(AddRequestParams.builder()
                         .walletPath(walletParams.getWalletPath())
-                        .amount(SimpleTxoValue.zero())
+                        .amount(TxoValue.zero())
                         .expiry(Duration.ZERO)
                         .build()))
                 .map(it -> Address.fromString(RegTestParams.get(), it.getAddress()))
@@ -114,24 +108,21 @@ public class SimpleElectrumRegtestFaucet implements ElectrumRegtestFaucet {
                                 .then(Mono.fromCallable(() -> awaitBlockchainHeightAbove(heightBeforeMining))))
                         .thenReturn(address));
 
-        GetBalanceParams balanceParams = GetBalanceParams.builder()
-                .walletPath(walletParams.getWalletPath())
-                .build();
 
         return Mono.defer(() -> Mono.from(electrumRegtestActions.awaitWalletSynchronized(walletParams, Duration.ofSeconds(30))))
-                .map(it -> electrumClient.getBalance(balanceParams))
+                .map(it -> electrumClient.getBalance(walletParams.getWalletPath()))
                 .filter(balance -> balance.getTotalOnChain().isPositive())
                 .switchIfEmpty(Mono.defer(() -> Mono.just(1))
                         .doOnNext(it -> log.debug("Faucet is empty, initialize by funding with coinbase reward."))
                         .then(mineBlocksAndAwaitBlockchainHeightIncrease.apply(101))
                         .flatMap(it -> Mono.from(electrumRegtestActions.awaitWalletSynchronized(walletParams, Duration.ofSeconds(30))))
-                        .map(it -> electrumClient.getBalance(balanceParams)))
+                        .map(it -> electrumClient.getBalance(walletParams.getWalletPath())))
                 .filter(balance -> !balance.getConfirmed().isLessThan(neededAmount))
                 .switchIfEmpty(Mono.defer(() -> Mono.just(1))
                         .doOnNext(it -> log.debug("Faucet has funds but needs more blocks for them to be confirmed."))
                         .then(mineBlocksAndAwaitBlockchainHeightIncrease.apply(1))
                         .flatMap(it -> Mono.from(electrumRegtestActions.awaitWalletSynchronized(walletParams, Duration.ofSeconds(30))))
-                        .map(it -> electrumClient.getBalance(balanceParams)))
+                        .map(it -> electrumClient.getBalance(walletParams.getWalletPath())))
                 .repeat()
                 .takeWhile(balance -> {
                     boolean hasEnoughFunds = !balance.getConfirmed().isLessThan(neededAmount);

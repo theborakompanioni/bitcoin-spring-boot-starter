@@ -23,7 +23,6 @@ import org.tbk.bitcoin.regtest.mining.RegtestMiner;
 import org.tbk.bitcoin.regtest.mining.RegtestMinerImpl;
 import org.tbk.bitcoin.regtest.scenario.BitcoinRegtestActions;
 import org.tbk.electrum.bitcoinj.BitcoinjElectrumClient;
-import org.tbk.electrum.rpc.command.CreateNewAddressParams;
 import org.tbk.electrum.rpc.command.ListWalletEntry;
 import org.tbk.spring.testcontainer.electrumd.ElectrumDaemonContainer;
 import org.tbk.spring.testcontainer.electrumx.ElectrumxContainer;
@@ -122,12 +121,8 @@ class ElectrumRegtestScenarioTest {
                 .walletPath(listWalletEntry.getPath())
                 .build();
 
-        Address address1 = electrumClient.createNewAddress(CreateNewAddressParams.builder()
-                        .walletPath(defaultWalletParams.getWalletPath())
-                .build());
-        Address address2 = electrumClient.createNewAddress(CreateNewAddressParams.builder()
-                .walletPath(defaultWalletParams.getWalletPath())
-                .build());
+        Address address1 = electrumClient.createNewAddress(defaultWalletParams.getWalletPath());
+        Address address2 = electrumClient.createNewAddress(defaultWalletParams.getWalletPath());
 
         Coin balanceOnAddress2Before = this.electrumClient.getAddressBalance(address2).getTotal();
         assertThat(balanceOnAddress2Before, is(Coin.ZERO));

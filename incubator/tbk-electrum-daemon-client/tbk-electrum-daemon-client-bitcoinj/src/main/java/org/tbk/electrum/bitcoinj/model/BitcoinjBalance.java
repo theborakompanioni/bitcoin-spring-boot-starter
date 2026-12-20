@@ -1,21 +1,41 @@
 package org.tbk.electrum.bitcoinj.model;
 
+import lombok.Builder;
+import lombok.NonNull;
+import lombok.Value;
 import org.bitcoinj.base.Coin;
+import org.tbk.electrum.model.Balance;
 
-public interface BitcoinjBalance {
-    Coin getConfirmed();
+@Value
+@Builder
+public class BitcoinjBalance {
 
-    Coin getUnconfirmed();
+    public static BitcoinjBalance from(Balance balance) {
+        return BitcoinjBalance.builder()
+                .confirmed(Coin.valueOf(balance.getConfirmed().getValue()))
+                .unconfirmed(Coin.valueOf(balance.getUnconfirmed().getValue()))
+                .unmatured(Coin.valueOf(balance.getUnmatured().getValue()))
+                .total(Coin.valueOf(balance.getTotal().getValue()))
+                .spendable(Coin.valueOf(balance.getSpendable().getValue()))
+                .build();
+    }
 
-    Coin getUnmatured();
+    @NonNull
+    Coin confirmed;
 
-    Coin getTotal();
+    @NonNull
+    Coin unconfirmed;
 
-    Coin getSpendable();
+    @NonNull
+    Coin unmatured;
 
-    default Coin getTotalOnChain() {
-        return getConfirmed()
-                .plus(getUnconfirmed())
-                .plus(getUnmatured());
+    @NonNull
+    Coin total;
+
+    @NonNull
+    Coin spendable;
+
+    public Coin getTotalOnChain() {
+        return confirmed.plus(unconfirmed).plus(unmatured);
     }
 }

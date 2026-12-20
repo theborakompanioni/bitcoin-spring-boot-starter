@@ -6,7 +6,6 @@ import org.tbk.electrum.model.Wallet;
 import org.tbk.electrum.rpc.ElectrumDaemonRpcService;
 import org.tbk.electrum.rpc.command.CreateParams;
 import org.tbk.electrum.rpc.command.CreateResponse;
-import org.tbk.electrum.rpc.command.GetTransactionParams;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
@@ -50,7 +49,7 @@ class ElectrumClientImplTest {
         when(rpc.gettransaction("txid", "wallet")).thenReturn("0200000001");
 
         ElectrumClientImpl sut = new ElectrumClientImpl(rpc);
-        RawTx rawTx = sut.getRawTransaction(GetTransactionParams.builder().txid("txid").walletPath("wallet").build());
+        RawTx rawTx = sut.getRawTransaction("txid", "wallet");
 
         assertThat(rawTx.getHex(), is("0200000001"));
         assertThat(rawTx.isUnsigned(), is(false));
@@ -63,7 +62,7 @@ class ElectrumClientImplTest {
         when(rpc.gettransaction("txid", null)).thenReturn("cHNidP8=");
 
         ElectrumClientImpl sut = new ElectrumClientImpl(rpc);
-        RawTx rawTx = sut.getRawTransaction(GetTransactionParams.builder().txid("txid").build());
+        RawTx rawTx = sut.getRawTransaction("txid", null);
 
         assertThat(rawTx.getHex(), is("70736274ff"));
         assertThat(rawTx.isUnsigned(), is(true));

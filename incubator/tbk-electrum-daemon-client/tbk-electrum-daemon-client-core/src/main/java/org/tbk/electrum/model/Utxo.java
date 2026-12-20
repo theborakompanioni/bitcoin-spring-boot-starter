@@ -1,16 +1,51 @@
 package org.tbk.electrum.model;
 
+import lombok.Builder;
+import lombok.NonNull;
+import lombok.Value;
+import org.tbk.electrum.rpc.command.AddressUnspentResponse;
+import org.tbk.electrum.rpc.command.ListUnspentResponse;
+
+import javax.annotation.Nullable;
 import java.util.Optional;
 
-public interface Utxo {
+@Value
+@Builder
+public class Utxo {
+    public static Utxo from(String address, AddressUnspentResponse.AddressUnspentEntry val) {
+        return Utxo.builder()
+                .height(val.getHeight())
+                .txHash(val.getTxHash())
+                .txPos(val.getTxPos())
+                .value(TxoValue.of(val.getValue()))
+                .address(address)
+                .build();
+    }
 
-    String getTxHash();
+    public static Utxo from(ListUnspentResponse.ListUnspentEntry val) {
+        return Utxo.builder()
+                .height(val.getHeight())
+                .txHash(val.getPrevoutHash())
+                .txPos(val.getPrevoutN())
+                .value(TxoValue.ofBtc(val.getValue()))
+                .address(val.getAddress())
+                .build();
+    }
 
-    int getTxPos();
+    long height;
 
-    long getHeight();
+    @NonNull
+    String txHash;
 
-    TxoValue getValue();
+    int txPos;
 
-    Optional<String> getAddress();
+    @NonNull
+    TxoValue value;
+
+    @Nullable
+    String address;
+
+    public Optional<String> getAddress() {
+        return Optional.ofNullable(address);
+    }
 }

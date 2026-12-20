@@ -9,9 +9,7 @@ import org.tbk.electrum.common.WalletParams;
 import org.tbk.electrum.model.Balance;
 import org.tbk.electrum.model.OnchainHistory;
 import org.tbk.electrum.model.TxoValue;
-import org.tbk.electrum.rpc.command.GetBalanceParams;
 import org.tbk.electrum.rpc.command.GetInfoResponse;
-import org.tbk.electrum.rpc.command.IsSynchronizedParams;
 import org.tbk.electrum.rpc.command.OnchainHistoryParams;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
@@ -43,9 +41,7 @@ public final class ElectrumdStatusLogging {
                                  WalletParams walletParams) {
         try {
             GetInfoResponse info = electrumClient.getInfo();
-            Boolean walletSynchronized = electrumClient.isWalletSynchronized(IsSynchronizedParams.builder()
-                    .walletPath(walletParams.getWalletPath())
-                    .build());
+            Boolean walletSynchronized = electrumClient.isWalletSynchronized(walletParams.getWalletPath());
 
             log.info("============================");
             log.info("Electrum Daemon ({}) Status", info.getVersion());
@@ -60,9 +56,7 @@ public final class ElectrumdStatusLogging {
 
                 log.info("Transactions: {}", history.getTransactions().size());
 
-                Balance balance = electrumClient.getBalance(GetBalanceParams.builder()
-                        .walletPath(walletParams.getWalletPath())
-                        .build());
+                Balance balance = electrumClient.getBalance(walletParams.getWalletPath());
 
                 log.info("Balance: {} total", friendlyBtcString(balance.getTotal()));
                 log.info("         {} confirmed", friendlyBtcString(balance.getConfirmed()));

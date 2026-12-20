@@ -9,7 +9,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.tbk.electrum.ElectrumClient;
 import org.tbk.electrum.ElectrumClientFactory;
-import org.tbk.electrum.ElectrumClientFactoryImpl;
 
 import java.net.URI;
 
@@ -39,7 +38,7 @@ public class ElectrumDaemonJsonrpcClientAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     ElectrumClientFactory electrumClientFactory() {
-        return new ElectrumClientFactoryImpl();
+        return new ElectrumClientFactory();
     }
 
     @Bean

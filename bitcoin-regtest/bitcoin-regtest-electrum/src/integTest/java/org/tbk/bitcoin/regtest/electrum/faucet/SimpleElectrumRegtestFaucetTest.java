@@ -22,19 +22,14 @@ import org.tbk.electrum.bitcoinj.model.BitcoinjBalance;
 import org.tbk.electrum.common.WalletParams;
 import org.tbk.electrum.model.Utxo;
 import org.tbk.electrum.model.Utxos;
-import org.tbk.electrum.rpc.command.CreateNewAddressParams;
-import org.tbk.electrum.rpc.command.ListUnspentParams;
 import org.tbk.spring.testcontainer.electrumd.ElectrumDaemonContainer;
 import org.tbk.spring.testcontainer.electrumx.ElectrumxContainer;
 import org.tbk.spring.testcontainer.test.MoreTestcontainerTestUtil;
 import reactor.core.publisher.Flux;
-import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
 import java.time.Duration;
-import java.util.concurrent.TimeUnit;
 
-import static java.util.Objects.requireNonNull;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
 
@@ -120,9 +115,7 @@ class SimpleElectrumRegtestFaucetTest {
     @Order(10)
     void itShouldValidateMinAmount() {
         IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class, () -> {
-            sut.requestBitcoin(() -> electrumClient.createNewAddress(CreateNewAddressParams.builder()
-                            .walletPath(defaultWalletParams.getWalletPath())
-                            .build()), Coin.ofSat(1_000).minus(Coin.SATOSHI))
+            sut.requestBitcoin(() -> electrumClient.createNewAddress(defaultWalletParams.getWalletPath()), Coin.ofSat(1_000).minus(Coin.SATOSHI))
                     .block(Duration.ofSeconds(30));
         });
 
@@ -133,9 +126,7 @@ class SimpleElectrumRegtestFaucetTest {
     @Order(20)
     void itShouldValidateMaxAmount() {
         IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class, () -> {
-            sut.requestBitcoin(() -> electrumClient.createNewAddress(CreateNewAddressParams.builder()
-                            .walletPath(defaultWalletParams.getWalletPath())
-                            .build()), Coin.ofBtc(BigDecimal.valueOf(100)).plus(Coin.SATOSHI))
+            sut.requestBitcoin(() -> electrumClient.createNewAddress(defaultWalletParams.getWalletPath()), Coin.ofBtc(BigDecimal.valueOf(100)).plus(Coin.SATOSHI))
                     .block(Duration.ofSeconds(30));
         });
 
@@ -147,16 +138,12 @@ class SimpleElectrumRegtestFaucetTest {
     void itShouldSendRequestedBitcoinToAddress() {
         Stopwatch sw = Stopwatch.createStarted();
 
-        Address destinationAddress1 = electrumClient.createNewAddress(CreateNewAddressParams.builder()
-                .walletPath(defaultWalletParams.getWalletPath())
-                .build());
+        Address destinationAddress1 = electrumClient.createNewAddress(defaultWalletParams.getWalletPath());
 
         BitcoinjBalance balanceOnDestinationAddress1Before = this.electrumClient.getAddressBalance(destinationAddress1);
         assertThat("balance of address is zero before test", balanceOnDestinationAddress1Before.getTotal(), is(Coin.ZERO));
 
-        Utxos utxosBefore = this.electrumClient.delegate().getUtxos(ListUnspentParams.builder()
-                .walletPath(defaultWalletParams.getWalletPath())
-                .build());
+        Utxos utxosBefore = this.electrumClient.delegate().getUtxos(defaultWalletParams.getWalletPath());
         assertThat("wallet has no utxos before test", utxosBefore.getUtxos(), hasSize(0));
 
         Coin requestedAmount = Coin.FIFTY_COINS.plus(Coin.SATOSHI);
@@ -169,9 +156,7 @@ class SimpleElectrumRegtestFaucetTest {
         assertThat("address has received expected amount of coins", balanceOnDestinationAddressAfter.getTotal(), is(requestedAmount));
 
         Utxo utxo = Flux.interval(Duration.ofMillis(100))
-                .map(it -> this.electrumClient.delegate().getUtxos(ListUnspentParams.builder()
-                        .walletPath(defaultWalletParams.getWalletPath())
-                        .build()))
+                .map(it -> this.electrumClient.delegate().getUtxos(defaultWalletParams.getWalletPath()))
                 .flatMap(it -> Flux.fromIterable(it.getUtxos()))
                 .filter(it -> it.getAddress().orElse("").equals(destinationAddress1.toString()))
                 .blockFirst(Duration.ofSeconds(30));
@@ -183,9 +168,7 @@ class SimpleElectrumRegtestFaucetTest {
     void itShouldSendRequestedBitcoinToMultipleAddresses() {
         Stopwatch sw = Stopwatch.createStarted();
 
-        Address destinationAddress = electrumClient.createNewAddress(CreateNewAddressParams.builder()
-                .walletPath(defaultWalletParams.getWalletPath())
-                .build());
+        Address destinationAddress = electrumClient.createNewAddress(defaultWalletParams.getWalletPath());
 
         BitcoinjBalance balanceOnDestinationAddress1Before = this.electrumClient.getAddressBalance(destinationAddress);
         assertThat(balanceOnDestinationAddress1Before.getTotal(), is(Coin.ZERO));

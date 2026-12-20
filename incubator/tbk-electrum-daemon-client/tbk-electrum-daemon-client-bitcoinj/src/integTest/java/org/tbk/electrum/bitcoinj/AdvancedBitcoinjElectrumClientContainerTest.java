@@ -8,7 +8,6 @@ import org.bitcoinj.base.Sha256Hash;
 import org.bitcoinj.core.Transaction;
 import org.bitcoinj.core.TransactionOutput;
 import org.bitcoinj.params.RegTestParams;
-import org.consensusj.bitcoin.jsonrpc.BitcoinClient;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -22,15 +21,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 import org.tbk.bitcoin.regtest.electrum.scenario.ElectrumRegtestActions;
-import org.tbk.bitcoin.regtest.mining.RegtestMiner;
-import org.tbk.bitcoin.regtest.mining.RegtestMinerImpl;
 import org.tbk.bitcoin.regtest.scenario.BitcoinRegtestActions;
-import org.tbk.electrum.bitcoinj.common.GetTransactionParams;
 import org.tbk.electrum.bitcoinj.model.BitcoinjUtxo;
 import org.tbk.electrum.bitcoinj.model.BitcoinjUtxos;
 import org.tbk.electrum.common.WalletParams;
-import org.tbk.electrum.rpc.command.CreateNewAddressParams;
-import org.tbk.electrum.rpc.command.IsSynchronizedParams;
 import reactor.core.publisher.Flux;
 
 import java.time.Duration;
@@ -87,9 +81,7 @@ class AdvancedBitcoinjElectrumClientContainerTest {
         // wallet might need some time to be synchronized as some addresses beyond
         // the gap limit are created in other test methods
         Boolean walletSynchronized = Flux.interval(Duration.ofMillis(100))
-                .map(it -> sut.delegate().isWalletSynchronized(IsSynchronizedParams.builder()
-                        .walletPath(defaultWalletParams.getWalletPath())
-                        .build()))
+                .map(it -> sut.delegate().isWalletSynchronized(defaultWalletParams.getWalletPath()))
                 .filter(it -> it)
                 .blockFirst(Duration.ofSeconds(10));
 
@@ -99,12 +91,8 @@ class AdvancedBitcoinjElectrumClientContainerTest {
     @Test
     void itShouldHaveFluentSyntaxToSendBalance() {
         Stopwatch sw = Stopwatch.createStarted();
-        Address address1 = sut.createNewAddress(CreateNewAddressParams.builder()
-                .walletPath(defaultWalletParams.getWalletPath())
-                .build());
-        Address address2 = sut.createNewAddress(CreateNewAddressParams.builder()
-                .walletPath(defaultWalletParams.getWalletPath())
-                .build());
+        Address address1 = sut.createNewAddress(defaultWalletParams.getWalletPath());
+        Address address2 = sut.createNewAddress(defaultWalletParams.getWalletPath());
 
         Coin balanceOnAddress2Before = this.sut.getAddressBalance(address2).getTotal();
         assertThat(balanceOnAddress2Before, is(Coin.ZERO));
@@ -144,10 +132,7 @@ class AdvancedBitcoinjElectrumClientContainerTest {
         Flux.from(bitcoinRegtestActions.mineBlocks(21)).blockFirst(Duration.ofSeconds(90));
         Flux.from(electrumRegtestActions.awaitTransaction(defaultWalletParams, firstSentTxHash.get(), 21));
 
-        Transaction transaction = this.sut.getTransaction(GetTransactionParams.builder()
-                .txid(firstSentTxHash.get())
-                .walletPath(defaultWalletParams.getWalletPath())
-                .build());
+        Transaction transaction = this.sut.getTransaction(firstSentTxHash.get(), defaultWalletParams.getWalletPath());
         TransactionOutput output = transaction.getOutput(firstUtxo.getTxPos());
         assertThat(output.getValue(), is(Coin.valueOf(1337)));
 

@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - electrum: moved electrum RPC related code to distinct package
 - electrum: compatibility wit electrum v4.6.0
 - electrum: upgrade electrum testcontainer from v3.3.8 to v4.8.4
+- electrum: `ElectrumClientFactory` and `BitcoinjElectrumClient` are classes - their `*Impl` classes are removed
+- electrum: `Simple*` model classes are merged into their interfaces, e.g. `SimpleTxoValue.of(..)` is now `TxoValue.of(..)`
+- electrum: client methods take simple values like `walletPath` as arguments - the corresponding `*Params` classes are removed
+- electrum: deprecated client methods without wallet path are removed - pass `null` for the default wallet
+- electrum: `loadWallet` and `unlockWallet` return `void`, other client methods return `boolean` instead of `Boolean`
+- electrum: `ConfigKeyEnum` is renamed to `ConfigKey`, `BtcTxoValues` is replaced by `TxoValue.ofBtc(..)` and `TxoValue#toBtc()`
+- electrum: `SatPerVbyte` is removed - `Feerate#getSatPerVbyte()` returns the value directly
 - upgrade: update bitcoin testcontainer from v27 to v30 (no legacy wallets)
 - testcontainer: bitcoind container no longer passes `-upnp` (removed in Bitcoin Core v29)
 - upgrade: update cln testcontainer from v24.11.1 to v25.12

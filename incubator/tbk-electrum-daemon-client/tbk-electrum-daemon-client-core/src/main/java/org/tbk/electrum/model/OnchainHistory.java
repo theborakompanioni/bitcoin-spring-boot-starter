@@ -1,108 +1,157 @@
 package org.tbk.electrum.model;
 
+import lombok.Builder;
+import lombok.NonNull;
+import lombok.Singular;
+import lombok.Value;
+import org.tbk.electrum.rpc.command.OnchainHistoryResponse;
+
+import javax.annotation.Nullable;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
-public interface OnchainHistory {
+@Value
+@Builder
+public class OnchainHistory {
+    public static OnchainHistory from(List<OnchainHistoryResponse.HistoricTransaction> val) {
+        return OnchainHistory.builder()
+                .transactions(val.stream()
+                        .map(OnchainHistory.Transaction::from)
+                        .toList())
+                .build();
+    }
 
-    List<Transaction> getTransactions();
 
-    interface Transaction {
-        String getTxHash();
+    @Singular("addTransaction")
+    List<Transaction> transactions;
 
-        /**
-         * Positive value for incoming transaction.
-         * Negative value for outgoing transaction.
-         *
-         * @return the value of the transaction from the wallets points of view.
-         */
-        TxoValue getValue();
+    @Value
+    @Builder
+    public static class Transaction {
+        public static Transaction from(OnchainHistoryResponse.HistoricTransaction val) {
+            List<OnchainHistory.HistoryTxInput> inputsOrEmpty = Optional.ofNullable(val.getInputs())
+                    .map(inputs -> inputs.stream()
+                            .map(input -> OnchainHistory.HistoryTxInput.builder()
+                                    .txHash(input.getPrevoutHash())
+                                    .outputIndex(input.getPrevoutN())
+                                    .build())
+                            .toList())
+                    .orElseGet(Collections::emptyList);
+
+            List<OnchainHistory.HistoryTxOutput> outputsOrEmpty = Optional.ofNullable(val.getOutputs())
+                    .map(outputs -> outputs.stream()
+                            .map(output -> OnchainHistory.HistoryTxOutput.builder()
+                                    .value(TxoValue.of(output.getValueSat()))
+                                    .address(output.getAddress())
+                                    .build())
+                            .toList())
+                    .orElseGet(Collections::emptyList);
+
+            Instant timestampOrNull = Optional.ofNullable(val.getTimestamp())
+                    .map(Instant::ofEpochSecond)
+                    .orElse(null);
+
+            return OnchainHistory.Transaction.builder()
+                    .balance(TxoValue.ofBtc(val.getBalance()))
+                    .txHash(val.getTxId())
+                    .value(TxoValue.ofBtc(val.getValue()))
+                    .incoming(val.isIncoming())
+                    .confirmations(val.getConfirmations())
+                    .timestamp(timestampOrNull)
+                    .height(val.getHeight())
+                    .label(val.getLabel())
+                    .txPosInBlock(val.getTxPosInBlock())
+                    .inputs(inputsOrEmpty)
+                    .outputs(outputsOrEmpty)
+                    .build();
+        }
 
         /**
          * The wallet balance after the transaction takes effect.
          *
-         * <p>This can also be negative!
-         * If a UTXO is spent in the same block and electrum sees the outgoing before
-         * the incoming transaction first, then the returned `balance` of the wallet
-         * might - for a very short time - be below zero!
-         *
-         * <p>e.g.:
-         * 1. "SimpleHistory.SimpleTransaction(
-         * balance=SimpleTxoValue(value=-100000),
-         * value=SimpleTxoValue(value=-100000),
-         * txHash=3076c967128846e2782b8bd337f350e6aecbac98fbaac9df633e25c25fc42e01,
-         * height=Optional[583138],
-         * incoming=false,
-         * ...
-         * )"
-         * 2. "SimpleHistory.SimpleTransaction(
-         * balance=SimpleTxoValue(value=0),
-         * value=SimpleTxoValue(value=100000),
-         * txHash=f0bc9fc42b984d34b863f89cd0edb982851d2563764feddf74787a9c9e9235d9,
-         * height=Optional[583138],
-         * incoming=true, ...
-         * )"
-         *
-         * <p>NOTE: This seems to be reordered once electrum has fetched all timestamps.
-         * So, this should only happen, when electrum needs to do some syncing.
-         * After all transactions have timestamps this effect seems to go away.
-         *
-         * @return wallet balance after this transaction.
+         * <p>This can be negative for a short time while electrum is syncing:
+         * if an output is received and spent in the same block, electrum might
+         * see the outgoing transaction before the incoming one.
          */
-        TxoValue getBalance();
+        @NonNull
+        TxoValue balance;
 
         /**
-         * TODO: investigate why this is always zero on testnet..
-         * and sometimes on mainnet
+         * The value of the transaction from the wallets point of view:
+         * positive for incoming, negative for outgoing transactions.
          */
-        long getConfirmations();
+        @NonNull
+        TxoValue value;
 
-        boolean isIncoming();
+        @NonNull
+        String txHash;
+
+        long confirmations;
 
         /**
-         * Returns the timestamp when this transaction has been first seen on the network.
-         *
-         * <p>TODO: investigate why this returns null sometimes..
-         * (same with {@link #getTxPosInBlock()}
-         *
-         * <p>Electrum seems to return transactions even when it does not
-         * have the timestamp available - it will just return null.
-         * So the timestamp may be missing if the daemon is not fully up-to-date:
-         * Once electrum ran for a certain amount of time, timestamp
-         * seem to be available.
-         *
-         * @return a timestamp when the transaction has been broadcast
+         * When the transaction has been first seen on the network.
+         * Missing while electrum is not fully up-to-date.
          */
-        Optional<Instant> getTimestamp();
+        @Nullable
+        Instant timestamp;
 
-        Optional<Long> getHeight();
+        @Nullable
+        Long height;
 
-        /**
-         * TODO: investigate why this is always null on testnet..
-         * and sometimes on mainnet
-         */
-        Optional<Integer> getTxPosInBlock();
+        boolean incoming;
 
-        Optional<String> getLabel();
+        @Nullable
+        String label;
 
-        List<HistoryTxInput> getInputs();
+        @Nullable
+        Integer txPosInBlock;
 
-        List<HistoryTxOutput> getOutputs();
+        @Singular("addInput")
+        List<HistoryTxInput> inputs;
+
+        @Singular("addOutput")
+        List<HistoryTxOutput> outputs;
+
+        public Optional<Instant> getTimestamp() {
+            return Optional.ofNullable(timestamp);
+        }
+
+        public Optional<Integer> getTxPosInBlock() {
+            return Optional.ofNullable(txPosInBlock);
+        }
+
+        public Optional<Long> getHeight() {
+            return Optional.ofNullable(height);
+        }
+
+        public Optional<String> getLabel() {
+            return Optional.ofNullable(label);
+        }
     }
 
-    interface HistoryTxInput {
-        String getTxHash();
+    @Value
+    @Builder
+    public static class HistoryTxInput {
+        @NonNull
+        String txHash;
 
-        long getOutputIndex();
+        long outputIndex;
     }
 
-    interface HistoryTxOutput {
-        TxoValue getValue();
+    @Value
+    @Builder
+    public static class HistoryTxOutput {
 
-        /**
-         * Some electrum rpc responses can contain an address of an output.
-         */
-        Optional<String> getAddress();
+        @NonNull
+        TxoValue value;
+
+        @Nullable
+        String address;
+
+        public Optional<String> getAddress() {
+            return Optional.ofNullable(address);
+        }
     }
 }

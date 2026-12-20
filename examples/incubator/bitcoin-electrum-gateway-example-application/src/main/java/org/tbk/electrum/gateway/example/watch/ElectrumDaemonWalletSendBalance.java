@@ -12,7 +12,6 @@ import org.tbk.electrum.model.RawTx;
 import org.tbk.electrum.model.TxoValue;
 import org.tbk.electrum.rpc.command.OnchainCapitalGainsParams;
 import org.tbk.electrum.rpc.command.PaytoParams;
-import org.tbk.electrum.rpc.command.SignTransactionParams;
 
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
@@ -88,10 +87,7 @@ public class ElectrumDaemonWalletSendBalance implements Callable<Boolean> {
                 .password(walletParams.getPassword().orElse(null))
                 .build());
 
-        RawTx rawTx = client.signTransaction(SignTransactionParams.of(unsignedTransaction)
-                .walletPath(walletParams.getWalletPath())
-                .password(walletParams.getPassword().orElse(null))
-                .build());
+        RawTx rawTx = client.signTransaction(unsignedTransaction, walletParams.getWalletPath(), walletParams.getPassword().orElse(null));
 
         log.info("rawTx (signed): {}", rawTx);
 

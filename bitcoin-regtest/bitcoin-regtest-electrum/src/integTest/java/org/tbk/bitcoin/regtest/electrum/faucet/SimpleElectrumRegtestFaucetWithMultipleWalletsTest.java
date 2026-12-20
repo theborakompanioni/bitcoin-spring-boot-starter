@@ -19,11 +19,8 @@ import org.tbk.bitcoin.regtest.scenario.BitcoinRegtestActions;
 import org.tbk.electrum.bitcoinj.BitcoinjElectrumClient;
 import org.tbk.electrum.common.WalletParams;
 import org.tbk.electrum.model.Balance;
-import org.tbk.electrum.model.SimpleTxoValue;
-import org.tbk.electrum.rpc.command.CreateNewAddressParams;
+import org.tbk.electrum.model.TxoValue;
 import org.tbk.electrum.rpc.command.CreateParams;
-import org.tbk.electrum.rpc.command.GetBalanceParams;
-import org.tbk.electrum.rpc.command.LoadWalletParams;
 import org.tbk.spring.testcontainer.electrumd.ElectrumDaemonContainer;
 import org.tbk.spring.testcontainer.electrumx.ElectrumxContainer;
 import org.tbk.spring.testcontainer.test.MoreTestcontainerTestUtil;
@@ -114,23 +111,17 @@ class SimpleElectrumRegtestFaucetWithMultipleWalletsTest {
                         .build())
                 .toList());
 
-        String newAddress0 = electrumClient.delegate().createNewAddress(CreateNewAddressParams.builder()
-                .walletPath(walletParamList.get(0).getWalletPath())
-                .build());
+        String newAddress0 = electrumClient.delegate().createNewAddress(walletParamList.get(0).getWalletPath());
         Balance addressBalance0 = electrumClient.delegate().getAddressBalance(newAddress0);
-        assertThat("balance is zero", addressBalance0.getTotal(), is(SimpleTxoValue.zero()));
+        assertThat("balance is zero", addressBalance0.getTotal(), is(TxoValue.zero()));
 
-        String newAddress1 = electrumClient.delegate().createNewAddress(CreateNewAddressParams.builder()
-                .walletPath(walletParamList.get(1).getWalletPath())
-                .build());
+        String newAddress1 = electrumClient.delegate().createNewAddress(walletParamList.get(1).getWalletPath());
         Balance addressBalance1 = electrumClient.delegate().getAddressBalance(newAddress1);
-        assertThat("balance is zero", addressBalance1.getTotal(), is(SimpleTxoValue.zero()));
+        assertThat("balance is zero", addressBalance1.getTotal(), is(TxoValue.zero()));
 
-        String newAddress2 = electrumClient.delegate().createNewAddress(CreateNewAddressParams.builder()
-                .walletPath(walletParamList.get(2).getWalletPath())
-                .build());
+        String newAddress2 = electrumClient.delegate().createNewAddress(walletParamList.get(2).getWalletPath());
         Balance addressBalance2 = electrumClient.delegate().getAddressBalance(newAddress2);
-        assertThat("balance is zero", addressBalance2.getTotal(), is(SimpleTxoValue.zero()));
+        assertThat("balance is zero", addressBalance2.getTotal(), is(TxoValue.zero()));
 
         Flux.concat(
                 sut.requestBitcoin(() -> Address.fromString(RegTestParams.get(), newAddress0), Coin.valueOf(21_000)),
@@ -139,25 +130,19 @@ class SimpleElectrumRegtestFaucetWithMultipleWalletsTest {
         ).blockLast(Duration.ofSeconds(60));
 
         Balance addressBalanceAfter0 = electrumClient.delegate().getAddressBalance(newAddress0);
-        Balance walletBalanceAfter0 = electrumClient.delegate().getBalance(GetBalanceParams.builder()
-                .walletPath(walletParamList.get(0).getWalletPath())
-                .build());
-        assertThat("address0 now funded", addressBalanceAfter0.getTotal(), is(SimpleTxoValue.of(21_000)));
-        assertThat("wallet0 now funded", walletBalanceAfter0.getTotal(), is(SimpleTxoValue.of(21_000)));
+        Balance walletBalanceAfter0 = electrumClient.delegate().getBalance(walletParamList.get(0).getWalletPath());
+        assertThat("address0 now funded", addressBalanceAfter0.getTotal(), is(TxoValue.of(21_000)));
+        assertThat("wallet0 now funded", walletBalanceAfter0.getTotal(), is(TxoValue.of(21_000)));
 
         Balance addressBalanceAfter1 = electrumClient.delegate().getAddressBalance(newAddress1);
-        Balance walletBalanceAfter1 = electrumClient.delegate().getBalance(GetBalanceParams.builder()
-                .walletPath(walletParamList.get(1).getWalletPath())
-                .build());
-        assertThat("address1 now funded", addressBalanceAfter1.getTotal(), is(SimpleTxoValue.of(42_000)));
-        assertThat("wallet1 now funded", walletBalanceAfter1.getTotal(), is(SimpleTxoValue.of(42_000)));
+        Balance walletBalanceAfter1 = electrumClient.delegate().getBalance(walletParamList.get(1).getWalletPath());
+        assertThat("address1 now funded", addressBalanceAfter1.getTotal(), is(TxoValue.of(42_000)));
+        assertThat("wallet1 now funded", walletBalanceAfter1.getTotal(), is(TxoValue.of(42_000)));
 
         Balance addressBalanceAfter2 = electrumClient.delegate().getAddressBalance(newAddress2);
-        Balance walletBalanceAfter2 = electrumClient.delegate().getBalance(GetBalanceParams.builder()
-                .walletPath(walletParamList.get(2).getWalletPath())
-                .build());
-        assertThat("address2 now funded", addressBalanceAfter2.getTotal(), is(SimpleTxoValue.of(84_000)));
-        assertThat("wallet1 now funded", walletBalanceAfter2.getTotal(), is(SimpleTxoValue.of(84_000)));
+        Balance walletBalanceAfter2 = electrumClient.delegate().getBalance(walletParamList.get(2).getWalletPath());
+        assertThat("address2 now funded", addressBalanceAfter2.getTotal(), is(TxoValue.of(84_000)));
+        assertThat("wallet1 now funded", walletBalanceAfter2.getTotal(), is(TxoValue.of(84_000)));
     }
 
     private List<WalletParams> createAndLoadWalletsOrThrow(List<WalletParams> walletParamList) {
@@ -170,10 +155,7 @@ class SimpleElectrumRegtestFaucetWithMultipleWalletsTest {
         });
 
         walletParamList.forEach(it -> {
-            electrumClient.delegate().loadWallet(LoadWalletParams.builder()
-                    .walletPath(it.getWalletPath())
-                    .password(it.getPassword().orElse(null))
-                    .build());
+            electrumClient.delegate().loadWallet(it.getWalletPath(), it.getPassword().orElse(null));
         });
 
         return walletParamList;

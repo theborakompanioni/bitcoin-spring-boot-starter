@@ -1,24 +1,21 @@
 package org.tbk.electrum;
 
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
-import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.tbk.electrum.common.ListAddressParams;
-import org.tbk.electrum.common.WalletParams;
 import org.tbk.electrum.model.*;
 import org.tbk.electrum.rpc.ElectrumDaemonRpcService;
 import org.tbk.electrum.rpc.command.*;
 
 import javax.annotation.Nullable;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.net.URI;
 import java.time.Duration;
-import java.util.*;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.stream.Collectors;
 
 import static com.google.common.base.Preconditions.checkArgument;
 import static com.google.common.util.concurrent.MoreExecutors.shutdownAndAwaitTermination;
@@ -26,13 +23,6 @@ import static java.util.Objects.requireNonNull;
 
 @Slf4j
 public class ElectrumClientImpl implements ElectrumClient {
-    final static byte[] PSBT_MAGIC_BYTES = {'p', 's', 'b', 't', (byte) 0xff};
-    private static final String PSBT_BASE64_PREFIX = Base64.getEncoder().encodeToString(PSBT_MAGIC_BYTES).replaceAll("=", "");
-
-    private static boolean looksLikePsbt(String value) {
-        return value.startsWith(PSBT_BASE64_PREFIX);
-    }
-
     private final String serviceId = Integer.toHexString(System.identityHashCode(this));
 
     private final ExecutorService taskExecutor = Executors.newSingleThreadExecutor(new ThreadFactoryBuilder()
@@ -50,6 +40,8 @@ public class ElectrumClientImpl implements ElectrumClient {
     }
 
     /**
+     * Create a client.
+     *
      * @param delegate          the rpc service
      * @param transportResource a resource used by the rpc service (e.g. an http client) that will be closed with this client
      */
@@ -58,6 +50,46 @@ public class ElectrumClientImpl implements ElectrumClient {
         this.transportResource = transportResource;
     }
 
+    // ----------- daemon
+
+    @Override
+    public GetInfoResponse getInfo() {
+        return delegate.getinfo();
+    }
+
+    @Override
+    public Future<?> waitForServerConnection() {
+        return taskExecutor.submit(() -> {
+            while (!this.isConnected()) {
+                if (Thread.currentThread().isInterrupted()) {
+                    return false;
+                }
+                try {
+                    Thread.sleep(100L);
+                } catch (InterruptedException e) {
+                    return false;
+                }
+            }
+            return true;
+        });
+    }
+
+    @Override
+    public Version daemonVersion() {
+        return Version.from(delegate.version());
+    }
+
+    @Override
+    public Map<String, String> daemonVersionInfo() {
+        return delegate.versioninfo();
+    }
+
+    @Override
+    public Feerate getFeerate() {
+        return Feerate.from(delegate.getfeerate());
+    }
+
+    // ----------- config
 
     @Override
     public List<String> listConfigKeys() {
@@ -79,131 +111,7 @@ public class ElectrumClientImpl implements ElectrumClient {
         delegate.unsetconfig(key);
     }
 
-    @Override
-    public RawTx createTransaction(PaytoParams params) {
-        String payto = delegate.payto(
-                params.getDestination(),
-                params.getAmount(),
-                params.getFee(),
-                params.getFeeRate(),
-                params.getFromAddress(),
-                params.getFromCoins(),
-                params.getChangeAddress(),
-                params.getNoCheck(),
-                params.getUnsigned(),
-                params.getReplaceByFee(),
-                params.getLocktime(),
-                params.getAddTransaction(),
-                params.getPassword(),
-                params.getWalletPath()
-        );
-
-        try {
-            // payto can be base64 or hex
-            // hex: for finalized tx?
-            // base64: for unsigned tx?
-            byte[] raw = fromHexOrBase64(payto);
-            boolean signed = !looksLikePsbt(payto);
-
-            return SimpleRawTx.builder()
-                    .hex(HexFormat.of().formatHex(raw))
-                    .signed(signed)
-                    .build();
-        } catch (Exception e) {
-            throw new IllegalStateException("Could not deserialize request", e);
-        }
-    }
-
-    @Override
-    public RawTx createUnsignedTransactionSendingEntireBalance(String destinationAddress) {
-        return this.createTransaction(PaytoParams.builder()
-                .destination(destinationAddress)
-                .amount("!")
-                .unsigned(true)
-                .build());
-    }
-
-    @Override
-    public RawTx createUnsignedTransactionSendingEntireBalance(String destinationAddress, TxoValue fee) {
-        checkArgument(fee != null, "`fee` must not be null");
-
-        return this.createTransaction(PaytoParams.builder()
-                .destination(destinationAddress)
-                .amount("!")
-                .unsigned(true)
-                .fee(BtcTxoValues.toBtc(fee).toPlainString())
-                .build());
-    }
-
-    @Override
-    public RawTx createUnsignedTransaction(TxoValue value, String destinationAddress, String changeAddress) {
-        return this.createTransaction(PaytoParams.builder()
-                .destination(destinationAddress)
-                .amount(BtcTxoValues.toBtc(value).toPlainString())
-                .unsigned(true)
-                .changeAddress(changeAddress)
-                .build());
-    }
-
-    @Override
-    public RawTx createUnsignedTransaction(TxoValue value,
-                                           String destinationAddress,
-                                           String changeAddress,
-                                           TxoValue fee,
-                                           String walletPath,
-                                           String password) {
-        checkArgument(fee != null, "`fee` must not be null");
-
-        return this.createTransaction(PaytoParams.builder()
-                .destination(destinationAddress)
-                .amount(BtcTxoValues.toBtc(value).toPlainString())
-                .unsigned(true)
-                .changeAddress(changeAddress)
-                .fee(BtcTxoValues.toBtc(fee).toPlainString())
-                .walletPath(walletPath)
-                .password(password)
-                .build());
-    }
-
-    /**
-     * Sign an unsigned transaction.
-     *
-     * <p>This method will throw an exception if the returned transaction from
-     * electrum looks the same as the incoming unsigned transaction.
-     * Electrum does not raise an error if the address is "watchonly",
-     * but silently returns the unsigned transaction again.
-     * WTF electrum!
-     *
-     * @return a signed transaction
-     * @throws IllegalStateException if electrum did not change the transaction
-     */
-    @Override
-    public RawTx signTransaction(SignTransactionParams params) {
-        String signtransaction = delegate.signtransaction(
-                params.getTx(),
-                params.getPassword(),
-                params.getWalletPath()
-        );
-
-        byte[] raw = fromHexOrBase64(signtransaction);
-
-        String hex = HexFormat.of().formatHex(raw);
-        boolean rawTxHasNotChanged = params.getTx().equals(hex);
-        if (rawTxHasNotChanged) {
-            throw new IllegalStateException("Transaction has not been signed by electrum - "
-                                            + "maybe you have loaded a watchonly wallet?");
-        }
-
-        return SimpleRawTx.builder()
-                .hex(hex)
-                .signed(true)
-                .build();
-    }
-
-    @Override
-    public String broadcast(RawTx rawTx) {
-        return this.delegate.broadcast(rawTx.getHex());
-    }
+    // ----------- wallets
 
     @Override
     public Seed createMnemonicSeed(MakeSeedParams params) {
@@ -212,53 +120,80 @@ public class ElectrumClientImpl implements ElectrumClient {
                 params.getLanguage(),
                 params.getNbits()
         );
-        return SimpleSeed.builder()
-                .words(Arrays.asList(result.split(" ")))
-                .build();
+
+        return Seed.fromPhrase(result);
     }
 
     @Override
     public Wallet createWallet(CreateParams params) {
-        if (Boolean.TRUE.equals(params.getEncryptFile()) &&
-            params.getPassword() == null) {
+        if (Boolean.TRUE.equals(params.getEncryptFile()) && params.getPassword() == null) {
             throw new IllegalArgumentException("'password' must not be empty if encryption is enabled");
         }
 
-        CreateResponse result = delegate.create(
+        return Wallet.from(delegate.create(
                 params.getPassphrase(),
                 params.getEncryptFile(),
                 params.getSeedType(),
                 params.getPassword(),
                 params.getWalletPath()
+        ));
+    }
+
+    @Override
+    public RestoreResponse restoreWallet(RestoreParams params) {
+        return delegate.restore(
+                params.getText(),
+                params.getPassphrase(),
+                params.getEncryptFile(),
+                params.getPassword(),
+                params.getWalletPath()
         );
-
-        return SimpleWallet.builder()
-                .seed(SimpleSeed.builder()
-                        .words(Arrays.asList(result.getSeed().split(" ")))
-                        .build())
-                .path(result.getPath())
-                .build();
     }
 
-    @Override
-    public Boolean isWalletSynchronized(IsSynchronizedParams params) {
-        return delegate.issynchronized(params.getWalletPath());
-    }
-
-    @Override
-    public Balance getBalance(GetBalanceParams params) {
-        return SimpleBalance.from(delegate.getbalance(params.getWalletPath()));
-    }
-
-    /**
-     * List wallets open in daemon
-     *
-     * @return A list of open wallets
-     */
     @Override
     public List<ListWalletEntry> listOpenWallets() {
         return delegate.listwallets();
     }
+
+    @Override
+    public void loadWallet(@Nullable String walletPath, @Nullable String password) {
+        delegate.loadwallet(walletPath, password);
+    }
+
+    @Override
+    public void unlockWallet(@Nullable String walletPath, @Nullable String password) {
+        delegate.unlock(walletPath, password);
+    }
+
+    @Override
+    public boolean closeWallet(@Nullable String walletPath) {
+        return delegate.closewallet(walletPath);
+    }
+
+    @Override
+    public Seed getMnemonicSeed(@Nullable String walletPath, @Nullable String password) {
+        String result = delegate.getseed(password, walletPath);
+
+        boolean seedIsAbsent = result == null || result.isEmpty();
+        if (seedIsAbsent) {
+            throw new IllegalStateException("Seed has not been returned by electrum - "
+                                            + "maybe you have loaded a watchonly wallet?");
+        }
+
+        return Seed.fromPhrase(result);
+    }
+
+    @Override
+    public boolean isWalletSynchronized(@Nullable String walletPath) {
+        return delegate.issynchronized(walletPath);
+    }
+
+    @Override
+    public Future<?> waitForWalletSynchronization(@Nullable String walletPath) {
+        return taskExecutor.submit(() -> delegate.waitforsync(walletPath));
+    }
+
+    // ----------- addresses
 
     @Override
     public List<String> listAddresses(ListAddressParams params) {
@@ -284,61 +219,94 @@ public class ElectrumClientImpl implements ElectrumClient {
                 true,
                 params.getWalletPath()
         );
+
         return result.stream()
                 .filter(it -> it.size() >= 2)
-                .map(SimpleAddressWithBalance::from)
-                .collect(Collectors.toUnmodifiableList());
+                .map(AddressWithBalance::from)
+                .toList();
     }
 
     @Override
-    public void setLabel(SetLabelParams params) {
-        delegate.setlabel(params.getKey(), params.getLabel(), params.getWalletPath());
+    public Optional<String> getUnusedAddress(@Nullable String walletPath) {
+        return Optional.ofNullable(delegate.getunusedaddress(walletPath));
     }
 
     @Override
-    public Boolean isOwnerOfAddress(IsMineParams params) {
-        return delegate.ismine(params.getAddress(), params.getWalletPath());
+    public String createNewAddress(@Nullable String walletPath) {
+        return delegate.createnewaddress(walletPath);
     }
 
     @Override
-    public Optional<String> getUnusedAddress(GetUnusedAddressParams params) {
-        return Optional.ofNullable(delegate.getunusedaddress(params.getWalletPath()));
+    public boolean isOwnerOfAddress(String address, @Nullable String walletPath) {
+        return delegate.ismine(address, walletPath);
     }
 
     @Override
-    public String createNewAddress(CreateNewAddressParams params) {
-        return delegate.createnewaddress(params.getWalletPath());
+    public boolean isValidAddress(String address) {
+        return delegate.validateaddress(address);
+    }
+
+    @Override
+    public List<String> getPublicKeys(String address, @Nullable String walletPath) {
+        return delegate.getpubkeys(address, walletPath);
+    }
+
+    @Override
+    public void setLabel(String key, String label, @Nullable String walletPath) {
+        delegate.setlabel(key, label, walletPath);
+    }
+
+    @Override
+    public boolean changeGapLimit(int gapLimit, @Nullable String walletPath) {
+        return delegate.changegaplimit(gapLimit, true, walletPath);
+    }
+
+    @Override
+    public int getMinAcceptableGap(@Nullable String walletPath) {
+        return delegate.getminacceptablegap(walletPath);
+    }
+
+    @Override
+    public boolean addAddressChangedNotificationCallback(String address, URI url) {
+        return delegate.notify(address, url.toString());
+    }
+
+    @Override
+    public boolean removeAddressChangedNotificationCallback(String address) {
+        String emptyUrlToRemoveAddressCallback = "";
+        return delegate.notify(address, emptyUrlToRemoveAddressCallback);
+    }
+
+    // ----------- balances and history
+
+    @Override
+    public Balance getBalance(@Nullable String walletPath) {
+        return Balance.from(delegate.getbalance(walletPath));
     }
 
     @Override
     public Balance getAddressBalance(String address) {
-        AddressBalanceResponse result = delegate.getaddressbalance(address);
-        return SimpleBalance.from(result);
+        return Balance.from(delegate.getaddressbalance(address));
+    }
+
+    @Override
+    public Utxos getUtxos(@Nullable String walletPath) {
+        return Utxos.fromUnspent(delegate.listunspent(walletPath));
     }
 
     @Override
     public Utxos getUtxosByAddress(String address) {
-        List<AddressUnspentResponse.AddressUnspentEntry> result = delegate.getaddressunspent(address);
-        return SimpleUtxos.fromAddressUnspent(address, result);
-    }
-
-    @Override
-    public Utxos getUtxos(ListUnspentParams params) {
-        List<ListUnspentResponse.ListUnspentEntry> result = delegate.listunspent(params.getWalletPath());
-        return SimpleUtxos.fromUnspent(result);
+        return Utxos.fromAddressUnspent(address, delegate.getaddressunspent(address));
     }
 
     @Override
     public List<TxHashAndBlockHeight> getAddressHistory(String address) {
-        List<AddressHistoryResponse.Entry> getaddresshistory = delegate.getaddresshistory(address);
-        return getaddresshistory.stream()
-                .map(SimpleTxHashAndBlockHeight::from)
-                .collect(Collectors.toUnmodifiableList());
+        return delegate.getaddresshistory(address).stream()
+                .map(TxHashAndBlockHeight::from)
+                .toList();
     }
 
-
     @Override
-    @SneakyThrows
     public OnchainHistory getOnchainHistory(OnchainHistoryParams params) {
         List<OnchainHistoryResponse.HistoricTransaction> result = delegate.onchainhistory(
                 true,
@@ -348,154 +316,105 @@ public class ElectrumClientImpl implements ElectrumClient {
                 params.getToHeight(),
                 params.getWalletPath()
         );
-        return SimpleOnchainHistory.from(result);
+
+        return OnchainHistory.from(result);
     }
 
     @Override
     public OnchainSummary getOnchainCapitalGains(OnchainCapitalGainsParams params) {
-        OnchainCapitalGainsResponse result = delegate.onchaincapitalgains(
-                params.getYear(),
+        return OnchainSummary.from(delegate.onchaincapitalgains(params.getYear(), params.getWalletPath()));
+    }
+
+    @Override
+    public AddRequestResponse addRequest(AddRequestParams params) {
+        return delegate.addrequest(
+                params.getAmount().toBtc().toPlainString(),
+                params.getMemo(),
+                Optional.ofNullable(params.getExpiry()).map(Duration::toSeconds).orElse(null),
+                params.getForce(),
                 params.getWalletPath()
         );
-        return SimpleOnchainSummary.from(result);
     }
 
-    @Override
-    public RawTx getRawTransaction(GetTransactionParams params) {
-        String gettransaction = delegate.gettransaction(params.getTxid(), params.getWalletPath());
-
-        byte[] raw = fromHexOrBase64(gettransaction);
-
-        return SimpleRawTx.builder()
-                .hex(HexFormat.of().formatHex(raw))
-                .signed(!looksLikePsbt(gettransaction))
-                .build();
-    }
+    // ----------- transactions
 
     @Override
-    public Tx getDeserializedTransaction(GetTransactionParams params) {
-        RawTx result = this.getRawTransaction(params);
-        return getDeserializedTransaction(result);
+    public RawTx getRawTransaction(String txid, @Nullable String walletPath) {
+        return RawTx.fromHexOrBase64(delegate.gettransaction(txid, walletPath));
     }
 
     @Override
     public Tx getDeserializedTransaction(RawTx rawTx) {
-        DeserializeResponse deserialize = delegate.deserialize(rawTx.getHex());
-
-        List<DeserializeResponse.Input> inputs = deserialize.getInputs();
-        List<DeserializeResponse.Output> outputs = deserialize.getOutputs();
-
-        return SimpleTx.builder()
-                .locktime(deserialize.getLockTime())
-                .inputs(inputs.stream()
-                        .map(it -> SimpleTx.SimpleTxInput.builder()
-                                .txHash(it.getPrevoutHash())
-                                .outputIndex(it.getPrevoutN())
-                                .address(it.getAddress())
-                                .value(Optional.ofNullable(it.getValue())
-                                        .map(SimpleTxoValue::of)
-                                        .orElse(null))
-                                .sequenceNumber(it.getSequence())
-                                .unlockingScript(it.getScriptSig())
-                                .witness(it.getWitness())
-                                .build())
-                        .toList()
-                )
-                .outputs(outputs.stream()
-                        .map(it -> SimpleTx.SimpleTxOutput.builder()
-                                .value(SimpleTxoValue.of(it.getValue()))
-                                .lockingScript(it.getScriptPubKey())
-                                .address(it.getAddress())
-                                .build())
-                        .toList()
-                )
-                .build();
+        return Tx.from(delegate.deserialize(rawTx.getHex()));
     }
 
     @Override
-    public GetInfoResponse getInfo() {
-        return delegate.getinfo();
-    }
-
-    @Override
-    public Feerate getFeerate() {
-        GetFeerateResponse result = delegate.getfeerate();
-        return SimpleFeerate.builder()
-                .policy(result.getPolicy())
-                .satPerVbyte(SimpleSatPerVbyte.builder()
-                        .satPerVbyte(BigDecimal.valueOf(result.getSatPerKvb())
-                                .divide(BigDecimal.valueOf(1_000), 2, RoundingMode.UP))
-                        .build())
-                .build();
-    }
-
-    @Override
-    public boolean changeGapLimit(ChangeGapLimitParams params) {
-        return delegate.changegaplimit(
-                params.getGaplimit(),
-                true,
-                params.getWalletPath()
-        );
-    }
-
-    @Override
-    public int getMinAcceptableGap(GetMinAcceptableGapParams params) {
-        return delegate.getminacceptablegap(params.getWalletPath());
-    }
-
-    @Override
-    public boolean loadWallet(LoadWalletParams params) {
-        delegate.loadwallet(params.getWalletPath(), params.getPassword());
-        return true;
-    }
-
-    @Override
-    public boolean unlockWallet(UnlockWalletParams params) {
-        delegate.unlock(params.getWalletPath(), params.getPassword());
-        return true;
-    }
-
-    @Override
-    public Boolean closeWallet(CloseWalletParams params) {
-        return delegate.closewallet(params.getWalletPath());
-    }
-
-    @Override
-    public RestoreResponse restoreWallet(RestoreParams params) {
-        return delegate.restore(
-                params.getText(),
-                params.getPassphrase(),
-                params.getEncryptFile(),
+    public RawTx createTransaction(PaytoParams params) {
+        String payto = delegate.payto(
+                params.getDestination(),
+                params.getAmount(),
+                params.getFee(),
+                params.getFeeRate(),
+                params.getFromAddress(),
+                params.getFromCoins(),
+                params.getChangeAddress(),
+                params.getNoCheck(),
+                params.getUnsigned(),
+                params.getReplaceByFee(),
+                params.getLocktime(),
+                params.getAddTransaction(),
                 params.getPassword(),
                 params.getWalletPath()
         );
+
+        try {
+            return RawTx.fromHexOrBase64(payto);
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not deserialize request", e);
+        }
     }
 
     @Override
-    public Seed getMnemonicSeed(GetSeedParams params) {
-        String result = delegate.getseed(params.getPassword(), params.getWalletPath());
+    public RawTx createUnsignedTransaction(TxoValue value,
+                                           String destinationAddress,
+                                           String changeAddress,
+                                           TxoValue fee,
+                                           @Nullable String walletPath,
+                                           @Nullable String password) {
+        checkArgument(fee != null, "`fee` must not be null");
 
-        boolean seedIsAbsent = result == null || result.isEmpty();
-        if (seedIsAbsent) {
-            throw new IllegalStateException("Seed has not been returned by electrum - "
+        return this.createTransaction(PaytoParams.builder()
+                .destination(destinationAddress)
+                .amount(value.toBtc().toPlainString())
+                .unsigned(true)
+                .changeAddress(changeAddress)
+                .fee(fee.toBtc().toPlainString())
+                .walletPath(walletPath)
+                .password(password)
+                .build());
+    }
+
+    @Override
+    public RawTx signTransaction(RawTx tx, @Nullable String walletPath, @Nullable String password) {
+        String hex = RawTx.fromHexOrBase64(delegate.signtransaction(tx.getHex(), password, walletPath)).getHex();
+        boolean rawTxHasNotChanged = tx.getHex().equals(hex);
+        if (rawTxHasNotChanged) {
+            throw new IllegalStateException("Transaction has not been signed by electrum - "
                                             + "maybe you have loaded a watchonly wallet?");
         }
 
-        return SimpleSeed.builder()
-                .words(Arrays.asList(result.split(" ")))
+        return RawTx.builder()
+                .hex(hex)
+                .signed(true)
                 .build();
     }
 
     @Override
-    public Boolean addAddressChangedNotificationCallback(String address, URI url) {
-        return delegate.notify(address, url.toString());
+    public String broadcast(RawTx rawTx) {
+        return this.delegate.broadcast(rawTx.getHex());
     }
 
-    @Override
-    public Boolean removeAddressChangedNotificationCallback(String address) {
-        String emptyUrlToRemoveAddressCallback = "";
-        return delegate.notify(address, emptyUrlToRemoveAddressCallback);
-    }
+    // ----------- messages
 
     @Override
     public String encryptMessage(String publicKeyHex, String plaintext) {
@@ -503,11 +422,8 @@ public class ElectrumClientImpl implements ElectrumClient {
     }
 
     @Override
-    public String decryptMessage(DecryptParams params) {
-        return delegate.decrypt(params.getPublicKey(),
-                params.getEncryptedMessage(),
-                params.getPassword(),
-                params.getWalletPath());
+    public String decryptMessage(String publicKeyHex, String encryptedMessage, @Nullable String walletPath, @Nullable String password) {
+        return delegate.decrypt(publicKeyHex, encryptedMessage, password, walletPath);
     }
 
     @Override
@@ -516,77 +432,8 @@ public class ElectrumClientImpl implements ElectrumClient {
     }
 
     @Override
-    public Boolean verifyMessage(String address, String signature, String message) {
+    public boolean verifyMessage(String address, String signature, String message) {
         return delegate.verifymessage(address, signature, message);
-    }
-
-    @Override
-    public List<String> getPublicKeys(GetPubkeysParams params) {
-        return delegate.getpubkeys(params.getAddress(), params.getWalletPath());
-    }
-
-    @Override
-    public Version daemonVersion() {
-        return SimpleVersion.from(delegate.version());
-    }
-
-    @Override
-    public Map<String, String> daemonVersionInfo() {
-        return delegate.versioninfo();
-    }
-
-    @Override
-    public Boolean isValidAddress(String address) {
-        return delegate.validateaddress(address);
-    }
-
-    @Override
-    public Future<?> waitForWalletSynchronization() {
-        return taskExecutor.submit(() -> delegate.waitforsync());
-    }
-
-    @Override
-    public Future<?> waitForWalletSynchronization(WalletParams wallet) {
-        return taskExecutor.submit(() -> delegate.waitforsync(wallet.getWalletPath()));
-    }
-
-    @Override
-    public Future<?> waitForServerConnection() {
-        return taskExecutor.submit(() -> {
-            while (!this.isConnected()) {
-                if (Thread.currentThread().isInterrupted()) {
-                    return false;
-                }
-                try {
-                    Thread.sleep(100L);
-                } catch (InterruptedException e) {
-                    return false;
-                }
-            }
-            return true;
-        });
-    }
-
-    @Override
-    public AddRequestResponse addRequest(AddRequestParams params) {
-        return delegate.addrequest(
-                BtcTxoValues.toBtc(params.getAmount()).toPlainString(),
-                params.getMemo(),
-                Optional.ofNullable(params.getExpiry()).map(Duration::toSeconds).orElse(null),
-                params.getForce(),
-                params.getWalletPath()
-        );
-    }
-
-    private static byte[] fromHexOrBase64(String value) {
-        if (looksLikePsbt(value)) {
-            return Base64.getDecoder().decode(value);
-        }
-        try {
-            return HexFormat.of().parseHex(value);
-        } catch (Exception e) {
-            return Base64.getDecoder().decode(value);
-        }
     }
 
     @Override

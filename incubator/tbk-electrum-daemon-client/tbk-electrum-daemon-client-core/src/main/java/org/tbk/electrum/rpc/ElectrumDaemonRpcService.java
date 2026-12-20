@@ -359,14 +359,6 @@ public interface ElectrumDaemonRpcService {
     /**
      * Generates a new seed. Does not change the current seed.
      *
-     * @return a new seed
-     */
-    @JsonRpcMethod("make_seed")
-    String makeseed();
-
-    /**
-     * Generates a new seed. Does not change the current seed.
-     *
      * @param seedType the type of seed to create, e.g. 'standard' or 'segwit'
      * @param language default language for wordlist
      * @param nbits    number of bits of entropy
@@ -696,12 +688,6 @@ public interface ElectrumDaemonRpcService {
      */
     @JsonRpcMethod("validateaddress")
     Boolean validateaddress(@JsonRpcParam("address") String address);
-
-    /**
-     * Block until the wallet synchronization finishes.
-     */
-    @JsonRpcMethod("wait_for_sync")
-    void waitforsync();
 
     /**
      * Block until the wallet synchronization finishes.

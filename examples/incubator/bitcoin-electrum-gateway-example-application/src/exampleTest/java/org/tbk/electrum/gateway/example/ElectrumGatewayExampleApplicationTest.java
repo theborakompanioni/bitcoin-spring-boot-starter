@@ -18,7 +18,6 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 import org.tbk.electrum.ElectrumClient;
 import org.tbk.electrum.ElectrumClientFactory;
-import org.tbk.electrum.ElectrumClientFactoryImpl;
 import org.tbk.electrum.config.ElectrumDaemonJsonrpcConfig;
 import org.tbk.electrum.config.ElectrumDaemonJsonrpcConfigBuilder;
 import org.tbk.electrum.model.Balance;
@@ -127,7 +126,7 @@ class ElectrumGatewayExampleApplicationTest {
     void verifyTargetWalletReceivesCoins() {
         Stopwatch sw = Stopwatch.createStarted();
 
-        Balance initialBalanceOfSecondaryWallet = secondaryElectrumClient.getBalance();
+        Balance initialBalanceOfSecondaryWallet = secondaryElectrumClient.getBalance(null);
         Coin initialBalance = Coin.valueOf(initialBalanceOfSecondaryWallet.getTotal().getValue());
         assertThat("""
                 balance of secondary wallet should be zero
@@ -138,7 +137,7 @@ class ElectrumGatewayExampleApplicationTest {
         // poll every 1s for at most 60s till second_wallet received coins
         // with blocks mined every second, electrum takes ~30s to fully synchronize and "see" updated balances
         Balance finalBalanceOfSecondaryWallet = Flux.interval(Duration.ofSeconds(1))
-                .map(foo -> secondaryElectrumClient.getBalance())
+                .map(foo -> secondaryElectrumClient.getBalance(null))
                 .filter(currentBalance -> currentBalance.getTotal().getValue() > initialBalance.getValue())
                 .blockFirst(Duration.ofSeconds(60));
 
@@ -205,7 +204,7 @@ class ElectrumGatewayExampleApplicationTest {
 
         @Bean
         ElectrumClientFactory electrumClientFactory() {
-            return new ElectrumClientFactoryImpl();
+            return new ElectrumClientFactory();
         }
 
         @Primary

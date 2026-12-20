@@ -1,17 +1,72 @@
 package org.tbk.electrum.model;
 
-public interface Balance {
-    TxoValue getConfirmed();
+import com.google.common.base.MoreObjects;
+import lombok.Builder;
+import lombok.NonNull;
+import lombok.Value;
+import org.tbk.electrum.rpc.command.AddressBalanceResponse;
+import org.tbk.electrum.rpc.command.BalanceResponse;
 
-    TxoValue getUnconfirmed();
+@Value
+@Builder
+public class Balance {
+    public static Balance from(AddressBalanceResponse val) {
+        return Balance.builder()
+                .confirmed(TxoValue.ofBtc(val.getConfirmed()))
+                .unconfirmed(TxoValue.ofBtc(val.getUnconfirmed()))
+                .build();
+    }
 
-    TxoValue getUnmatured();
+    public static Balance from(BalanceResponse val) {
+        return Balance.builder()
+                .confirmed(TxoValue.ofBtc(val.getConfirmed()))
+                .unconfirmed(val.getUnconfirmed().map(TxoValue::ofBtc).orElseGet(TxoValue::zero))
+                .unmatured(val.getUnmatured().map(TxoValue::ofBtc).orElseGet(TxoValue::zero))
+                .lightning(val.getLightning().map(TxoValue::ofBtc).orElseGet(TxoValue::zero))
+                .build();
+    }
 
-    TxoValue getLightning();
+    public static Balance zero() {
+        return Balance.builder()
+                .confirmed(TxoValue.zero())
+                .build();
+    }
 
-    TxoValue getTotal();
+    @NonNull
+    TxoValue confirmed;
 
-    TxoValue getSpendable();
+    @NonNull
+    @Builder.Default
+    TxoValue unconfirmed = TxoValue.zero();
 
-    TxoValue getTotalOnChain();
+    @NonNull
+    @Builder.Default
+    TxoValue unmatured = TxoValue.zero();
+
+    @NonNull
+    @Builder.Default
+    TxoValue lightning = TxoValue.zero();
+
+    public TxoValue getTotal() {
+        return TxoValue.of(getTotalOnChain().getValue() + lightning.getValue());
+    }
+
+    public TxoValue getSpendable() {
+        return TxoValue.of(confirmed.getValue() + unconfirmed.getValue());
+    }
+
+    public TxoValue getTotalOnChain() {
+        return TxoValue.of(confirmed.getValue() + unconfirmed.getValue() + unmatured.getValue());
+    }
+
+    @Override
+    public String toString() {
+        return MoreObjects.toStringHelper(this)
+                .add("total", getTotal().getValue())
+                .add("spendable", getSpendable().getValue())
+                .add("confirmed", confirmed.getValue())
+                .add("unconfirmed", unconfirmed.getValue())
+                .add("unmatured", unmatured.getValue())
+                .toString();
+    }
 }

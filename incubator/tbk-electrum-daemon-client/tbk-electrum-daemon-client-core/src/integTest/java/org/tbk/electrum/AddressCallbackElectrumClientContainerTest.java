@@ -23,9 +23,7 @@ import org.tbk.bitcoin.regtest.electrum.scenario.ElectrumRegtestActions;
 import org.tbk.bitcoin.regtest.scenario.BitcoinRegtestActions;
 import org.tbk.electrum.AddressCallbackElectrumClientContainerTest.ElectrumDaemonContainerTestApplication.TestCtrl;
 import org.tbk.electrum.common.WalletParams;
-import org.tbk.electrum.model.SimpleTxoValue;
 import org.tbk.electrum.model.TxoValue;
-import org.tbk.electrum.rpc.command.CreateNewAddressParams;
 import org.tbk.spring.testcontainer.core.MoreTestcontainers;
 import org.testcontainers.Testcontainers;
 import reactor.core.publisher.Flux;
@@ -121,7 +119,7 @@ class AddressCallbackElectrumClientContainerTest {
 
     @BeforeEach
     void waitForWalletSynchronization() throws Exception {
-        sut.waitForWalletSynchronization(defaultWalletParams).get(30, TimeUnit.SECONDS);
+        sut.waitForWalletSynchronization(defaultWalletParams.getWalletPath()).get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -134,12 +132,10 @@ class AddressCallbackElectrumClientContainerTest {
     void itShouldAddChangeAddressListener() {
         assertThat(TestCtrl.getLastBody().isPresent(), is(false));
 
-        String address1 = sut.createNewAddress(CreateNewAddressParams.builder()
-                .walletPath(defaultWalletParams.getWalletPath())
-                .build());
+        String address1 = sut.createNewAddress(defaultWalletParams.getWalletPath());
 
         TxoValue balanceOnAddress1Before = this.sut.getAddressBalance(address1).getTotal();
-        assertThat(balanceOnAddress1Before, is(SimpleTxoValue.zero()));
+        assertThat(balanceOnAddress1Before, is(TxoValue.zero()));
 
         URI callbackUrl = URI.create("http://%s:%d/api/test-callback".formatted(MoreTestcontainers.testcontainersInternalHost(), port));
         Boolean callbackRegisteredSuccessfully = sut.addAddressChangedNotificationCallback(address1, callbackUrl);

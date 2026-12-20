@@ -1,14 +1,31 @@
 package org.tbk.electrum.bitcoinj.model;
 
+import lombok.NonNull;
+import lombok.Value;
 import org.bitcoinj.base.Coin;
+import org.tbk.electrum.model.Utxos;
 
 import java.util.List;
 
-public interface BitcoinjUtxos {
+@Value
+public class BitcoinjUtxos {
 
-    List<BitcoinjUtxo> getUtxos();
+    public static BitcoinjUtxos from(Utxos utxos) {
+        return new BitcoinjUtxos(utxos.getUtxos().stream()
+                .map(BitcoinjUtxo::from)
+                .toList());
+    }
 
-    boolean isEmpty();
+    @NonNull
+    List<BitcoinjUtxo> utxos;
 
-    Coin getValue();
+    public boolean isEmpty() {
+        return utxos.isEmpty();
+    }
+
+    public Coin getValue() {
+        return utxos.stream()
+                .map(BitcoinjUtxo::getValue)
+                .reduce(Coin.ZERO, Coin::add);
+    }
 }

@@ -12,12 +12,8 @@ import org.tbk.electrum.bitcoinj.model.BitcoinjBalance;
 import org.tbk.electrum.common.WalletParams;
 import org.tbk.electrum.model.OnchainSummary;
 import org.tbk.electrum.model.RawTx;
-import org.tbk.electrum.model.SimpleTxoValue;
 import org.tbk.electrum.model.TxoValue;
-import org.tbk.electrum.rpc.command.CreateNewAddressParams;
-import org.tbk.electrum.rpc.command.GetBalanceParams;
 import org.tbk.electrum.rpc.command.OnchainCapitalGainsParams;
-import org.tbk.electrum.rpc.command.SignTransactionParams;
 import reactor.core.publisher.Mono;
 
 import static com.google.common.base.Preconditions.checkArgument;
@@ -57,16 +53,12 @@ public final class SendToAddressAction implements RegtestAction<Sha256Hash> {
 
     private Mono<Sha256Hash> create() {
         return Mono.fromCallable(() -> {
-            Address changeAddress = client.createNewAddress(CreateNewAddressParams.builder()
-                    .walletPath(params.getWalletPath())
-                    .build());
+            Address changeAddress = client.createNewAddress(params.getWalletPath());
 
             log.debug("Will try to send {} to address {} (with change to {})", amount.toFriendlyString(), address, changeAddress);
 
             if (log.isTraceEnabled()) {
-                BitcoinjBalance balance = client.getBalance(GetBalanceParams.builder()
-                        .walletPath(params.getWalletPath())
-                        .build());
+                BitcoinjBalance balance = client.getBalance(params.getWalletPath());
 
                 log.trace("Balance: {} total", balance.getTotal().toFriendlyString());
                 log.trace("         {} confirmed", balance.getConfirmed().toFriendlyString());
@@ -85,18 +77,15 @@ public final class SendToAddressAction implements RegtestAction<Sha256Hash> {
             }
 
             RawTx unsignedTransaction = client.delegate().createUnsignedTransaction(
-                    SimpleTxoValue.of(amount.getValue()),
+                    TxoValue.of(amount.getValue()),
                     address.toString(),
                     changeAddress.toString(),
-                    SimpleTxoValue.of(txFee.getValue()),
+                    TxoValue.of(txFee.getValue()),
                     params.getWalletPath(),
                     params.getPassword().orElse(null)
             );
 
-            RawTx rawTx = client.delegate().signTransaction(SignTransactionParams.of(unsignedTransaction)
-                    .walletPath(params.getWalletPath())
-                    .password(params.getPassword().orElse(null))
-                    .build());
+            RawTx rawTx = client.delegate().signTransaction(unsignedTransaction, params.getWalletPath(), params.getPassword().orElse(null));
 
             String broadcastTxid = client.delegate().broadcast(rawTx);
 

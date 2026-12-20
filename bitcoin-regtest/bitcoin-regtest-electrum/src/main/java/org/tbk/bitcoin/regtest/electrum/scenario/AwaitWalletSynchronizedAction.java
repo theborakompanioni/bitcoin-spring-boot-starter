@@ -7,7 +7,6 @@ import org.reactivestreams.Subscriber;
 import org.tbk.electrum.common.WalletParams;
 import org.tbk.bitcoin.regtest.scenario.RegtestAction;
 import org.tbk.electrum.ElectrumClient;
-import org.tbk.electrum.rpc.command.IsSynchronizedParams;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -60,9 +59,7 @@ public final class AwaitWalletSynchronizedAction implements RegtestAction<Boolea
 
             Boolean walletSynchronized = Flux.interval(checkInterval)
                     .doOnNext(it -> log.trace("Waiting for wallet to be synchronized.. ({} attempt)", it))
-                    .map(it -> this.client.isWalletSynchronized(IsSynchronizedParams.builder()
-                            .walletPath(wallet.getWalletPath())
-                            .build()))
+                    .map(it -> this.client.isWalletSynchronized(wallet.getWalletPath()))
                     .filter(it -> it)
                     .blockFirst(timeout);
 

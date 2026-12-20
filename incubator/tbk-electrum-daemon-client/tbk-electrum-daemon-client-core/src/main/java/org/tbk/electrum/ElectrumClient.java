@@ -1,7 +1,6 @@
 package org.tbk.electrum;
 
 import org.tbk.electrum.common.ListAddressParams;
-import org.tbk.electrum.common.WalletParams;
 import org.tbk.electrum.model.*;
 import org.tbk.electrum.rpc.command.*;
 
@@ -12,11 +11,52 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Future;
 
+/**
+ * A client for the electrum daemon.
+ *
+ * <p>A {@code walletPath} of {@code null} refers to the default wallet of the daemon.
+ */
 public interface ElectrumClient extends AutoCloseable {
+
+    // ----------- daemon
+
+    GetInfoResponse getInfo();
 
     default boolean isConnected() {
         return this.getInfo().isConnected();
     }
+
+    Future<?> waitForServerConnection();
+
+    Version daemonVersion();
+
+    Map<String, String> daemonVersionInfo();
+
+    Feerate getFeerate();
+
+    // ----------- config
+
+    List<String> listConfigKeys();
+
+    Optional<Object> getConfig(String key);
+
+    default Optional<Object> getConfig(ConfigKey key) {
+        return getConfig(key.getKey());
+    }
+
+    void setConfig(String key, String value);
+
+    default void setConfig(ConfigKey key, String value) {
+        setConfig(key.getKey(), value);
+    }
+
+    void unsetConfig(String key);
+
+    default void unsetConfig(ConfigKey key) {
+        unsetConfig(key.getKey());
+    }
+
+    // ----------- wallets
 
     default Seed createMnemonicSeed() {
         return createMnemonicSeed(MakeSeedParams.builder().build());
@@ -26,231 +66,114 @@ public interface ElectrumClient extends AutoCloseable {
 
     Wallet createWallet(CreateParams params);
 
-    Seed getMnemonicSeed(GetSeedParams params);
-
-    default Boolean isWalletSynchronized() {
-        return isWalletSynchronized(IsSynchronizedParams.builder().build());
-    }
-
-    Boolean isWalletSynchronized(IsSynchronizedParams params);
+    RestoreResponse restoreWallet(RestoreParams params);
 
     List<ListWalletEntry> listOpenWallets();
 
-    default Balance getBalance() {
-        return getBalance(GetBalanceParams.builder().build());
-    }
+    void loadWallet(@Nullable String walletPath, @Nullable String password);
 
-    Balance getBalance(GetBalanceParams params);
+    void unlockWallet(@Nullable String walletPath, @Nullable String password);
 
-    /**
-     * @deprecated use with wallet_path
-     */
-    @Deprecated
-    default List<String> listAddresses() {
-        return listAddresses(ListAddressParams.all());
-    }
-
-    default List<String> listAddressesFunded() {
-        return listAddresses(ListAddressParams.builder()
-                .funded(true)
-                .build());
-    }
-
-    List<String> listAddresses(ListAddressParams options);
+    boolean closeWallet(@Nullable String walletPath);
 
     /**
-     * @deprecated use with wallet_path
+     * Get the seed of a wallet.
+     *
+     * @throws IllegalStateException if electrum did not return a seed, e.g. for watch-only wallets
      */
-    @Deprecated
-    default List<AddressWithBalance> listAddressesWithBalance() {
-        return listAddressesWithBalance(ListAddressParams.all());
-    }
+    Seed getMnemonicSeed(@Nullable String walletPath, @Nullable String password);
 
-    List<AddressWithBalance> listAddressesWithBalance(ListAddressParams options);
+    boolean isWalletSynchronized(@Nullable String walletPath);
 
-    void setLabel(SetLabelParams params);
+    Future<?> waitForWalletSynchronization(@Nullable String walletPath);
 
-    Boolean isOwnerOfAddress(IsMineParams params);
+    // ----------- addresses
 
-    /**
-     * @deprecated use with wallet_path
-     */
-    @Deprecated
-    default Optional<String> getUnusedAddress() {
-        return getUnusedAddress(GetUnusedAddressParams.builder().build());
-    }
+    List<String> listAddresses(ListAddressParams params);
 
-    Optional<String> getUnusedAddress(GetUnusedAddressParams params);
+    List<AddressWithBalance> listAddressesWithBalance(ListAddressParams params);
 
-    /**
-     * @deprecated use with wallet_path
-     */
-    @Deprecated
-    default String createNewAddress() {
-        return createNewAddress(CreateNewAddressParams.builder().build());
-    }
+    Optional<String> getUnusedAddress(@Nullable String walletPath);
 
-    String createNewAddress(CreateNewAddressParams params);
+    String createNewAddress(@Nullable String walletPath);
+
+    boolean isOwnerOfAddress(String address, @Nullable String walletPath);
+
+    boolean isValidAddress(String address);
+
+    List<String> getPublicKeys(String address, @Nullable String walletPath);
+
+    void setLabel(String key, String label, @Nullable String walletPath);
+
+    boolean changeGapLimit(int gapLimit, @Nullable String walletPath);
+
+    int getMinAcceptableGap(@Nullable String walletPath);
+
+    boolean addAddressChangedNotificationCallback(String address, URI url);
+
+    boolean removeAddressChangedNotificationCallback(String address);
+
+    // ----------- balances and history
+
+    Balance getBalance(@Nullable String walletPath);
 
     Balance getAddressBalance(String address);
 
-    Utxos getUtxosByAddress(String address);
+    Utxos getUtxos(@Nullable String walletPath);
 
-    Utxos getUtxos(ListUnspentParams params);
+    Utxos getUtxosByAddress(String address);
 
     List<TxHashAndBlockHeight> getAddressHistory(String address);
 
-    /**
-     * @deprecated use with wallet_path
-     */
-    @Deprecated
-    default OnchainHistory getOnchainHistory() {
-        return getOnchainHistory(OnchainHistoryParams.builder().build());
-    }
-
     OnchainHistory getOnchainHistory(OnchainHistoryParams params);
-
-    /**
-     * @deprecated use with wallet_path
-     */
-    @Deprecated
-    default OnchainSummary getOnchainCapitalGains() {
-        return getOnchainCapitalGains(OnchainCapitalGainsParams.builder().build());
-    }
 
     OnchainSummary getOnchainCapitalGains(OnchainCapitalGainsParams params);
 
-    RawTx getRawTransaction(GetTransactionParams params);
+    AddRequestResponse addRequest(AddRequestParams params);
 
-    Tx getDeserializedTransaction(GetTransactionParams params);
+    // ----------- transactions
+
+    RawTx getRawTransaction(String txid, @Nullable String walletPath);
+
+    default Tx getDeserializedTransaction(String txid, @Nullable String walletPath) {
+        return getDeserializedTransaction(getRawTransaction(txid, walletPath));
+    }
 
     Tx getDeserializedTransaction(RawTx rawTx);
 
-    GetInfoResponse getInfo();
-
-    Feerate getFeerate();
-
-    boolean changeGapLimit(ChangeGapLimitParams params);
-
-    /**
-     * @deprecated use with wallet_path
-     */
-    @Deprecated
-    default int getMinAcceptableGap() {
-        return getMinAcceptableGap(GetMinAcceptableGapParams.builder().build());
-    }
-
-    int getMinAcceptableGap(GetMinAcceptableGapParams params);
-
-    boolean loadWallet(LoadWalletParams params);
-
-    boolean unlockWallet(UnlockWalletParams params);
-
-    Boolean closeWallet(CloseWalletParams params);
-
-    RestoreResponse restoreWallet(RestoreParams params);
-
-    List<String> listConfigKeys();
-
-    default Optional<Object> getConfig(ConfigKeyEnum key) {
-        return getConfig(key.getKey());
-    }
-
-    default Optional<Object> getConfig(ConfigKey key) {
-        return getConfig(key.getKey());
-    }
-
-    Optional<Object> getConfig(String key);
-
-    default void setConfig(ConfigKeyEnum key, String value) {
-        setConfig(key.getKey(), value);
-    }
-
-    default void setConfig(ConfigKey key, String value) {
-        setConfig(key.getKey(), value);
-    }
-
-    void setConfig(String key, String value);
-
-    default void unsetConfig(ConfigKeyEnum key) {
-        unsetConfig(key.getKey());
-    }
-
-    default void unsetConfig(ConfigKey key) {
-        unsetConfig(key.getKey());
-    }
-
-    void unsetConfig(String key);
-
     RawTx createTransaction(PaytoParams params);
-
-    /**
-     * @deprecated use with wallet_path
-     */
-    @Deprecated
-    RawTx createUnsignedTransactionSendingEntireBalance(String destinationAddress);
-
-    /**
-     * @deprecated use with wallet_path
-     */
-    @Deprecated
-    RawTx createUnsignedTransactionSendingEntireBalance(String destinationAddress, TxoValue fee);
 
     RawTx createUnsignedTransaction(TxoValue value,
                                     String destinationAddress,
                                     String changeAddress,
                                     TxoValue fee,
-                                    String walletPath,
-                                    String password);
-
-    /**
-     * @deprecated use with wallet_path
-     */
-    @Deprecated
-    RawTx createUnsignedTransaction(TxoValue value,
-                                    String destinationAddress,
-                                    String changeAddress);
+                                    @Nullable String walletPath,
+                                    @Nullable String password);
 
     /**
      * Sign an unsigned transaction.
      *
-     * @param params an unsigned transaction and wallet details
-     * @return a signed transaction
+     * <p>Electrum does not raise an error if it cannot sign (e.g. for watch-only wallets),
+     * but silently returns the unsigned transaction again.
+     *
+     * @throws IllegalStateException if electrum did not change the transaction
      */
-    RawTx signTransaction(SignTransactionParams params);
+    RawTx signTransaction(RawTx tx, @Nullable String walletPath, @Nullable String password);
 
+    /**
+     * Broadcast a transaction to the network.
+     *
+     * @return the transaction id
+     */
     String broadcast(RawTx rawTx);
 
-    Boolean addAddressChangedNotificationCallback(String address, URI url);
-
-    Boolean removeAddressChangedNotificationCallback(String address);
-
-    List<String> getPublicKeys(GetPubkeysParams params);
+    // ----------- messages
 
     String encryptMessage(String publicKeyHex, String plaintext);
 
-    String decryptMessage(DecryptParams params);
+    String decryptMessage(String publicKeyHex, String encryptedMessage, @Nullable String walletPath, @Nullable String password);
 
     String signMessage(String address, String message, @Nullable String walletPassphrase);
 
-    Boolean verifyMessage(String address, String signature, String message);
-
-    Version daemonVersion();
-
-    Map<String, String> daemonVersionInfo();
-
-    Boolean isValidAddress(String firstAddress);
-
-    /**
-     * @deprecated use with wallet_path
-     */
-    @Deprecated
-    Future<?> waitForWalletSynchronization();
-
-    Future<?> waitForWalletSynchronization(WalletParams wallet);
-
-    Future<?> waitForServerConnection();
-
-    AddRequestResponse addRequest(AddRequestParams params);
-
+    boolean verifyMessage(String address, String signature, String message);
 }

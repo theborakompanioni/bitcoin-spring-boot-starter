@@ -1,15 +1,32 @@
 package org.tbk.electrum.bitcoinj.model;
 
+import lombok.Builder;
+import lombok.NonNull;
+import lombok.Value;
 import org.bitcoinj.base.Coin;
 import org.bitcoinj.base.Sha256Hash;
+import org.tbk.electrum.model.Utxo;
 
-public interface BitcoinjUtxo {
+@Value
+@Builder
+public class BitcoinjUtxo {
 
-    Sha256Hash getTxHash();
+    public static BitcoinjUtxo from(Utxo utxo) {
+        return BitcoinjUtxo.builder()
+                .txHash(Sha256Hash.wrap(utxo.getTxHash()))
+                .txPos(utxo.getTxPos())
+                .height(utxo.getHeight())
+                .value(Coin.valueOf(utxo.getValue().getValue()))
+                .build();
+    }
 
-    int getTxPos();
+    @NonNull
+    Sha256Hash txHash;
 
-    long getHeight();
+    int txPos;
 
-    Coin getValue();
+    long height;
+
+    @NonNull
+    Coin value;
 }

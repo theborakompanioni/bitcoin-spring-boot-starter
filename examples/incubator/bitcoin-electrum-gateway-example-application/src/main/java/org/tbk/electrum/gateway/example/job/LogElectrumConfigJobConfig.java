@@ -10,7 +10,7 @@ import org.quartz.JobExecutionContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.tbk.electrum.ElectrumClient;
-import org.tbk.electrum.model.ConfigKeyEnum;
+import org.tbk.electrum.model.ConfigKey;
 
 @Slf4j
 @Configuration(proxyBeanMethods = false)
@@ -23,21 +23,21 @@ class LogElectrumConfigJobConfig {
 
         @Override
         public void execute(JobExecutionContext context) {
-            printConfig(ConfigKeyEnum.fee_policy_default);
-            printConfig(ConfigKeyEnum.network_skipmerklecheck);
-            printConfig(ConfigKeyEnum.wallet_spend_confirmed_only);
-            printConfig(ConfigKeyEnum.wallet_freeze_reused_address_utxos);
-            printConfig(ConfigKeyEnum.wallet_coin_chooser_output_rounding);
-            printConfig(ConfigKeyEnum.log_to_file);
+            printConfig(ConfigKey.fee_policy_default);
+            printConfig(ConfigKey.network_skipmerklecheck);
+            printConfig(ConfigKey.wallet_spend_confirmed_only);
+            printConfig(ConfigKey.wallet_freeze_reused_address_utxos);
+            printConfig(ConfigKey.wallet_coin_chooser_output_rounding);
+            printConfig(ConfigKey.log_to_file);
 
-            printConfig(ConfigKeyEnum.network_proxy_enabled);
-            printConfig(ConfigKeyEnum.network_proxy);
-            printConfig(ConfigKeyEnum.network_proxy_user);
-            printConfig(ConfigKeyEnum.network_proxy_password);
+            printConfig(ConfigKey.network_proxy_enabled);
+            printConfig(ConfigKey.network_proxy);
+            printConfig(ConfigKey.network_proxy_user);
+            printConfig(ConfigKey.network_proxy_password);
         }
 
-        private void printConfig(ConfigKeyEnum key) {
-            log.info("config '{}': {}", key.getKey().getKey(), this.client.getConfig(key).orElse(null));
+        private void printConfig(ConfigKey key) {
+            log.info("config '{}': {}", key.getKey(), this.client.getConfig(key).orElse(null));
         }
     }
 
