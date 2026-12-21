@@ -6,7 +6,6 @@ import lombok.Value;
 import org.tbk.electrum.rpc.command.GetFeerateResponse;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 
 @Value
 @Builder
@@ -14,18 +13,19 @@ public class Feerate {
     public static Feerate from(GetFeerateResponse val) {
         return Feerate.builder()
                 .policy(val.getPolicy())
-                .satPerVbyte(BigDecimal.valueOf(val.getSatPerKvb())
-                        .divide(BigDecimal.valueOf(1_000), 2, RoundingMode.UP))
+                .satPerKvbyte(val.getSatPerKvb())
                 .build();
     }
 
     @NonNull
     String policy;
 
-    @NonNull
-    BigDecimal satPerVbyte;
+    /**
+     * The fee rate as reported by electrum.
+     */
+    long satPerKvbyte;
 
-    public BigDecimal getSatPerKvbyte() {
-        return satPerVbyte.multiply(BigDecimal.valueOf(1_000));
+    public BigDecimal getSatPerVbyte() {
+        return BigDecimal.valueOf(satPerKvbyte, 3);
     }
 }

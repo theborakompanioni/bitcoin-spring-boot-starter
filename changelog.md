@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - electrum: `loadWallet` and `unlockWallet` return `void`, other client methods return `boolean` instead of `Boolean`
 - electrum: `ConfigKeyEnum` is renamed to `ConfigKey`, `BtcTxoValues` is replaced by `TxoValue.ofBtc(..)` and `TxoValue#toBtc()`
 - electrum: `SatPerVbyte` is removed - `Feerate#getSatPerVbyte()` returns the value directly
+- electrum: `Feerate` keeps the daemon's value in sat/kvB (`long getSatPerKvbyte()`), `getSatPerVbyte()` is derived without rounding
 - upgrade: update bitcoin testcontainer from v27 to v30 (no legacy wallets)
 - testcontainer: bitcoind container no longer passes `-upnp` (removed in Bitcoin Core v29)
 - upgrade: update cln testcontainer from v24.11.1 to v25.12
@@ -70,6 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - cln: shut down grpc channel only after all beans using it are destroyed
 - lnd: share a single grpc channel between all lnd api beans and shut it down gracefully (`shutdown-timeout`, default: 10 seconds)
 - electrum: apply configured connect timeout to the http client and close it with the client
+- electrum: fee rate is no longer rounded up (e.g. 1234 sat/kvB was reported as 1240)
 - jsonrpc-cache: build each cache from its own specification and apply defaults when unset
 - testcontainer: electrum-daemon container respects `startup-timeout` (default: 5 minutes, previously fixed to 60 seconds)
 - regtest: use configured `server-timeout` for the regtest miner
