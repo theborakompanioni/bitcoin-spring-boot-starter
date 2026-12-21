@@ -84,6 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - electrum: apply configured connect timeout to the http client and close it with the client
 - electrum: fee rate is no longer rounded up (e.g. 1234 sat/kvB was reported as 1240)
 - electrum: secrets (seed, passwords) are excluded from `toString()`
+- example: electrum gateway example no longer logs proxy credentials
 - electrum: parse address labels with quotes, escapes and unicode correctly
 - electrum: map locktime and input values of deserialized transactions
 - electrum: address history entries with height -1 are in the mempool

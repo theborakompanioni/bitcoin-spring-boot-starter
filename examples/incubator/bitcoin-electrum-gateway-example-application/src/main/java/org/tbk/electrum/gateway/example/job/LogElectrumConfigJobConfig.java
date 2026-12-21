@@ -31,13 +31,17 @@ class LogElectrumConfigJobConfig {
             printConfig(ConfigKey.log_to_file);
 
             printConfig(ConfigKey.network_proxy_enabled);
-            printConfig(ConfigKey.network_proxy);
-            printConfig(ConfigKey.network_proxy_user);
-            printConfig(ConfigKey.network_proxy_password);
+            // may contain credentials
+            printIsConfigured(ConfigKey.network_proxy);
+            printIsConfigured(ConfigKey.network_proxy_user);
         }
 
         private void printConfig(ConfigKey key) {
             log.info("config '{}': {}", key.getKey(), this.client.getConfig(key).orElse(null));
+        }
+
+        private void printIsConfigured(ConfigKey key) {
+            log.info("config '{}' is set: {}", key.getKey(), this.client.getConfig(key).isPresent());
         }
     }
 
