@@ -1,7 +1,8 @@
-package org.tbk.electrum.model;
+package org.tbk.electrum;
+
+import org.tbk.electrum.model.*;
 
 import org.junit.jupiter.api.Test;
-import org.tbk.electrum.rpc.command.GetFeerateResponse;
 
 import java.math.BigDecimal;
 
@@ -12,7 +13,7 @@ class FeerateTest {
 
     @Test
     void itShouldKeepDaemonValueExactly() {
-        Feerate feerate = Feerate.from(GetFeerateResponse.builder()
+        Feerate feerate = ResponseMapper.toFeerate(GetFeerateResponse.builder()
                 .policy("feerate:1234")
                 .satPerKvb(1234L)
                 .build());

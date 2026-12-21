@@ -5,7 +5,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import lombok.extern.slf4j.Slf4j;
 import org.bitcoinj.base.Sha256Hash;
 import org.reactivestreams.Subscriber;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.WalletParams;
 import org.tbk.bitcoin.regtest.scenario.RegtestAction;
 import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.model.OnchainHistory;

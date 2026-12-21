@@ -1,11 +1,6 @@
 package org.tbk.electrum;
 
-import org.tbk.electrum.common.ListAddressParams;
 import org.tbk.electrum.model.*;
-import org.tbk.electrum.rpc.command.AddRequestParams;
-import org.tbk.electrum.rpc.command.AddRequestResponse;
-import org.tbk.electrum.rpc.command.OnchainCapitalGainsParams;
-import org.tbk.electrum.rpc.command.OnchainHistoryParams;
 
 import java.time.Duration;
 import java.util.List;
@@ -106,7 +101,10 @@ public interface ElectrumWallet {
 
     OnchainSummary getOnchainCapitalGains(OnchainCapitalGainsParams params);
 
-    AddRequestResponse addRequest(AddRequestParams params);
+    /**
+     * Create an on-chain payment request with a new address.
+     */
+    PaymentRequest addRequest(AddRequestParams params);
 
     // ----------- transactions
 

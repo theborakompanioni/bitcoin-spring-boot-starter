@@ -1,4 +1,4 @@
-package org.tbk.electrum.common;
+package org.tbk.electrum.model;
 
 import lombok.Builder;
 import lombok.Value;

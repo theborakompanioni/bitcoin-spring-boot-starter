@@ -6,11 +6,11 @@ import org.bitcoinj.base.Coin;
 import org.tbk.bitcoin.zeromq.client.MessagePublishService;
 import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.ElectrumWallet;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.WalletParams;
 import org.tbk.electrum.model.Balance;
 import org.tbk.electrum.model.OnchainHistory;
 import org.tbk.electrum.model.TxoValue;
-import org.tbk.electrum.rpc.command.GetInfoResponse;
+import org.tbk.electrum.model.DaemonInfo;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 
@@ -40,7 +40,7 @@ public final class ElectrumdStatusLogging {
     public static void logStatus(ElectrumDaemon electrumClient,
                                  WalletParams walletParams) {
         try {
-            GetInfoResponse info = electrumClient.getInfo();
+            DaemonInfo info = electrumClient.getInfo();
             ElectrumWallet wallet = electrumClient.wallet(walletParams);
             boolean walletSynchronized = wallet.isSynchronized();
 

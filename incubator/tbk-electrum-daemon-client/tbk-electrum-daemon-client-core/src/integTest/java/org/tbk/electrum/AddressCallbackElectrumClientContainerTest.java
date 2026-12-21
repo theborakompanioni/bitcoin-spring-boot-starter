@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.tbk.bitcoin.regtest.electrum.scenario.ElectrumRegtestActions;
 import org.tbk.bitcoin.regtest.scenario.BitcoinRegtestActions;
 import org.tbk.electrum.AddressCallbackElectrumClientContainerTest.ElectrumDaemonContainerTestApplication.TestCtrl;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.WalletParams;
 import org.tbk.electrum.model.TxoValue;
 import org.tbk.spring.testcontainer.core.MoreTestcontainers;
 import org.testcontainers.Testcontainers;

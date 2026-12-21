@@ -17,13 +17,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.WalletParams;
 import org.tbk.bitcoin.regtest.electrum.scenario.ElectrumRegtestActions;
 import org.tbk.bitcoin.regtest.mining.RegtestMiner;
 import org.tbk.bitcoin.regtest.mining.RegtestMinerImpl;
 import org.tbk.bitcoin.regtest.scenario.BitcoinRegtestActions;
 import org.tbk.electrum.bitcoinj.BitcoinjElectrumClient;
-import org.tbk.electrum.rpc.command.ListWalletEntry;
+import org.tbk.electrum.model.OpenWallet;
 import org.tbk.spring.testcontainer.electrumd.ElectrumDaemonContainer;
 import org.tbk.spring.testcontainer.electrumx.ElectrumxContainer;
 import org.tbk.spring.testcontainer.test.MoreTestcontainerTestUtil;
@@ -112,7 +112,7 @@ class ElectrumRegtestScenarioTest {
     void itShouldHaveFluentSyntaxToSendBalance() {
         Stopwatch sw = Stopwatch.createStarted();
 
-        ListWalletEntry listWalletEntry = electrumClient.delegate().listOpenWallets().stream()
+        OpenWallet listWalletEntry = electrumClient.delegate().listOpenWallets().stream()
                 .filter(it -> it.getPath().endsWith("default_wallet"))
                 .findFirst()
                 .orElseThrow();

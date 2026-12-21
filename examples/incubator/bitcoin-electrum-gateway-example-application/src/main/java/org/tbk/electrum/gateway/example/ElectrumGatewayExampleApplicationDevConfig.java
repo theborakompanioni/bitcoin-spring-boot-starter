@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.tbk.bitcoin.zeromq.client.MessagePublishService;
 import org.tbk.electrum.ElectrumDaemon;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.WalletParams;
 
 import static org.quartz.SimpleScheduleBuilder.repeatSecondlyForever;
 import static org.tbk.bitcoin.regtest.common.BitcoindStatusLogging.logBitcoinStatusOnNewBlock;

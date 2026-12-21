@@ -4,24 +4,15 @@ import lombok.Builder;
 import lombok.NonNull;
 import lombok.Singular;
 import lombok.Value;
-import org.tbk.electrum.rpc.command.OnchainHistoryResponse;
 
 import javax.annotation.Nullable;
 import java.time.Instant;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
 @Value
 @Builder
 public class OnchainHistory {
-    public static OnchainHistory from(List<OnchainHistoryResponse.HistoricTransaction> val) {
-        return OnchainHistory.builder()
-                .transactions(val.stream()
-                        .map(OnchainHistory.Transaction::from)
-                        .toList())
-                .build();
-    }
 
 
     @Singular("addTransaction")
@@ -30,43 +21,6 @@ public class OnchainHistory {
     @Value
     @Builder
     public static class Transaction {
-        public static Transaction from(OnchainHistoryResponse.HistoricTransaction val) {
-            List<OnchainHistory.HistoryTxInput> inputsOrEmpty = Optional.ofNullable(val.getInputs())
-                    .map(inputs -> inputs.stream()
-                            .map(input -> OnchainHistory.HistoryTxInput.builder()
-                                    .txHash(input.getPrevoutHash())
-                                    .outputIndex(input.getPrevoutN())
-                                    .build())
-                            .toList())
-                    .orElseGet(Collections::emptyList);
-
-            List<OnchainHistory.HistoryTxOutput> outputsOrEmpty = Optional.ofNullable(val.getOutputs())
-                    .map(outputs -> outputs.stream()
-                            .map(output -> OnchainHistory.HistoryTxOutput.builder()
-                                    .value(TxoValue.of(output.getValueSat()))
-                                    .address(output.getAddress())
-                                    .build())
-                            .toList())
-                    .orElseGet(Collections::emptyList);
-
-            Instant timestampOrNull = Optional.ofNullable(val.getTimestamp())
-                    .map(Instant::ofEpochSecond)
-                    .orElse(null);
-
-            return OnchainHistory.Transaction.builder()
-                    .balance(TxoValue.ofBtc(val.getBalance()))
-                    .txHash(val.getTxid())
-                    .value(TxoValue.ofBtc(val.getValue()))
-                    .incoming(val.isIncoming())
-                    .confirmations(val.getConfirmations())
-                    .timestamp(timestampOrNull)
-                    .height(val.getHeight())
-                    .label(val.getLabel())
-                    .txPosInBlock(val.getTxPosInBlock())
-                    .inputs(inputsOrEmpty)
-                    .outputs(outputsOrEmpty)
-                    .build();
-        }
 
         /**
          * The wallet balance after the transaction takes effect.

@@ -7,7 +7,7 @@ import org.bitcoinj.core.Transaction;
 import org.bitcoinj.crypto.ECKey;
 import org.tbk.electrum.ElectrumWallet;
 import org.tbk.electrum.bitcoinj.model.BitcoinjBalance;
-import org.tbk.electrum.common.ListAddressParams;
+import org.tbk.electrum.model.ListAddressParams;
 import org.tbk.electrum.model.RawTx;
 
 import java.nio.ByteBuffer;

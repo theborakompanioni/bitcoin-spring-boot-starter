@@ -5,7 +5,7 @@ import org.bitcoinj.core.NetworkParameters;
 import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.bitcoinj.model.BitcoinjBalance;
 import org.tbk.electrum.bitcoinj.model.BitcoinjUtxos;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.WalletParams;
 
 import javax.annotation.Nullable;
 import java.net.URI;

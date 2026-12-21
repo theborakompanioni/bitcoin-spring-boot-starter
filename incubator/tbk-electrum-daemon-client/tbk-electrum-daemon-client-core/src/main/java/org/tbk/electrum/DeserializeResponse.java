@@ -1,4 +1,4 @@
-package org.tbk.electrum.rpc.command;
+package org.tbk.electrum;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -44,7 +44,7 @@ import java.util.List;
 @Builder
 @Jacksonized
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class DeserializeResponse {
+class DeserializeResponse {
 
     // TODO: verify it is part of the response
     @Nullable

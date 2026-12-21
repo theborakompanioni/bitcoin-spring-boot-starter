@@ -21,10 +21,9 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 import org.tbk.bitcoin.regtest.electrum.faucet.ElectrumRegtestFaucet;
 import org.tbk.bitcoin.regtest.mining.RegtestMiner;
-import org.tbk.electrum.common.ListAddressParams;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.ListAddressParams;
+import org.tbk.electrum.model.WalletParams;
 import org.tbk.electrum.model.*;
-import org.tbk.electrum.rpc.command.*;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 

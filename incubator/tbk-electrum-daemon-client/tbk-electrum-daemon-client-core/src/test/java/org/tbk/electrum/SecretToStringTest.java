@@ -1,12 +1,11 @@
 package org.tbk.electrum;
 
 import org.junit.jupiter.api.Test;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.WalletParams;
 import org.tbk.electrum.model.Seed;
 import org.tbk.electrum.model.Wallet;
-import org.tbk.electrum.rpc.command.CreateParams;
-import org.tbk.electrum.rpc.command.CreateResponse;
-import org.tbk.electrum.rpc.command.RestoreParams;
+import org.tbk.electrum.model.CreateParams;
+import org.tbk.electrum.model.RestoreParams;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;

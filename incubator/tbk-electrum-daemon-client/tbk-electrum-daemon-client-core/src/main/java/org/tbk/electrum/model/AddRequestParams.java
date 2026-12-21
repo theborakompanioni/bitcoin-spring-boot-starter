@@ -1,9 +1,8 @@
-package org.tbk.electrum.rpc.command;
+package org.tbk.electrum.model;
 
 import lombok.Builder;
 import lombok.NonNull;
 import lombok.Value;
-import org.tbk.electrum.model.TxoValue;
 
 import javax.annotation.Nullable;
 import java.time.Duration;

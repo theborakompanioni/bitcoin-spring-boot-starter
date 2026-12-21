@@ -1,7 +1,8 @@
-package org.tbk.electrum.model;
+package org.tbk.electrum;
+
+import org.tbk.electrum.model.*;
 
 import org.junit.jupiter.api.Test;
-import org.tbk.electrum.rpc.command.DeserializeResponse;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Optional;
@@ -36,7 +37,7 @@ class TxTest {
                 }
                 """, DeserializeResponse.class);
 
-        Tx tx = Tx.from(response);
+        Tx tx = ResponseMapper.toTx(response);
 
         assertThat(tx.getLocktime(), is(4_294_967_295L));
         assertThat(tx.getInputs(), hasSize(1));
@@ -65,6 +66,6 @@ class TxTest {
                 }
                 """, DeserializeResponse.class);
 
-        assertThat(Tx.from(response).getInputs().getFirst().getValue(), is(Optional.empty()));
+        assertThat(ResponseMapper.toTx(response).getInputs().getFirst().getValue(), is(Optional.empty()));
     }
 }

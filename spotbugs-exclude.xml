@@ -200,9 +200,4 @@
         <Class name="org.tbk.spring.lnurl.security.session.LnurlAuthSessionRedirectStrategy"/>
         <Bug pattern="SERVLET_HEADER"/>
     </Match>
-    <Match>
-        <!-- 'getTxid' (GetTransactionParams) vs. 'getTxId' (OnchainHistoryResponse): renaming would break the public api -->
-        <Class name="org.tbk.electrum.rpc.command.GetTransactionParams"/>
-        <Bug pattern="NM_CONFUSING"/>
-    </Match>
 </FindBugsFilter>

@@ -1,7 +1,6 @@
 package org.tbk.electrum;
 
 import org.tbk.electrum.model.*;
-import org.tbk.electrum.rpc.command.*;
 import tools.jackson.core.type.TypeReference;
 
 import javax.annotation.Nullable;
@@ -14,6 +13,7 @@ import java.util.Optional;
 import static java.util.Objects.requireNonNull;
 import static org.tbk.electrum.JsonRpcClient.params;
 import static org.tbk.electrum.JsonRpcClient.poll;
+import static org.tbk.electrum.ResponseMapper.*;
 
 final class ElectrumDaemonImpl implements ElectrumDaemon {
 
@@ -26,8 +26,8 @@ final class ElectrumDaemonImpl implements ElectrumDaemon {
     // ----------- daemon
 
     @Override
-    public GetInfoResponse getInfo() {
-        return rpc.callNonNull("getinfo", params(), GetInfoResponse.class);
+    public DaemonInfo getInfo() {
+        return toDaemonInfo(rpc.callNonNull("getinfo", params(), GetInfoResponse.class));
     }
 
     @Override
@@ -48,7 +48,7 @@ final class ElectrumDaemonImpl implements ElectrumDaemon {
 
     @Override
     public Feerate getFeerate() {
-        return Feerate.from(rpc.callNonNull("getfeerate", params(), GetFeerateResponse.class));
+        return toFeerate(rpc.callNonNull("getfeerate", params(), GetFeerateResponse.class));
     }
 
     // ----------- config
@@ -96,7 +96,7 @@ final class ElectrumDaemonImpl implements ElectrumDaemon {
             throw new IllegalArgumentException("'password' must not be empty if encryption is enabled");
         }
 
-        return Wallet.from(rpc.callNonNull("create", params(
+        return toWallet(rpc.callNonNull("create", params(
                 "passphrase", params.getPassphrase(),
                 "encrypt_file", params.getEncryptFile(),
                 "seed_type", params.getSeedType(),
@@ -106,20 +106,23 @@ final class ElectrumDaemonImpl implements ElectrumDaemon {
     }
 
     @Override
-    public RestoreResponse restoreWallet(RestoreParams params) {
+    public String restoreWallet(RestoreParams params) {
         return rpc.callNonNull("restore", params(
                 "text", params.getText(),
                 "passphrase", params.getPassphrase(),
                 "encrypt_file", params.getEncryptFile(),
                 "password", params.getPassword(),
                 "wallet_path", params.getWalletPath()
-        ), RestoreResponse.class);
+        ), RestoreResponse.class).getPath();
     }
 
     @Override
-    public List<ListWalletEntry> listOpenWallets() {
-        return rpc.callNonNull("list_wallets", params(), new TypeReference<>() {
+    public List<OpenWallet> listOpenWallets() {
+        List<ListWalletEntry> result = rpc.callNonNull("list_wallets", params(), new TypeReference<>() {
         });
+        return result.stream()
+                .map(ResponseMapper::toOpenWallet)
+                .toList();
     }
 
     // ----------- addresses
@@ -131,12 +134,12 @@ final class ElectrumDaemonImpl implements ElectrumDaemon {
 
     @Override
     public Balance getAddressBalance(String address) {
-        return Balance.from(rpc.callNonNull("getaddressbalance", params("address", address), AddressBalanceResponse.class));
+        return toBalance(rpc.callNonNull("getaddressbalance", params("address", address), AddressBalanceResponse.class));
     }
 
     @Override
     public Utxos getUtxosByAddress(String address) {
-        return Utxos.fromAddressUnspent(address, rpc.callNonNull("getaddressunspent", params("address", address), new TypeReference<>() {
+        return toUtxos(address, rpc.callNonNull("getaddressunspent", params("address", address), new TypeReference<>() {
         }));
     }
 
@@ -145,7 +148,7 @@ final class ElectrumDaemonImpl implements ElectrumDaemon {
         List<AddressHistoryResponse.Entry> result = rpc.callNonNull("getaddresshistory", params("address", address), new TypeReference<>() {
         });
         return result.stream()
-                .map(TxHashAndBlockHeight::from)
+                .map(ResponseMapper::toTxHashAndBlockHeight)
                 .toList();
     }
 
@@ -164,7 +167,7 @@ final class ElectrumDaemonImpl implements ElectrumDaemon {
 
     @Override
     public Tx getDeserializedTransaction(RawTx rawTx) {
-        return Tx.from(rpc.callNonNull("deserialize", params("tx", rawTx.getHex()), DeserializeResponse.class));
+        return toTx(rpc.callNonNull("deserialize", params("tx", rawTx.getHex()), DeserializeResponse.class));
     }
 
     @Override

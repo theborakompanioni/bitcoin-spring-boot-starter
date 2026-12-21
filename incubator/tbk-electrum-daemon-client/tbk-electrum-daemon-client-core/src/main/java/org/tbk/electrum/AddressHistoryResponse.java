@@ -1,4 +1,4 @@
-package org.tbk.electrum.rpc.command;
+package org.tbk.electrum;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -9,30 +9,21 @@ import lombok.Value;
 import lombok.extern.jackson.Jacksonized;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
-public final class AddressUnspentResponse {
+final class AddressHistoryResponse {
 
     @Value
     @Builder
     @Jacksonized
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public static class AddressUnspentEntry {
-
+    public static class Entry {
+        // block height if confirmed; for mempool txs 0 if all inputs are confirmed, and -1 otherwise.
+        // see:
+        // - https://electrumx.readthedocs.io/en/latest/protocol-methods.html#blockchain-scripthash-get-history
+        // - https://electrumx.readthedocs.io/en/latest/protocol-methods.html#blockchain-scripthash-get-mempool
         @JsonProperty("height")
         long height;
 
         @JsonProperty("tx_hash")
         String txHash;
-
-        @JsonProperty("tx_pos")
-        int txPos;
-
-        /**
-         * Value in Satoshi.
-         *
-         * <p>At the time of writing 1 BTC is 10^8 Satoshi ;-)
-         * 1 BTC := 100_000_000 Satoshi
-         */
-        @JsonProperty("value")
-        long value;
     }
 }

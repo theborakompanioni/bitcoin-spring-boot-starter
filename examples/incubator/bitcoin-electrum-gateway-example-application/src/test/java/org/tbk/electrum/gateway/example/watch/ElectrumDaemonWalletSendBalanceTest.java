@@ -3,7 +3,7 @@ package org.tbk.electrum.gateway.example.watch;
 import org.junit.jupiter.api.Test;
 import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.ElectrumWallet;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.WalletParams;
 import org.tbk.electrum.model.OnchainSummary;
 import org.tbk.electrum.model.RawTx;
 import org.tbk.electrum.model.TxoValue;

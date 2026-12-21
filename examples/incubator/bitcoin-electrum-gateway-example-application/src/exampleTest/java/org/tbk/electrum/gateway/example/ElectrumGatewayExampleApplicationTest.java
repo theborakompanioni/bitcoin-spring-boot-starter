@@ -21,7 +21,7 @@ import org.tbk.electrum.ElectrumClientFactory;
 import org.tbk.electrum.config.ElectrumDaemonJsonrpcConfig;
 import org.tbk.electrum.config.ElectrumDaemonJsonrpcConfigBuilder;
 import org.tbk.electrum.model.Balance;
-import org.tbk.electrum.rpc.command.GetInfoResponse;
+import org.tbk.electrum.model.DaemonInfo;
 import org.tbk.spring.testcontainer.electrumd.ElectrumDaemonContainer;
 import org.tbk.spring.testcontainer.electrumd.config.ElectrumDaemonContainerConfig;
 import org.tbk.spring.testcontainer.electrumd.config.SimpleElectrumDaemonContainerFactory;
@@ -100,7 +100,7 @@ class ElectrumGatewayExampleApplicationTest {
 
         assertThat(primaryElectrumClient.awaitServerConnection(Duration.ofSeconds(30)), is(true));
 
-        GetInfoResponse daemonStatusResponse = primaryElectrumClient.getInfo();
+        DaemonInfo daemonStatusResponse = primaryElectrumClient.getInfo();
         assertThat(daemonStatusResponse.isConnected(), is(true));
     }
 
@@ -116,7 +116,7 @@ class ElectrumGatewayExampleApplicationTest {
 
         assertThat(secondaryElectrumClient.awaitServerConnection(Duration.ofSeconds(30)), is(true));
 
-        GetInfoResponse daemonStatusResponse = secondaryElectrumClient.getInfo();
+        DaemonInfo daemonStatusResponse = secondaryElectrumClient.getInfo();
         assertThat(daemonStatusResponse.isConnected(), is(true));
     }
 

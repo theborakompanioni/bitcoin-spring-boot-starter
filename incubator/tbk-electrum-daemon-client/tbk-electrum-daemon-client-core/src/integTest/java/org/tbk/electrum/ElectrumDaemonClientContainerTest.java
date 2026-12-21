@@ -11,15 +11,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
-import org.tbk.electrum.common.ListAddressParams;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.ListAddressParams;
+import org.tbk.electrum.model.WalletParams;
 import org.tbk.electrum.model.*;
-import org.tbk.electrum.rpc.command.*;
 import org.tbk.spring.testcontainer.electrumd.ElectrumDaemonContainer;
 import org.tbk.spring.testcontainer.electrumx.ElectrumxContainer;
 import org.tbk.spring.testcontainer.test.MoreTestcontainerTestUtil;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -101,7 +101,7 @@ class ElectrumDaemonClientContainerTest {
     void testGetInfo() throws Exception {
         assertThat(sut.awaitServerConnection(Duration.ofSeconds(10)), is(true));
 
-        GetInfoResponse infoResponse = sut.getInfo();
+        DaemonInfo infoResponse = sut.getInfo();
 
         assertThat(infoResponse.getNetwork(), is("regtest"));
         assertThat(infoResponse.getPath(), is(not(emptyOrNullString())));
@@ -330,70 +330,66 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testRestoreWalletSuccess() {
-        RestoreResponse result = sut.restoreWallet(RestoreParams.builder()
+        String restoredWalletPath = sut.restoreWallet(RestoreParams.builder()
                 .text("truth fever mom transfer steak immense lake jacket glide bring fancy electric")
                 .walletPath("restored_wallet")
                 .build());
-
-        assertThat(result.getMessage(), is("This wallet was restored offline. It may contain more addresses than displayed. Start a daemon and use load_wallet to sync its history."));
-        assertThat(result.getPath(), is("/home/electrum/.electrum/regtest/wallets/restored_wallet"));
+        assertThat(restoredWalletPath, is("/home/electrum/.electrum/regtest/wallets/restored_wallet"));
 
         try {
-            sut.wallet(result.getPath()).load();
+            sut.wallet(restoredWalletPath).load();
         } finally {
-            Boolean closed = sut.wallet(result.getPath()).unload();
+            Boolean closed = sut.wallet(restoredWalletPath).unload();
             assertThat(closed, is(true));
         }
     }
 
     @Test
     void testRestoreAndLoadEncryptedWalletSuccess() {
-        RestoreResponse result = sut.restoreWallet(RestoreParams.builder()
+        String restoredWalletPath = sut.restoreWallet(RestoreParams.builder()
                 .text("truth fever mom transfer steak immense lake jacket glide bring fancy electric")
                 .walletPath("restored_wallet_encrypted")
                 .encryptFile(true)
                 .password("correcthorsebatterystaple")
                 .build());
-
-        assertThat(result.getMessage(), is("This wallet was restored offline. It may contain more addresses than displayed. Start a daemon and use load_wallet to sync its history."));
-        assertThat(result.getPath(), is("/home/electrum/.electrum/regtest/wallets/restored_wallet_encrypted"));
+        assertThat(restoredWalletPath, is("/home/electrum/.electrum/regtest/wallets/restored_wallet_encrypted"));
 
         try {
-            sut.wallet(result.getPath(), "correcthorsebatterystaple").load();
+            sut.wallet(restoredWalletPath, "correcthorsebatterystaple").load();
         } finally {
-            Boolean closed = sut.wallet(result.getPath()).unload();
+            Boolean closed = sut.wallet(restoredWalletPath).unload();
             assertThat(closed, is(true));
         }
     }
 
     @Test
     void testUnlockWalletSuccess() {
-        RestoreResponse result = sut.restoreWallet(RestoreParams.builder()
+        String restoredWalletPath = sut.restoreWallet(RestoreParams.builder()
                 .text(sut.createMnemonicSeed().getPhrase())
                 .walletPath("unlock_wallet")
                 .password("correcthorsebatterystaple")
                 .build());
 
-        assertThat(result.getPath(), is("/home/electrum/.electrum/regtest/wallets/unlock_wallet"));
+        assertThat(restoredWalletPath, is("/home/electrum/.electrum/regtest/wallets/unlock_wallet"));
 
         try {
-            sut.wallet(result.getPath(), "correcthorsebatterystaple").load();
+            sut.wallet(restoredWalletPath, "correcthorsebatterystaple").load();
 
-            ListWalletEntry listWalletEntry0 = sut.listOpenWallets().stream()
-                    .filter(it -> result.getPath().equals(it.getPath()))
+            OpenWallet listWalletEntry0 = sut.listOpenWallets().stream()
+                    .filter(it -> restoredWalletPath.equals(it.getPath()))
                     .findFirst()
                     .orElseThrow();
-            assertThat(listWalletEntry0.getUnlocked(), is(false));
+            assertThat(listWalletEntry0.isUnlocked(), is(false));
 
-            sut.wallet(result.getPath(), "correcthorsebatterystaple").unlock();
+            sut.wallet(restoredWalletPath, "correcthorsebatterystaple").unlock();
 
-            ListWalletEntry listWalletEntry1 = sut.listOpenWallets().stream()
-                    .filter(it -> result.getPath().equals(it.getPath()))
+            OpenWallet listWalletEntry1 = sut.listOpenWallets().stream()
+                    .filter(it -> restoredWalletPath.equals(it.getPath()))
                     .findFirst()
                     .orElseThrow();
-            assertThat(listWalletEntry1.getUnlocked(), is(true));
+            assertThat(listWalletEntry1.isUnlocked(), is(true));
         } finally {
-            Boolean closed = sut.wallet(result.getPath()).unload();
+            Boolean closed = sut.wallet(restoredWalletPath).unload();
             assertThat(closed, is(true));
         }
     }
@@ -407,16 +403,16 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testListWallets() {
-        List<ListWalletEntry> wallets = sut.listOpenWallets();
+        List<OpenWallet> wallets = sut.listOpenWallets();
         assertThat(wallets, hasSize(greaterThanOrEqualTo(1)));
 
-        ListWalletEntry listWalletEntry = wallets.stream()
+        OpenWallet listWalletEntry = wallets.stream()
                 .filter(it -> it.getPath().equals(defaultWalletParams.getWalletPath()))
                 .findFirst()
                 .orElseThrow();
 
-        assertThat("wallet is synchronized", listWalletEntry.getSynced(), either(is(true)).or(is(false)));
-        assertThat("wallet is locked", listWalletEntry.getUnlocked(), is(true));
+        assertThat("wallet is synchronized", listWalletEntry.isSynced(), either(is(true)).or(is(false)));
+        assertThat("wallet is locked", listWalletEntry.isUnlocked(), is(true));
     }
 
     @Test
@@ -746,49 +742,49 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testAddRequest0() {
-        AddRequestResponse result = sut.wallet(defaultWalletParams).addRequest(AddRequestParams.builder()
+        PaymentRequest result = sut.wallet(defaultWalletParams).addRequest(AddRequestParams.builder()
                 .amount(TxoValue.of(21_000))
                 .build());
         assertThat(result, is(notNullValue()));
-        assertThat(result.getAmount(), is(21_000L));
+        assertThat(result.getAmount(), is(Optional.of(TxoValue.of(21_000))));
         assertThat(result.getMessage(), is(""));
-        assertThat(result.isLightning(), is(false));
-        assertThat(result.getRequestId(), is(not(emptyOrNullString())));
-        assertThat(result.getExpiry(), is(greaterThanOrEqualTo(1L)));
-        assertThat(result.getTimestamp(), is(greaterThanOrEqualTo(1L)));
+        assertThat(result.getId(), is(not(emptyOrNullString())));
+        assertThat(result.getExpiry(), is(Duration.ofHours(1)));
+        assertThat(result.getTimestamp().isAfter(Instant.EPOCH), is(true));
         assertThat(result.getStatus(), is(0));
         assertThat(result.getStatusMessage(), is("Expires in about 1 hour"));
     }
 
     @Test
     void testAddRequest1ZeroAmount() {
-        AddRequestResponse result = sut.wallet(defaultWalletParams).addRequest(AddRequestParams.builder()
+        PaymentRequest result = sut.wallet(defaultWalletParams).addRequest(AddRequestParams.builder()
                 .amount(TxoValue.of(0))
                 .build());
         assertThat(result, is(notNullValue()));
-        assertThat(result.getAmount(), is(nullValue()));
+        assertThat(result.getAmount(), is(Optional.empty()));
     }
 
     @Test
     void testAddRequest2Expired() {
-        AddRequestResponse result = sut.wallet(defaultWalletParams).addRequest(AddRequestParams.builder()
+        PaymentRequest result = sut.wallet(defaultWalletParams).addRequest(AddRequestParams.builder()
                 .amount(TxoValue.of(21_000))
                 .expiry(Duration.ofSeconds(1).negated())
                 .build());
         assertThat(result, is(notNullValue()));
-        assertThat(result.getExpiry(), is(-1L));
+        assertThat(result.getExpiry(), is(Duration.ofSeconds(-1)));
         assertThat(result.getStatus(), is(1));
         assertThat(result.getStatusMessage(), is("Expired"));
     }
 
     @Test
     void testAddRequest3NeverExpire() {
-        AddRequestResponse result = sut.wallet(defaultWalletParams).addRequest(AddRequestParams.builder()
+        PaymentRequest result = sut.wallet(defaultWalletParams).addRequest(AddRequestParams.builder()
                 .amount(TxoValue.of(21_000))
                 .expiry(Duration.ZERO)
                 .build());
         assertThat(result, is(notNullValue()));
-        assertThat(result.getAmount(), is(21_000L));
+        assertThat(result.getAmount(), is(Optional.of(TxoValue.of(21_000))));
+        assertThat(result.getExpiry(), is(Duration.ZERO));
         assertThat(result.getStatusMessage(), is("Unpaid"));
     }
 

@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.tbk.bitcoin.zeromq.client.MessagePublishService;
 import org.tbk.electrum.ElectrumDaemon;
-import org.tbk.electrum.rpc.command.GetInfoResponse;
+import org.tbk.electrum.model.DaemonInfo;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 import reactor.core.scheduler.Schedulers;
@@ -43,7 +43,7 @@ class ElectrumDaemonExampleApplicationConfig {
                     .subscribeOn(Schedulers.single())
                     .subscribe(val -> {
                         try {
-                            GetInfoResponse daemonStatus = electrumClient.getInfo();
+                            DaemonInfo daemonStatus = electrumClient.getInfo();
                             log.info("[electrum] blockchain height: {} (server height: {})", daemonStatus.getBlockchainHeight(), daemonStatus.getServerHeight());
                         } catch (Exception e) {
                             log.error("", e);
@@ -67,7 +67,7 @@ class ElectrumDaemonExampleApplicationConfig {
 
             Disposable subscription = Flux.from(bitcoinBlockPublishService).subscribe(val -> {
                 try {
-                    GetInfoResponse daemonStatus = electrumClient.getInfo();
+                    DaemonInfo daemonStatus = electrumClient.getInfo();
                     log.info("[electrum] blockchain height: {} (server height: {})", daemonStatus.getBlockchainHeight(), daemonStatus.getServerHeight());
                 } catch (Exception e) {
                     log.error("", e);

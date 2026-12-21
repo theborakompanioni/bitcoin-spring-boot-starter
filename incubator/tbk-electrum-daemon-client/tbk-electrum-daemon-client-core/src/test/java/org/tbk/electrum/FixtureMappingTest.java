@@ -3,9 +3,8 @@ package org.tbk.electrum;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.tbk.electrum.common.ListAddressParams;
+import org.tbk.electrum.model.ListAddressParams;
 import org.tbk.electrum.model.*;
-import org.tbk.electrum.rpc.command.*;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -70,7 +69,7 @@ class FixtureMappingTest {
     void getinfo() {
         fixture("getinfo");
 
-        GetInfoResponse info = sut.getInfo();
+        DaemonInfo info = sut.getInfo();
 
         assertThat(info.getNetwork(), is("regtest"));
         assertThat(info.isConnected(), is(true));
@@ -229,29 +228,33 @@ class FixtureMappingTest {
     void listWallets() {
         fixture("list_wallets");
 
-        List<ListWalletEntry> wallets = sut.listOpenWallets();
+        List<OpenWallet> wallets = sut.listOpenWallets();
 
         assertThat(wallets, hasSize(2));
         assertThat(wallets.getFirst().getPath(), is(WALLET_PATH));
-        assertThat(wallets.getFirst().getSynced(), is(true));
-        assertThat(wallets.getFirst().getUnlocked(), is(true));
+        assertThat(wallets.getFirst().isSynced(), is(true));
+        assertThat(wallets.getFirst().isUnlocked(), is(true));
     }
 
     @Test
     void addRequest() {
         fixture("add_request");
 
-        AddRequestResponse request = sut.wallet(WALLET_PATH).addRequest(AddRequestParams.builder()
+        PaymentRequest request = sut.wallet(WALLET_PATH).addRequest(AddRequestParams.builder()
                 .amount(FUNDING_AMOUNT)
                 .memo("memo")
                 .expiry(Duration.ofHours(1))
                 .build());
 
-        assertThat(request.getAmount(), is(21_000L));
+        assertThat(request.getId(), is("b5890f8a86"));
+        assertThat(request.getAmount(), is(Optional.of(FUNDING_AMOUNT)));
         assertThat(request.getMessage(), is("memo"));
-        assertThat(request.getExpiry(), is(3600L));
-        assertThat(request.getAddress(), startsWith("bcrt1"));
-        assertThat(request.getUri(), startsWith("bitcoin:"));
+        assertThat(request.getExpiry(), is(Duration.ofHours(1)));
+        assertThat(request.getTimestamp(), is(Instant.ofEpochSecond(1797865745L)));
+        assertThat(request.getStatus(), is(0));
+        assertThat(request.getAddress(), is("bcrt1q9edm5yjs08xmczqxeaap4rvpr03z7f6gw9e3fu"));
+        assertThat(request.getUri().orElseThrow(), startsWith("bitcoin:bcrt1q9edm5yjs08xmczqxeaap4rvpr03z7f6gw9e3fu?amount=0.00021"));
+        assertThat(request.getTxids(), is(empty()));
     }
 
     @Test

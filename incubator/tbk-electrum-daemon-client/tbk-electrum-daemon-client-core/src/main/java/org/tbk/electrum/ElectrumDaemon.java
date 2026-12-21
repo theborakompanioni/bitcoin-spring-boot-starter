@@ -1,8 +1,6 @@
 package org.tbk.electrum;
 
-import org.tbk.electrum.common.WalletParams;
 import org.tbk.electrum.model.*;
-import org.tbk.electrum.rpc.command.*;
 
 import javax.annotation.Nullable;
 import java.net.URI;
@@ -20,7 +18,7 @@ public interface ElectrumDaemon extends AutoCloseable {
 
     // ----------- daemon
 
-    GetInfoResponse getInfo();
+    DaemonInfo getInfo();
 
     default boolean isConnected() {
         return getInfo().isConnected();
@@ -88,9 +86,14 @@ public interface ElectrumDaemon extends AutoCloseable {
 
     Wallet createWallet(CreateParams params);
 
-    RestoreResponse restoreWallet(RestoreParams params);
+    /**
+     * Restore a wallet from a seed, master key or addresses.
+     *
+     * @return the path of the restored wallet
+     */
+    String restoreWallet(RestoreParams params);
 
-    List<ListWalletEntry> listOpenWallets();
+    List<OpenWallet> listOpenWallets();
 
     // ----------- addresses
 

@@ -1,4 +1,4 @@
-package org.tbk.electrum.rpc.command;
+package org.tbk.electrum;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -35,7 +35,7 @@ import lombok.extern.jackson.Jacksonized;
 @Builder
 @Jacksonized
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class GetFeerateResponse {
+class GetFeerateResponse {
 
     @JsonProperty("description")
     String description;

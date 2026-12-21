@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.tbk.bitcoin.regtest.electrum.common.ElectrumdStatusLogging;
 import org.tbk.electrum.ElectrumDaemon;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.WalletParams;
 
 @Slf4j
 @Configuration(proxyBeanMethods = false)

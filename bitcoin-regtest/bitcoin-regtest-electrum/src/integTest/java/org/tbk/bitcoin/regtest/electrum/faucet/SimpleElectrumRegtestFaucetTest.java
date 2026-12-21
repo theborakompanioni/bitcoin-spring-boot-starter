@@ -19,7 +19,7 @@ import org.tbk.bitcoin.regtest.mining.RegtestMinerImpl;
 import org.tbk.bitcoin.regtest.scenario.BitcoinRegtestActions;
 import org.tbk.electrum.bitcoinj.BitcoinjElectrumClient;
 import org.tbk.electrum.bitcoinj.model.BitcoinjBalance;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.WalletParams;
 import org.tbk.electrum.model.Utxo;
 import org.tbk.electrum.model.Utxos;
 import org.tbk.spring.testcontainer.electrumd.ElectrumDaemonContainer;

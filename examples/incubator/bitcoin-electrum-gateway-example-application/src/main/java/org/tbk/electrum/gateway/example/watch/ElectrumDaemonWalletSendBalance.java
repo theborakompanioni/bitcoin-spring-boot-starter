@@ -7,7 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.bitcoinj.base.Coin;
 import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.ElectrumWallet;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.WalletParams;
 import org.tbk.electrum.model.OnchainSummary;
 import org.tbk.electrum.model.RawTx;
 import org.tbk.electrum.model.TxoValue;

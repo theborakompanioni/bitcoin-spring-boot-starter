@@ -1,4 +1,4 @@
-package org.tbk.electrum.rpc.command;
+package org.tbk.electrum;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -13,7 +13,7 @@ import java.util.Optional;
 @Builder
 @Jacksonized
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class BalanceResponse {
+class BalanceResponse {
 
     @JsonProperty("confirmed")
     String confirmed;

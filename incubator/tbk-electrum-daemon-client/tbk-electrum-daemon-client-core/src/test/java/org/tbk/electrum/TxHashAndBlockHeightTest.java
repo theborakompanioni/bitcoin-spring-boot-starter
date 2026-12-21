@@ -1,7 +1,8 @@
-package org.tbk.electrum.model;
+package org.tbk.electrum;
+
+import org.tbk.electrum.model.*;
 
 import org.junit.jupiter.api.Test;
-import org.tbk.electrum.rpc.command.AddressHistoryResponse;
 
 import java.util.Optional;
 
@@ -12,7 +13,7 @@ class TxHashAndBlockHeightTest {
 
     @Test
     void itShouldMapConfirmedTx() {
-        TxHashAndBlockHeight value = TxHashAndBlockHeight.from(entry(42L));
+        TxHashAndBlockHeight value = ResponseMapper.toTxHashAndBlockHeight(entry(42L));
 
         assertThat(value.getHeight(), is(Optional.of(42L)));
         assertThat(value.isConfirmed(), is(true));
@@ -22,7 +23,7 @@ class TxHashAndBlockHeightTest {
 
     @Test
     void itShouldMapMempoolTxWithConfirmedInputs() {
-        TxHashAndBlockHeight value = TxHashAndBlockHeight.from(entry(0L));
+        TxHashAndBlockHeight value = ResponseMapper.toTxHashAndBlockHeight(entry(0L));
 
         assertThat(value.getHeight(), is(Optional.empty()));
         assertThat(value.isConfirmed(), is(false));
@@ -32,7 +33,7 @@ class TxHashAndBlockHeightTest {
 
     @Test
     void itShouldMapMempoolTxWithUnconfirmedInputs() {
-        TxHashAndBlockHeight value = TxHashAndBlockHeight.from(entry(-1L));
+        TxHashAndBlockHeight value = ResponseMapper.toTxHashAndBlockHeight(entry(-1L));
 
         assertThat(value.getHeight(), is(Optional.empty()));
         assertThat(value.isConfirmed(), is(false));

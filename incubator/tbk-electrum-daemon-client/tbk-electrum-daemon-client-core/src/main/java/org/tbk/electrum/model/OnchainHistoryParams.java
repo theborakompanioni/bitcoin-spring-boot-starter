@@ -1,4 +1,4 @@
-package org.tbk.electrum.rpc.command;
+package org.tbk.electrum.model;
 
 import lombok.Builder;
 import lombok.Value;

@@ -3,14 +3,14 @@ package org.tbk.electrum;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.tbk.electrum.common.ListAddressParams;
+import org.tbk.electrum.model.ListAddressParams;
 import org.tbk.electrum.model.AddressWithBalance;
 import org.tbk.electrum.model.Outpoint;
 import org.tbk.electrum.model.Payment;
 import org.tbk.electrum.model.RawTx;
 import org.tbk.electrum.model.TxoValue;
 import org.tbk.electrum.model.Wallet;
-import org.tbk.electrum.rpc.command.CreateParams;
+import org.tbk.electrum.model.CreateParams;
 import tools.jackson.databind.JsonNode;
 
 import java.net.URI;
@@ -329,7 +329,9 @@ class ElectrumDaemonImplTest {
 
     private static String getInfo(boolean connected) {
         return """
-                {"connected": %s, "server_height": 101, "blockchain_height": 101, "path": "/home/electrum/.electrum/regtest"}
+                {"network": "regtest", "path": "/home/electrum/.electrum/regtest", "server": "electrumx",
+                 "blockchain_height": 101, "server_height": 101, "spv_nodes": 1, "connected": %s,
+                 "auto_connect": false, "version": "4.8.4", "fee_estimates": {}}
                 """.formatted(connected);
     }
 }

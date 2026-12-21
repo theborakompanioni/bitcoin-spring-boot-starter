@@ -4,27 +4,11 @@ import com.google.common.base.MoreObjects;
 import lombok.Builder;
 import lombok.NonNull;
 import lombok.Value;
-import org.tbk.electrum.rpc.command.AddressBalanceResponse;
-import org.tbk.electrum.rpc.command.BalanceResponse;
 
 @Value
 @Builder
 public class Balance {
-    public static Balance from(AddressBalanceResponse val) {
-        return Balance.builder()
-                .confirmed(TxoValue.ofBtc(val.getConfirmed()))
-                .unconfirmed(TxoValue.ofBtc(val.getUnconfirmed()))
-                .build();
-    }
 
-    public static Balance from(BalanceResponse val) {
-        return Balance.builder()
-                .confirmed(TxoValue.ofBtc(val.getConfirmed()))
-                .unconfirmed(val.getUnconfirmed().map(TxoValue::ofBtc).orElseGet(TxoValue::zero))
-                .unmatured(val.getUnmatured().map(TxoValue::ofBtc).orElseGet(TxoValue::zero))
-                .lightning(val.getLightning().map(TxoValue::ofBtc).orElseGet(TxoValue::zero))
-                .build();
-    }
 
     public static Balance zero() {
         return Balance.builder()

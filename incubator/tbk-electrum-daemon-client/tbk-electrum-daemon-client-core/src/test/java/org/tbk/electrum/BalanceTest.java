@@ -1,7 +1,8 @@
-package org.tbk.electrum.model;
+package org.tbk.electrum;
+
+import org.tbk.electrum.model.*;
 
 import org.junit.jupiter.api.Test;
-import org.tbk.electrum.rpc.command.AddressBalanceResponse;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -43,6 +44,6 @@ class BalanceTest {
                 .unconfirmed("0.00000000")
                 .build();
 
-        assertThat(Balance.from(response), is(Balance.zero()));
+        assertThat(ResponseMapper.toBalance(response), is(Balance.zero()));
     }
 }

@@ -13,10 +13,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.tbk.bitcoin.regtest.electrum.faucet.ElectrumRegtestFaucet;
 import org.tbk.electrum.ElectrumDaemon;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.WalletParams;
 import org.tbk.electrum.model.TxoValue;
-import org.tbk.electrum.rpc.command.AddRequestParams;
-import org.tbk.electrum.rpc.command.AddRequestResponse;
+import org.tbk.electrum.model.AddRequestParams;
+import org.tbk.electrum.model.PaymentRequest;
 
 import java.time.Duration;
 import java.util.Optional;
@@ -54,7 +54,7 @@ class FundWalletJobConfig {
                     .map(Duration::parse)
                     .orElseGet(() -> Duration.ofSeconds(60));
 
-            AddRequestResponse result = client.wallet(walletParams).addRequest(AddRequestParams.builder()
+            PaymentRequest result = client.wallet(walletParams).addRequest(AddRequestParams.builder()
                     .amount(TxoValue.zero())
                     .expiry(Duration.ofSeconds(60))
                     .build());

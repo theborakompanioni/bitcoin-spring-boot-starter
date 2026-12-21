@@ -11,12 +11,12 @@ import org.tbk.bitcoin.regtest.electrum.scenario.ElectrumRegtestActions;
 import org.tbk.bitcoin.regtest.scenario.BitcoinRegtestActions;
 import org.tbk.electrum.ElectrumRpcException;
 import org.tbk.electrum.bitcoinj.BitcoinjElectrumClient;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.WalletParams;
 import org.tbk.electrum.model.OnchainHistory;
 import org.tbk.electrum.model.TxoValue;
-import org.tbk.electrum.rpc.command.AddRequestParams;
-import org.tbk.electrum.rpc.command.CreateParams;
-import org.tbk.electrum.rpc.command.GetInfoResponse;
+import org.tbk.electrum.model.AddRequestParams;
+import org.tbk.electrum.model.CreateParams;
+import org.tbk.electrum.model.DaemonInfo;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.util.retry.Retry;
@@ -139,7 +139,7 @@ public class SimpleElectrumRegtestFaucet implements ElectrumRegtestFaucet {
     }
 
     private int currentHeight() {
-        GetInfoResponse info = this.electrumClient.delegate().getInfo();
+        DaemonInfo info = this.electrumClient.delegate().getInfo();
         return Math.max(info.getServerHeight(), info.getBlockchainHeight());
     }
 

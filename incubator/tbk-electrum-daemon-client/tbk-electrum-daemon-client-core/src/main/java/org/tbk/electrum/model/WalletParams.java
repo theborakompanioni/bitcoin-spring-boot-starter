@@ -1,4 +1,4 @@
-package org.tbk.electrum.common;
+package org.tbk.electrum.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;

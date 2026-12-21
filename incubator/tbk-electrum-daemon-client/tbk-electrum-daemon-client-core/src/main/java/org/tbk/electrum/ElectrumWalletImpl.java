@@ -1,8 +1,6 @@
 package org.tbk.electrum;
 
-import org.tbk.electrum.common.ListAddressParams;
 import org.tbk.electrum.model.*;
-import org.tbk.electrum.rpc.command.*;
 import tools.jackson.core.type.TypeReference;
 
 import javax.annotation.Nullable;
@@ -16,6 +14,7 @@ import java.util.stream.Collectors;
 import static java.util.Objects.requireNonNull;
 import static org.tbk.electrum.JsonRpcClient.params;
 import static org.tbk.electrum.JsonRpcClient.poll;
+import static org.tbk.electrum.ResponseMapper.*;
 
 final class ElectrumWalletImpl implements ElectrumWallet {
 
@@ -176,18 +175,18 @@ final class ElectrumWalletImpl implements ElectrumWallet {
 
     @Override
     public Balance getBalance() {
-        return Balance.from(rpc.callNonNull("getbalance", params("wallet_path", path), BalanceResponse.class));
+        return toBalance(rpc.callNonNull("getbalance", params("wallet_path", path), BalanceResponse.class));
     }
 
     @Override
     public Utxos getUtxos() {
-        return Utxos.fromUnspent(rpc.callNonNull("listunspent", params("wallet_path", path), new TypeReference<>() {
+        return toUtxos(rpc.callNonNull("listunspent", params("wallet_path", path), new TypeReference<>() {
         }));
     }
 
     @Override
     public OnchainHistory getOnchainHistory(OnchainHistoryParams params) {
-        return OnchainHistory.from(rpc.callNonNull("onchain_history", params(
+        return toOnchainHistory(rpc.callNonNull("onchain_history", params(
                 "show_addresses", true,
                 "year", params.getYear(),
                 "show_fiat", false,
@@ -200,21 +199,21 @@ final class ElectrumWalletImpl implements ElectrumWallet {
 
     @Override
     public OnchainSummary getOnchainCapitalGains(OnchainCapitalGainsParams params) {
-        return OnchainSummary.from(rpc.callNonNull("onchain_capital_gains", params(
+        return toOnchainSummary(rpc.callNonNull("onchain_capital_gains", params(
                 "year", params.getYear(),
                 "wallet_path", path
         ), OnchainCapitalGainsResponse.class));
     }
 
     @Override
-    public AddRequestResponse addRequest(AddRequestParams params) {
-        return rpc.callNonNull("add_request", params(
+    public PaymentRequest addRequest(AddRequestParams params) {
+        return toPaymentRequest(rpc.callNonNull("add_request", params(
                 "amount", params.getAmount().toBtc().toPlainString(),
                 "memo", params.getMemo(),
                 "expiry", Optional.ofNullable(params.getExpiry()).map(Duration::toSeconds).orElse(null),
                 "force", params.getForce(),
                 "wallet_path", path
-        ), AddRequestResponse.class);
+        ), AddRequestResponse.class));
     }
 
     // ----------- transactions
@@ -227,7 +226,7 @@ final class ElectrumWalletImpl implements ElectrumWallet {
     @Override
     public Tx getDeserializedTransaction(String txid) {
         RawTx rawTx = getRawTransaction(txid);
-        return Tx.from(rpc.callNonNull("deserialize", params("tx", rawTx.getHex()), DeserializeResponse.class));
+        return toTx(rpc.callNonNull("deserialize", params("tx", rawTx.getHex()), DeserializeResponse.class));
     }
 
     @Override

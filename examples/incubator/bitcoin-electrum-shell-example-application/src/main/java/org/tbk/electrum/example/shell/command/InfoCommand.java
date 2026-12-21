@@ -7,7 +7,7 @@ import org.springframework.shell.core.command.annotation.Command;
 import org.springframework.shell.core.command.annotation.CommandGroup;
 import org.springframework.stereotype.Component;
 import org.tbk.electrum.ElectrumDaemon;
-import org.tbk.electrum.rpc.command.GetInfoResponse;
+import org.tbk.electrum.model.DaemonInfo;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -25,7 +25,7 @@ class InfoCommand {
 
     @Command(name = "getinfo", description = "execute command 'getinfo'")
     public String run() throws JacksonException {
-        GetInfoResponse result = client.getInfo();
+        DaemonInfo result = client.getInfo();
         return jsonMapper.writeValueAsString(result);
     }
 }

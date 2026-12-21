@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - electrum: `ListAddressParams`, `OnchainHistoryParams`, `OnchainCapitalGainsParams` and `AddRequestParams` have no wallet path
 - electrum: `BitcoinjElectrumClient` wraps an `ElectrumDaemon`, wallet methods moved to `BitcoinjElectrumWallet` - `getTransaction` rejects incomplete transactions
 - electrum: the auto-configured bean is `ElectrumDaemon electrumDaemon` (was `ElectrumClient electrumClient`)
+- electrum: response types of the daemon are internal - `getInfo()` returns `DaemonInfo`, `listOpenWallets()` returns `OpenWallet`, `addRequest(..)` returns `PaymentRequest` and `restoreWallet(..)` returns the wallet path
+- electrum: packages `rpc.command` and `common` are merged into `model` (e.g. `org.tbk.electrum.model.WalletParams`) - model types have no `from(..)` methods anymore
 - upgrade: update bitcoin testcontainer from v27 to v30 (no legacy wallets)
 - testcontainer: bitcoind container no longer passes `-upnp` (removed in Bitcoin Core v29)
 - upgrade: update cln testcontainer from v24.11.1 to v25.12

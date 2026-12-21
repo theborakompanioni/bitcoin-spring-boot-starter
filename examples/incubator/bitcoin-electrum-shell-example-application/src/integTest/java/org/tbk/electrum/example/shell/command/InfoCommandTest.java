@@ -27,13 +27,12 @@ class InfoCommandTest {
                 .containsText("\"network\" : \"regtest\"")
                 .containsText("\"path\" : \"/home/electrum/.electrum/regtest\"")
                 .containsText("\"server\" : \"host.testcontainers.internal\"")
-                .containsText("\"blockchain_height\" : ")
-                .containsText("\"server_height\" : ")
-                .containsText("\"spv_nodes\" : ")
+                .containsText("\"blockchainHeight\" : ")
+                .containsText("\"serverHeight\" : ")
+                .containsText("\"spvNodes\" : ")
                 .containsText("\"connected\" : ")
-                .containsText("\"auto_connect\" : ")
+                .containsText("\"autoConnect\" : ")
                 .containsText("\"version\" : \"")
-                .containsText("\"fee_estimates\" : {")
                 .containsText("}");
     }
 }

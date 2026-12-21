@@ -9,7 +9,7 @@ import lombok.NonNull;
 import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
 import org.tbk.electrum.ElectrumDaemon;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.WalletParams;
 
 import javax.annotation.Nullable;
 import java.time.LocalDateTime;

@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 import org.tbk.bitcoin.regtest.electrum.faucet.ElectrumRegtestFaucet;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.WalletParams;
 import org.tbk.electrum.config.ElectrumDaemonJsonrpcConfig;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.SerializationFeature;

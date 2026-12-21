@@ -1,7 +1,8 @@
-package org.tbk.electrum.model;
+package org.tbk.electrum;
+
+import org.tbk.electrum.model.*;
 
 import org.junit.jupiter.api.Test;
-import org.tbk.electrum.rpc.command.AddressBalanceResponse;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;

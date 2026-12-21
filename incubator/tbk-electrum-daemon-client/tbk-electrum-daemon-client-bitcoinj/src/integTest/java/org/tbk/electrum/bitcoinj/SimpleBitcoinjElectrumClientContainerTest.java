@@ -17,9 +17,9 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 import org.tbk.electrum.bitcoinj.model.BitcoinjBalance;
 import org.tbk.electrum.bitcoinj.model.BitcoinjUtxos;
-import org.tbk.electrum.common.WalletParams;
+import org.tbk.electrum.model.WalletParams;
 import org.tbk.electrum.model.Version;
-import org.tbk.electrum.rpc.command.*;
+import org.tbk.electrum.model.*;
 import reactor.core.publisher.Flux;
 
 import java.time.Duration;
@@ -73,7 +73,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
     @Test
     void testGetInfo() throws Exception {
         assertThat(sut.delegate().awaitServerConnection(Duration.ofSeconds(10)), is(true));
-        GetInfoResponse infoResponse = sut.delegate().getInfo();
+        DaemonInfo infoResponse = sut.delegate().getInfo();
 
         assertThat(infoResponse.getNetwork(), is("regtest"));
         assertThat(infoResponse.getPath(), is(not(emptyOrNullString())));
@@ -88,7 +88,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
 
     @Test
     void testListOpenWallets() {
-        List<ListWalletEntry> wallets = sut.delegate().listOpenWallets();
+        List<OpenWallet> wallets = sut.delegate().listOpenWallets();
 
         if (wallets.isEmpty()) {
             sut.delegate().wallet(defaultWalletParams).load();
@@ -96,13 +96,13 @@ class SimpleBitcoinjElectrumClientContainerTest {
             wallets = sut.delegate().listOpenWallets();
         }
 
-        ListWalletEntry listWalletEntry = wallets.stream()
+        OpenWallet listWalletEntry = wallets.stream()
                 .filter(it -> it.getPath().equals(defaultWalletParams.getWalletPath()))
                 .findFirst().orElseThrow();
 
         assertThat(listWalletEntry, is(notNullValue()));
-        assertThat("wallet is synchronized", listWalletEntry.getSynced(), is(notNullValue()));
-        assertThat("wallet is locked", listWalletEntry.getUnlocked(), is(true));
+        assertThat("wallet is synchronized", listWalletEntry.isSynced(), is(notNullValue()));
+        assertThat("wallet is locked", listWalletEntry.isUnlocked(), is(true));
     }
 
     @Test
