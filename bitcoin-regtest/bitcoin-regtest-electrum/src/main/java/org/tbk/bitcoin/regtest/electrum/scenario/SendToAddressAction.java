@@ -11,6 +11,7 @@ import org.tbk.electrum.bitcoinj.BitcoinjElectrumClient;
 import org.tbk.electrum.bitcoinj.model.BitcoinjBalance;
 import org.tbk.electrum.common.WalletParams;
 import org.tbk.electrum.model.OnchainSummary;
+import org.tbk.electrum.model.Payment;
 import org.tbk.electrum.model.RawTx;
 import org.tbk.electrum.model.TxoValue;
 import org.tbk.electrum.rpc.command.OnchainCapitalGainsParams;
@@ -77,10 +78,9 @@ public final class SendToAddressAction implements RegtestAction<Sha256Hash> {
             }
 
             RawTx unsignedTransaction = client.delegate().createUnsignedTransaction(
-                    TxoValue.of(amount.getValue()),
-                    address.toString(),
-                    changeAddress.toString(),
-                    TxoValue.of(txFee.getValue()),
+                    Payment.to(address.toString(), TxoValue.of(amount.getValue()))
+                            .withChangeAddress(changeAddress.toString())
+                            .withFee(TxoValue.of(txFee.getValue())),
                     params.getWalletPath(),
                     params.getPassword().orElse(null)
             );

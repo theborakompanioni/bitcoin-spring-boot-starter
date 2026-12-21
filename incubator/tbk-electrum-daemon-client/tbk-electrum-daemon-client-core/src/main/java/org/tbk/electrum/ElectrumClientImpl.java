@@ -6,6 +6,7 @@ import org.tbk.electrum.rpc.command.*;
 import tools.jackson.core.type.TypeReference;
 
 import javax.annotation.Nullable;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
 
 import static java.util.Objects.requireNonNull;
 
@@ -233,6 +235,26 @@ class ElectrumClientImpl implements ElectrumClient {
     }
 
     @Override
+    public boolean freezeAddress(String address, @Nullable String walletPath) {
+        return callNonNull("freeze", params("address", address, "wallet_path", walletPath), Boolean.class);
+    }
+
+    @Override
+    public boolean unfreezeAddress(String address, @Nullable String walletPath) {
+        return callNonNull("unfreeze", params("address", address, "wallet_path", walletPath), Boolean.class);
+    }
+
+    @Override
+    public boolean freezeCoin(Outpoint coin, @Nullable String walletPath) {
+        return callNonNull("freeze_utxo", params("coin", coin.toString(), "wallet_path", walletPath), Boolean.class);
+    }
+
+    @Override
+    public boolean unfreezeCoin(Outpoint coin, @Nullable String walletPath) {
+        return callNonNull("unfreeze_utxo", params("coin", coin.toString(), "wallet_path", walletPath), Boolean.class);
+    }
+
+    @Override
     public int getMinAcceptableGap(@Nullable String walletPath) {
         return callNonNull("getminacceptablegap", params("wallet_path", walletPath), Integer.class);
     }
@@ -326,43 +348,34 @@ class ElectrumClientImpl implements ElectrumClient {
     }
 
     @Override
-    public RawTx createTransaction(PaytoParams params) {
-        return RawTx.fromHexOrBase64(callNonNull("payto", params(
-                "destination", params.getDestination(),
-                "amount", params.getAmount(),
-                "fee", params.getFee(),
-                "feerate", params.getFeeRate(),
-                "from_addr", params.getFromAddress(),
-                "from_coins", params.getFromCoins(),
-                "change_addr", params.getChangeAddress(),
-                "nocheck", params.getNoCheck(),
-                "unsigned", params.getUnsigned(),
-                "rbf", params.getReplaceByFee(),
-                "locktime", params.getLocktime(),
-                "addtransaction", params.getAddTransaction(),
-                "password", params.getPassword(),
-                "wallet_path", params.getWalletPath()
-        ), String.class));
+    public RawTx createTransaction(Payment payment, @Nullable String walletPath, @Nullable String password) {
+        return payto(payment, false, walletPath, password);
     }
 
     @Override
-    public RawTx createUnsignedTransaction(TxoValue value,
-                                           String destinationAddress,
-                                           String changeAddress,
-                                           TxoValue fee,
-                                           @Nullable String walletPath,
-                                           @Nullable String password) {
-        requireNonNull(fee, "`fee` must not be null");
+    public RawTx createUnsignedTransaction(Payment payment, @Nullable String walletPath, @Nullable String password) {
+        return payto(payment, true, walletPath, password);
+    }
 
-        return this.createTransaction(PaytoParams.builder()
-                .destination(destinationAddress)
-                .amount(value.toBtc().toPlainString())
-                .unsigned(true)
-                .changeAddress(changeAddress)
-                .fee(fee.toBtc().toPlainString())
-                .walletPath(walletPath)
-                .password(password)
-                .build());
+    private RawTx payto(Payment payment, boolean unsigned, @Nullable String walletPath, @Nullable String password) {
+        return RawTx.fromHexOrBase64(callNonNull("payto", params(
+                "destination", payment.getDestination(),
+                "amount", payment.getAmount().map(it -> it.toBtc().toPlainString()).orElse("!"),
+                "fee", payment.getFee().map(it -> it.toBtc().toPlainString()).orElse(null),
+                // electrum expects sat/vB and converts it back to sat/kvB
+                "feerate", payment.getFeeRate().map(it -> BigDecimal.valueOf(it, 3).toPlainString()).orElse(null),
+                "from_addr", payment.getFromAddress().orElse(null),
+                "from_coins", payment.getFromCoins().isEmpty() ? null : payment.getFromCoins().stream()
+                        .map(Outpoint::toString)
+                        .collect(Collectors.joining(",")),
+                "change_addr", payment.getChangeAddress().orElse(null),
+                "unsigned", unsigned,
+                "rbf", payment.isReplaceByFee(),
+                "locktime", payment.getLocktime().orElse(null),
+                "addtransaction", payment.isAddTransaction(),
+                "password", password,
+                "wallet_path", walletPath
+        ), String.class));
     }
 
     @Override

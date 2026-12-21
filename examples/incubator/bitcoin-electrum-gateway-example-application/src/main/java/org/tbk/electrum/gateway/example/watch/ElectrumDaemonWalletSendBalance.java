@@ -11,7 +11,7 @@ import org.tbk.electrum.model.OnchainSummary;
 import org.tbk.electrum.model.RawTx;
 import org.tbk.electrum.model.TxoValue;
 import org.tbk.electrum.rpc.command.OnchainCapitalGainsParams;
-import org.tbk.electrum.rpc.command.PaytoParams;
+import org.tbk.electrum.model.Payment;
 
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
@@ -79,13 +79,9 @@ public class ElectrumDaemonWalletSendBalance implements Callable<Boolean> {
 
         log.info("found end balance: {}", Coin.valueOf(summary.getEndBalance().getValue()).toFriendlyString());
 
-        RawTx unsignedTransaction = client.createTransaction(PaytoParams.builder()
-                .destination(options.getDestinationAddress())
-                .amount("!")
-                .unsigned(true)
-                .walletPath(walletParams.getWalletPath())
-                .password(walletParams.getPassword().orElse(null))
-                .build());
+        RawTx unsignedTransaction = client.createUnsignedTransaction(Payment.allTo(options.getDestinationAddress()),
+                walletParams.getWalletPath(),
+                walletParams.getPassword().orElse(null));
 
         RawTx rawTx = client.signTransaction(unsignedTransaction, walletParams.getWalletPath(), walletParams.getPassword().orElse(null));
 

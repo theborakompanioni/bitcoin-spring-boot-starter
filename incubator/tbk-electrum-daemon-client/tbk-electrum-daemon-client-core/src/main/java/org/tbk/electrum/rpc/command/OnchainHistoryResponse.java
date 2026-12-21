@@ -197,7 +197,7 @@ public class OnchainHistoryResponse {
         Long timestamp;
 
         @JsonProperty("txid")
-        String txId;
+        String txid;
 
         @JsonProperty("txpos_in_block")
         Integer txPosInBlock;

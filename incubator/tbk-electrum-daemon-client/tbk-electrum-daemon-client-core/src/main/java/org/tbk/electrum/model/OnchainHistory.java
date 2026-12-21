@@ -55,7 +55,7 @@ public class OnchainHistory {
 
             return OnchainHistory.Transaction.builder()
                     .balance(TxoValue.ofBtc(val.getBalance()))
-                    .txHash(val.getTxId())
+                    .txHash(val.getTxid())
                     .value(TxoValue.ofBtc(val.getValue()))
                     .incoming(val.isIncoming())
                     .confirmations(val.getConfirmations())

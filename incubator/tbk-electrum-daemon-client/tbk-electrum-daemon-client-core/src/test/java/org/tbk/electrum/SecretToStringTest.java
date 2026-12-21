@@ -6,7 +6,6 @@ import org.tbk.electrum.model.Seed;
 import org.tbk.electrum.model.Wallet;
 import org.tbk.electrum.rpc.command.CreateParams;
 import org.tbk.electrum.rpc.command.CreateResponse;
-import org.tbk.electrum.rpc.command.PaytoParams;
 import org.tbk.electrum.rpc.command.RestoreParams;
 
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -75,15 +74,5 @@ class SecretToStringTest {
 
         assertThat(value, not(containsString("abandon")));
         assertThat(value, not(containsString(SECRET)));
-    }
-
-    @Test
-    void paytoParams() {
-        assertThat(PaytoParams.builder()
-                .destination("address")
-                .amount("1")
-                .password(SECRET)
-                .build()
-                .toString(), not(containsString(SECRET)));
     }
 }

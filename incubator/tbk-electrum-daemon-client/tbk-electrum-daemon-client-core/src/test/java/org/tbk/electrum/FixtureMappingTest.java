@@ -279,14 +279,9 @@ class FixtureMappingTest {
         fixture("payto-unsigned");
         fixture("deserialize-psbt");
 
-        RawTx psbt = sut.createTransaction(PaytoParams.builder()
-                .destination("bcrt1qdestination")
-                .amount("0.000021")
-                .fee("0.000021")
-                .locktime(1L)
-                .unsigned(true)
-                .walletPath(WALLET_PATH)
-                .build());
+        RawTx psbt = sut.createUnsignedTransaction(Payment.to("bcrt1qdestination", TxoValue.of(2_100L))
+                .withFee(TxoValue.of(2_100L))
+                .withLocktime(1L), WALLET_PATH, null);
         assertThat(psbt.isUnsigned(), is(true));
         assertThat(psbt.getHex(), startsWith("70736274ff"));
 

@@ -805,16 +805,12 @@ class ElectrumDaemonClientContainerTest {
         String address = sut.createNewAddress(defaultWalletParams.getWalletPath());
 
         ElectrumRpcException exception = Assertions.assertThrows(ElectrumRpcException.class, () -> {
-            RawTx ignoredOnPurpose = sut.createTransaction(PaytoParams.builder()
-                    .destination(address)
-                    .changeAddress(address)
-                    .amount(Coin.valueOf(2_100).toBtc().toPlainString())
-                    .fee(Coin.valueOf(2_100).toBtc().toPlainString())
-                    .walletPath(defaultWalletParams.getWalletPath())
-                    .password(defaultWalletParams.getPassword().orElse(null))
-                    .unsigned(false)
-                    .addTransaction(true)
-                    .build());
+            RawTx ignoredOnPurpose = sut.createTransaction(Payment.to(address, TxoValue.of(2_100L))
+                            .withChangeAddress(address)
+                            .withFee(TxoValue.of(2_100L))
+                            .withAddTransaction(true),
+                    defaultWalletParams.getWalletPath(),
+                    defaultWalletParams.getPassword().orElse(null));
         });
         ElectrumRpcException error = exception;
         assertThat(error.getCode(), is(2));

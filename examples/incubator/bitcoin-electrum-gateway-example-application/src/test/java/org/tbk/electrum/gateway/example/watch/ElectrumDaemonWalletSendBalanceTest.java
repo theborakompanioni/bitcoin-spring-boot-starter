@@ -27,7 +27,7 @@ class ElectrumDaemonWalletSendBalanceTest {
         OnchainSummary initial = summary(1_000);
         OnchainSummary deposit = summary(2_000);
         when(client.getOnchainCapitalGains(any())).thenReturn(initial, deposit, deposit, deposit);
-        when(client.createTransaction(any())).thenReturn(RawTx.builder().hex("00").signed(false).build());
+        when(client.createUnsignedTransaction(any(), any(), any())).thenReturn(RawTx.builder().hex("00").signed(false).build());
         when(client.signTransaction(any(), any(), any())).thenReturn(RawTx.builder().hex("01").signed(true).build());
         when(client.broadcast(any()))
                 .thenThrow(new IllegalStateException("simulated broadcast error"))

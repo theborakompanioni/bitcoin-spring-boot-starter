@@ -45,6 +45,10 @@ public class Utxo {
     @Nullable
     String address;
 
+    public Outpoint getOutpoint() {
+        return Outpoint.of(txHash, txPos);
+    }
+
     public Optional<String> getAddress() {
         return Optional.ofNullable(address);
     }

@@ -120,6 +120,22 @@ public interface ElectrumClient extends AutoCloseable {
 
     boolean changeGapLimit(int gapLimit, @Nullable String walletPath);
 
+    /**
+     * Freeze an address: its coins are not spent.
+     *
+     * @return {@code false} if the address is not part of the wallet
+     */
+    boolean freezeAddress(String address, @Nullable String walletPath);
+
+    boolean unfreezeAddress(String address, @Nullable String walletPath);
+
+    /**
+     * Freeze a coin of the wallet: it is not spent.
+     */
+    boolean freezeCoin(Outpoint coin, @Nullable String walletPath);
+
+    boolean unfreezeCoin(Outpoint coin, @Nullable String walletPath);
+
     int getMinAcceptableGap(@Nullable String walletPath);
 
     boolean addAddressChangedNotificationCallback(String address, URI url);
@@ -154,14 +170,15 @@ public interface ElectrumClient extends AutoCloseable {
 
     Tx getDeserializedTransaction(RawTx rawTx);
 
-    RawTx createTransaction(PaytoParams params);
+    /**
+     * Create a signed transaction. Use {@link #broadcast(RawTx)} to publish it.
+     */
+    RawTx createTransaction(Payment payment, @Nullable String walletPath, @Nullable String password);
 
-    RawTx createUnsignedTransaction(TxoValue value,
-                                    String destinationAddress,
-                                    String changeAddress,
-                                    TxoValue fee,
-                                    @Nullable String walletPath,
-                                    @Nullable String password);
+    /**
+     * Create an unsigned transaction (psbt). Use {@link #signTransaction(RawTx, String, String)} to sign it.
+     */
+    RawTx createUnsignedTransaction(Payment payment, @Nullable String walletPath, @Nullable String password);
 
     /**
      * Sign an unsigned transaction.

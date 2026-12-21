@@ -5,6 +5,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.tbk.electrum.common.ListAddressParams;
 import org.tbk.electrum.model.AddressWithBalance;
+import org.tbk.electrum.model.Outpoint;
+import org.tbk.electrum.model.Payment;
 import org.tbk.electrum.model.RawTx;
 import org.tbk.electrum.model.TxoValue;
 import org.tbk.electrum.model.Wallet;
@@ -149,6 +151,89 @@ class ElectrumClientImplTest {
         assertThat(result.get(1).getLabel(), is(Optional.of("label")));
         assertThat(daemon.lastRequest().method(), is("listaddresses"));
         assertThat(paramNames(), contains("wallet_path", "balance", "labels"));
+    }
+
+    @Test
+    void itShouldSendPaymentWithDefaults() {
+        daemon.result("\"0200000001\"");
+
+        RawTx rawTx = sut.createTransaction(Payment.to("address", TxoValue.of(2_100L)), "wallet", "password");
+
+        assertThat(rawTx.isUnsigned(), is(false));
+        JsonNode params = daemon.lastRequest().params();
+        assertThat(daemon.lastRequest().method(), is("payto"));
+        assertThat(param("destination"), is("address"));
+        assertThat(param("amount"), is("0.00002100"));
+        assertThat(params.get("unsigned").asBoolean(), is(false));
+        assertThat(params.get("rbf").asBoolean(), is(true));
+        assertThat(params.get("addtransaction").asBoolean(), is(false));
+        assertThat(param("password"), is("password"));
+        assertThat(param("wallet_path"), is("wallet"));
+        for (String absent : List.of("fee", "feerate", "from_addr", "from_coins", "change_addr", "locktime")) {
+            assertThat(absent, params.has(absent), is(false));
+        }
+    }
+
+    @Test
+    void itShouldSendPaymentWithAllOptions() {
+        daemon.result("\"cHNidP8=\"");
+
+        RawTx rawTx = sut.createUnsignedTransaction(Payment.allTo("address")
+                .withFeeRate(1_234L)
+                .withFromAddress("from")
+                .withFromCoins(List.of(Outpoint.of("txid0", 0), Outpoint.of("txid1", 7)))
+                .withChangeAddress("change")
+                .withLocktime(42L)
+                .withReplaceByFee(false)
+                .withAddTransaction(true), "wallet", null);
+
+        assertThat(rawTx.isUnsigned(), is(true));
+        JsonNode params = daemon.lastRequest().params();
+        assertThat(param("amount"), is("!"));
+        // sat/kvB -> sat/vB
+        assertThat(param("feerate"), is("1.234"));
+        assertThat(param("from_addr"), is("from"));
+        assertThat(param("from_coins"), is("txid0:0,txid1:7"));
+        assertThat(param("change_addr"), is("change"));
+        assertThat(params.get("locktime").asLong(), is(42L));
+        assertThat(params.get("unsigned").asBoolean(), is(true));
+        assertThat(params.get("rbf").asBoolean(), is(false));
+        assertThat(params.get("addtransaction").asBoolean(), is(true));
+        assertThat(params.has("fee"), is(false));
+        assertThat(params.has("password"), is(false));
+    }
+
+    @Test
+    void itShouldSendAbsoluteFee() {
+        daemon.result("\"0200000001\"");
+
+        sut.createTransaction(Payment.to("address", TxoValue.of(1L)).withFee(TxoValue.of(2_100L)), "wallet", null);
+
+        assertThat(param("fee"), is("0.00002100"));
+        assertThat(param("amount"), is("0.00000001"));
+    }
+
+    @Test
+    void itShouldFreezeAndUnfreeze() {
+        daemon.result("true");
+        daemon.result("true");
+        daemon.result("true");
+        daemon.result("false");
+
+        assertThat(sut.freezeAddress("address", "wallet"), is(true));
+        assertThat(daemon.lastRequest().method(), is("freeze"));
+        assertThat(param("address"), is("address"));
+        assertThat(param("wallet_path"), is("wallet"));
+
+        assertThat(sut.unfreezeAddress("address", "wallet"), is(true));
+        assertThat(daemon.lastRequest().method(), is("unfreeze"));
+
+        assertThat(sut.freezeCoin(Outpoint.of("txid", 1), "wallet"), is(true));
+        assertThat(daemon.lastRequest().method(), is("freeze_utxo"));
+        assertThat(param("coin"), is("txid:1"));
+
+        assertThat(sut.unfreezeCoin(Outpoint.of("txid", 1), "wallet"), is(false));
+        assertThat(daemon.lastRequest().method(), is("unfreeze_utxo"));
     }
 
     @Test

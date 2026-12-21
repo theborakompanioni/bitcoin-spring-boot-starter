@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - electrum: `ElectrumDaemonRpcService` is removed
 - electrum: `ElectrumClientFactory` takes a connect and a request timeout (default: 30 and 60 seconds)
 - electrum: the client uses the JDK http client, dependencies `simple-json-rpc-client` and apache `httpclient` are removed
+- electrum: `createTransaction` and `createUnsignedTransaction` take a `Payment` - `PaytoParams` is removed, `nocheck` is no longer supported
 - upgrade: update bitcoin testcontainer from v27 to v30 (no legacy wallets)
 - testcontainer: bitcoind container no longer passes `-upnp` (removed in Bitcoin Core v29)
 - upgrade: update cln testcontainer from v24.11.1 to v25.12
@@ -72,6 +73,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - module: initial version of module `bitcoin-bip85`
 - feat: ability to configure timeout for mining initial number of blocks
 - build: deploy to maven central via the central portal with jreleaser (see `deploy.md`)
+- electrum: `Payment` supports fee rate, source address, source coins, change address, locktime, replace-by-fee and add-transaction
+- electrum: freeze and unfreeze addresses and coins
 
 ### Fixed
 - cln: shut down grpc channel only after all beans using it are destroyed
