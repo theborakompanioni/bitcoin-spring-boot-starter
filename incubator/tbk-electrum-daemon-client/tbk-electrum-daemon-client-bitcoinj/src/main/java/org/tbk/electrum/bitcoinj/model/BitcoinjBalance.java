@@ -15,6 +15,7 @@ public class BitcoinjBalance {
                 .confirmed(Coin.valueOf(balance.getConfirmed().getValue()))
                 .unconfirmed(Coin.valueOf(balance.getUnconfirmed().getValue()))
                 .unmatured(Coin.valueOf(balance.getUnmatured().getValue()))
+                .lightning(Coin.valueOf(balance.getLightning().getValue()))
                 .total(Coin.valueOf(balance.getTotal().getValue()))
                 .spendable(Coin.valueOf(balance.getSpendable().getValue()))
                 .build();
@@ -28,6 +29,9 @@ public class BitcoinjBalance {
 
     @NonNull
     Coin unmatured;
+
+    @NonNull
+    Coin lightning;
 
     @NonNull
     Coin total;

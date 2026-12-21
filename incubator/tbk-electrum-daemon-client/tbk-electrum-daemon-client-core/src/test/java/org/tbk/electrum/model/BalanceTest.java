@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.tbk.electrum.rpc.command.AddressBalanceResponse;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
 
 class BalanceTest {
@@ -32,6 +33,7 @@ class BalanceTest {
         assertThat(balance.getSpendable(), is(TxoValue.of(21L)));
         assertThat(balance.getTotalOnChain(), is(TxoValue.of(321L)));
         assertThat(balance.getTotal(), is(TxoValue.of(4_321L)));
+        assertThat(balance.toString(), containsString("lightning=4000"));
     }
 
     @Test

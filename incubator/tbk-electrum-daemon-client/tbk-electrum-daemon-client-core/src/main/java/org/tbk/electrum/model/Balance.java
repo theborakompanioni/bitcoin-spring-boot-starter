@@ -67,6 +67,7 @@ public class Balance {
                 .add("confirmed", confirmed.getValue())
                 .add("unconfirmed", unconfirmed.getValue())
                 .add("unmatured", unmatured.getValue())
+                .add("lightning", lightning.getValue())
                 .toString();
     }
 }

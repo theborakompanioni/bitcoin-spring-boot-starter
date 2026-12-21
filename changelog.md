@@ -78,6 +78,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - electrum: map locktime and input values of deserialized transactions
 - electrum: address history entries with height -1 are in the mempool
 - electrum: `signTransaction` reports partially signed transactions as unsigned
+- electrum: `BitcoinjBalance` contains the lightning balance
 - jsonrpc-cache: build each cache from its own specification and apply defaults when unset
 - testcontainer: electrum-daemon container respects `startup-timeout` (default: 5 minutes, previously fixed to 60 seconds)
 - regtest: use configured `server-timeout` for the regtest miner
