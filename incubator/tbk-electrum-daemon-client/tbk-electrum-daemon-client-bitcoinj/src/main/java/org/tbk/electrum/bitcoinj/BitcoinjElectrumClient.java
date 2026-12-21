@@ -23,7 +23,8 @@ import static java.util.Objects.requireNonNull;
 /**
  * An electrum client using bitcoinj types.
  *
- * <p>A {@code walletPath} of {@code null} refers to the default wallet of the daemon.
+ * <p>A {@code walletPath} of {@code null} refers to the wallet loaded last that is still open
+ * (or {@code default_wallet} if there is none). Pass the path explicitly if multiple wallets are open.
  */
 public class BitcoinjElectrumClient {
 

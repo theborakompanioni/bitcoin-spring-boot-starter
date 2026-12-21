@@ -396,17 +396,14 @@ public class ElectrumClientImpl implements ElectrumClient {
 
     @Override
     public RawTx signTransaction(RawTx tx, @Nullable String walletPath, @Nullable String password) {
-        String hex = RawTx.fromHexOrBase64(delegate.signtransaction(tx.getHex(), password, walletPath)).getHex();
-        boolean rawTxHasNotChanged = tx.getHex().equals(hex);
+        RawTx result = RawTx.fromHexOrBase64(delegate.signtransaction(tx.getHex(), password, walletPath));
+        boolean rawTxHasNotChanged = tx.getHex().equals(result.getHex());
         if (rawTxHasNotChanged) {
             throw new IllegalStateException("Transaction has not been signed by electrum - "
                                             + "maybe you have loaded a watchonly wallet?");
         }
 
-        return RawTx.builder()
-                .hex(hex)
-                .signed(true)
-                .build();
+        return result;
     }
 
     @Override
@@ -427,8 +424,8 @@ public class ElectrumClientImpl implements ElectrumClient {
     }
 
     @Override
-    public String signMessage(String address, String message, @Nullable String walletPassphrase) {
-        return delegate.signmessage(address, message, walletPassphrase);
+    public String signMessage(String address, String message, @Nullable String walletPath, @Nullable String password) {
+        return delegate.signmessage(address, message, password, walletPath);
     }
 
     @Override

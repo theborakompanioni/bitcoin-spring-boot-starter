@@ -69,6 +69,51 @@ class ElectrumClientImplTest {
     }
 
     @Test
+    void itShouldReportPartiallySignedPsbtAsUnsigned() {
+        ElectrumDaemonRpcService rpc = mock(ElectrumDaemonRpcService.class);
+        // base64 encoded psbt magic bytes ("psbt" + 0xff) + one more byte
+        when(rpc.signtransaction("70736274", null, "wallet")).thenReturn("cHNidP8A");
+
+        ElectrumClientImpl sut = new ElectrumClientImpl(rpc);
+        RawTx rawTx = sut.signTransaction(RawTx.builder().hex("70736274").build(), "wallet", null);
+
+        assertThat(rawTx.getHex(), is("70736274ff00"));
+        assertThat(rawTx.isUnsigned(), is(true));
+    }
+
+    @Test
+    void itShouldReportFinalizedTransactionAsSigned() {
+        ElectrumDaemonRpcService rpc = mock(ElectrumDaemonRpcService.class);
+        when(rpc.signtransaction("70736274ff00", null, "wallet")).thenReturn("0200000001");
+
+        ElectrumClientImpl sut = new ElectrumClientImpl(rpc);
+        RawTx rawTx = sut.signTransaction(RawTx.builder().hex("70736274ff00").build(), "wallet", null);
+
+        assertThat(rawTx.getHex(), is("0200000001"));
+        assertThat(rawTx.isUnsigned(), is(false));
+    }
+
+    @Test
+    void itShouldRejectUnchangedTransaction() {
+        ElectrumDaemonRpcService rpc = mock(ElectrumDaemonRpcService.class);
+        when(rpc.signtransaction("70736274ff00", null, null)).thenReturn("cHNidP8A");
+
+        ElectrumClientImpl sut = new ElectrumClientImpl(rpc);
+
+        assertThrows(IllegalStateException.class, () -> sut.signTransaction(RawTx.builder().hex("70736274ff00").build(), null, null));
+    }
+
+    @Test
+    void itShouldPassWalletPathWhenSigningMessages() {
+        ElectrumDaemonRpcService rpc = mock(ElectrumDaemonRpcService.class);
+        when(rpc.signmessage("address", "message", "password", "/wallet")).thenReturn("signature");
+
+        ElectrumClientImpl sut = new ElectrumClientImpl(rpc);
+
+        assertThat(sut.signMessage("address", "message", "/wallet", "password"), is("signature"));
+    }
+
+    @Test
     void itShouldCreateUnencryptedWalletWithoutPassword() {
         ElectrumDaemonRpcService rpc = mock(ElectrumDaemonRpcService.class);
         when(rpc.create(any(), any(), any(), any(), any())).thenReturn(CreateResponse.builder()

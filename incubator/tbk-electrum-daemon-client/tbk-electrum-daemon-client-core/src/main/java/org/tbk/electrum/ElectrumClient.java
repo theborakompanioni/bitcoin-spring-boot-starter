@@ -14,7 +14,8 @@ import java.util.concurrent.Future;
 /**
  * A client for the electrum daemon.
  *
- * <p>A {@code walletPath} of {@code null} refers to the default wallet of the daemon.
+ * <p>A {@code walletPath} of {@code null} refers to the wallet loaded last that is still open
+ * (or {@code default_wallet} if there is none). Pass the path explicitly if multiple wallets are open.
  */
 public interface ElectrumClient extends AutoCloseable {
 
@@ -155,6 +156,7 @@ public interface ElectrumClient extends AutoCloseable {
      *
      * <p>Electrum does not raise an error if it cannot sign (e.g. for watch-only wallets),
      * but silently returns the unsigned transaction again.
+     * The result is not complete (see {@link RawTx#isUnsigned()}) if more signatures are needed, e.g. for multisig.
      *
      * @throws IllegalStateException if electrum did not change the transaction
      */
@@ -173,7 +175,7 @@ public interface ElectrumClient extends AutoCloseable {
 
     String decryptMessage(String publicKeyHex, String encryptedMessage, @Nullable String walletPath, @Nullable String password);
 
-    String signMessage(String address, String message, @Nullable String walletPassphrase);
+    String signMessage(String address, String message, @Nullable String walletPath, @Nullable String password);
 
     boolean verifyMessage(String address, String signature, String message);
 }

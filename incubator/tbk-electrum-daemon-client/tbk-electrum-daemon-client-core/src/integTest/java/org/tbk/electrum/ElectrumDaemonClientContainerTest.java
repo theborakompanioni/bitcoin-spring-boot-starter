@@ -650,7 +650,7 @@ class ElectrumDaemonClientContainerTest {
         String address = firstAddress;
         String randomMessage = RandomStringUtils.randomAlphanumeric(127);
 
-        String signedMessage = sut.signMessage(address, randomMessage, null);
+        String signedMessage = sut.signMessage(address, randomMessage, defaultWalletParams.getWalletPath(), null);
 
         Boolean valid = sut.verifyMessage(address, signedMessage, randomMessage);
         assertThat(valid, is(true));
@@ -671,10 +671,29 @@ class ElectrumDaemonClientContainerTest {
         String address = sut.createNewAddress(defaultWalletParams.getWalletPath());
         String message = "A message with whitespaces.";
 
-        String signedMessage = sut.signMessage(address, message, null);
+        String signedMessage = sut.signMessage(address, message, defaultWalletParams.getWalletPath(), null);
 
         Boolean valid = sut.verifyMessage(address, signedMessage, message);
         assertThat(valid, is(true));
+    }
+
+    @Test
+    void testSignMessageWithNonDefaultWallet() {
+        Wallet wallet = sut.createWallet(CreateParams.builder()
+                .walletPath("sign_message_" + RandomStringUtils.randomAlphanumeric(8))
+                .build());
+
+        try {
+            sut.loadWallet(wallet.getPath(), null);
+            String address = sut.createNewAddress(wallet.getPath());
+            assertThat(sut.isOwnerOfAddress(address, defaultWalletParams.getWalletPath()), is(false));
+
+            String signedMessage = sut.signMessage(address, "message", wallet.getPath(), null);
+
+            assertThat(sut.verifyMessage(address, signedMessage, "message"), is(true));
+        } finally {
+            sut.closeWallet(wallet.getPath());
+        }
     }
 
     @Test

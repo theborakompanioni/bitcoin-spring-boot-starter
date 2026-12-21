@@ -620,15 +620,17 @@ public interface ElectrumDaemonRpcService {
     /**
      * Sign a message with a key. Use quotes if your message contains whitespaces
      *
-     * @param address  the wallet address
-     * @param message  the message
-     * @param password the wallet password
+     * @param address    the wallet address
+     * @param message    the message
+     * @param password   the wallet password
+     * @param walletPath wallet path
      * @return signature base64
      */
     @JsonRpcMethod("signmessage")
     String signmessage(@JsonRpcParam("address") String address,
                        @JsonRpcParam("message") String message,
-                       @JsonRpcOptional @JsonRpcParam("password") String password);
+                       @JsonRpcOptional @JsonRpcParam("password") String password,
+                       @JsonRpcOptional @JsonRpcParam("wallet_path") String walletPath);
 
     /**
      * Verify a signature.
