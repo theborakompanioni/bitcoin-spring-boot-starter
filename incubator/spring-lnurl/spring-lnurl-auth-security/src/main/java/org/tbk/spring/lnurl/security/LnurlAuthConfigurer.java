@@ -32,7 +32,7 @@ import org.tbk.spring.lnurl.security.wallet.LnurlAuthWalletActionEvent;
 import org.tbk.spring.lnurl.security.wallet.LnurlAuthWalletAuthenticationFilter;
 import org.tbk.spring.lnurl.security.wallet.LnurlAuthWalletAuthenticationProvider;
 
-import javax.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
 import java.time.Duration;
 
 import static java.util.Objects.requireNonNull;

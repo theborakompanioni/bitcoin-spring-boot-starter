@@ -3,7 +3,7 @@ package org.tbk.electrum.model;
 import lombok.Builder;
 import lombok.Value;
 
-import javax.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
 
 @Value
 @Builder

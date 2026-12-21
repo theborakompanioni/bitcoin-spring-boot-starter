@@ -28,7 +28,7 @@ import org.tbk.spring.testcontainer.core.MoreTestcontainers;
 import org.testcontainers.Testcontainers;
 import reactor.core.publisher.Flux;
 
-import javax.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Optional;

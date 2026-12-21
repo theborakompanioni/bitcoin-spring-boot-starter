@@ -21,7 +21,7 @@ import org.tbk.spring.lnurl.security.session.LnurlAuthK1Repository;
 import org.tbk.spring.lnurl.security.ui.LoginPageRenderer.LoginForm;
 import org.tbk.spring.lnurl.security.ui.LoginPageRenderer.Message;
 
-import javax.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 

@@ -7,7 +7,7 @@ import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.util.Assert;
 import org.tbk.lnurl.auth.SignedLnurlAuth;
 
-import javax.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
 import java.io.Serial;
 import java.util.Collection;
 

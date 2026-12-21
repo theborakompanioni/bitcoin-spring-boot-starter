@@ -42,17 +42,20 @@ final class ResponseMapper {
     }
 
     static PaymentRequest toPaymentRequest(AddRequestResponse val) {
+        Long amount = val.getAmount();
+        Long expiry = val.getExpiry();
+        List<String> txids = val.getTxHashes();
         return PaymentRequest.builder()
                 .id(val.getRequestId())
                 .address(val.getAddress())
                 .uri(val.getUri())
-                .amount(val.getAmount() == null || val.getAmount() == 0L ? null : TxoValue.of(val.getAmount()))
+                .amount(amount == null || amount == 0L ? null : TxoValue.of(amount))
                 .message(val.getMessage())
                 .timestamp(Instant.ofEpochSecond(val.getTimestamp()))
-                .expiry(Duration.ofSeconds(val.getExpiry() == null ? 0L : val.getExpiry()))
+                .expiry(Duration.ofSeconds(expiry == null ? 0L : expiry))
                 .status(val.getStatus())
                 .statusMessage(val.getStatusMessage())
-                .txids(val.getTxHashes() == null ? List.of() : val.getTxHashes())
+                .txids(txids == null ? List.of() : txids)
                 .build();
     }
 
@@ -138,15 +141,7 @@ final class ResponseMapper {
         return Tx.builder()
                 .locktime(val.getLocktime())
                 .inputs(val.getInputs().stream()
-                        .map(it -> TxInput.builder()
-                                .txHash(it.getPrevoutHash())
-                                .outputIndex(it.getPrevoutN())
-                                .address(it.getAddress())
-                                .value(it.getValue() == null ? null : TxoValue.of(it.getValue()))
-                                .sequenceNumber(it.getSequence())
-                                .unlockingScript(it.getScriptSig())
-                                .witness(it.getWitness())
-                                .build())
+                        .map(ResponseMapper::toTxInput)
                         .toList())
                 .outputs(val.getOutputs().stream()
                         .map(it -> TxOutput.builder()
@@ -155,6 +150,19 @@ final class ResponseMapper {
                                 .address(it.getAddress())
                                 .build())
                         .toList())
+                .build();
+    }
+
+    static TxInput toTxInput(DeserializeResponse.Input it) {
+        Long value = it.getValue();
+        return TxInput.builder()
+                .txHash(it.getPrevoutHash())
+                .outputIndex(it.getPrevoutN())
+                .address(it.getAddress())
+                .value(value == null ? null : TxoValue.of(value))
+                .sequenceNumber(it.getSequence())
+                .unlockingScript(it.getScriptSig())
+                .witness(it.getWitness())
                 .build();
     }
 

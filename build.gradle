@@ -178,6 +178,7 @@ subprojects {
 
         implementation 'org.slf4j:slf4j-api'
         implementation rootProject.libs.guava
+        implementation rootProject.libs.jspecify
 
         testImplementation 'org.junit.jupiter:junit-jupiter-api'
         testImplementation rootProject.libs.apache.commons.lang3

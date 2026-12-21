@@ -7,7 +7,7 @@ import lombok.Singular;
 import lombok.Value;
 import org.testcontainers.utility.DockerImageName;
 
-import javax.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
