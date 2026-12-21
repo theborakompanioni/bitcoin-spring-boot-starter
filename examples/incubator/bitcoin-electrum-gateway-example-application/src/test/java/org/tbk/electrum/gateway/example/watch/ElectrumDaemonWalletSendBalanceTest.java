@@ -1,7 +1,8 @@
 package org.tbk.electrum.gateway.example.watch;
 
 import org.junit.jupiter.api.Test;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
+import org.tbk.electrum.ElectrumWallet;
 import org.tbk.electrum.common.WalletParams;
 import org.tbk.electrum.model.OnchainSummary;
 import org.tbk.electrum.model.RawTx;
@@ -23,12 +24,14 @@ class ElectrumDaemonWalletSendBalanceTest {
 
     @Test
     void itShouldRetrySweepAfterFailedBroadcast() {
-        ElectrumClient client = mock(ElectrumClient.class);
+        ElectrumDaemon client = mock(ElectrumDaemon.class);
+        ElectrumWallet wallet = mock(ElectrumWallet.class);
+        when(client.wallet(any(WalletParams.class))).thenReturn(wallet);
         OnchainSummary initial = summary(1_000);
         OnchainSummary deposit = summary(2_000);
-        when(client.getOnchainCapitalGains(any())).thenReturn(initial, deposit, deposit, deposit);
-        when(client.createUnsignedTransaction(any(), any(), any())).thenReturn(RawTx.builder().hex("00").signed(false).build());
-        when(client.signTransaction(any(), any(), any())).thenReturn(RawTx.builder().hex("01").signed(true).build());
+        when(wallet.getOnchainCapitalGains()).thenReturn(initial, deposit, deposit, deposit);
+        when(wallet.createUnsignedTransaction(any())).thenReturn(RawTx.builder().hex("00").signed(false).build());
+        when(wallet.signTransaction(any())).thenReturn(RawTx.builder().hex("01").signed(true).build());
         when(client.broadcast(any()))
                 .thenThrow(new IllegalStateException("simulated broadcast error"))
                 .thenReturn("txid");

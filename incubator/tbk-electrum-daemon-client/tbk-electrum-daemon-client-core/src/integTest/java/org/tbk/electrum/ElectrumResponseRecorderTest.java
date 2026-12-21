@@ -71,11 +71,11 @@ class ElectrumResponseRecorderTest {
     private ElectrumRegtestFaucet electrumRegtestFaucet;
 
     @Autowired
-    private ElectrumClient client;
+    private ElectrumDaemon client;
 
     @Test
     void recordFixtures() throws Exception {
-        client.loadWallet(WALLET_PATH, null);
+        client.wallet(WALLET_PATH).load();
         assertThat(client.awaitServerConnection(Duration.ofSeconds(30)), is(true));
 
         try (HttpClient httpClient = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()) {
@@ -88,13 +88,13 @@ class ElectrumResponseRecorderTest {
             recorder.record("getconfig-error", "getconfig", Map.of("key", "non_existing_config_key"));
             recorder.record("getbalance-error", "getbalance", Map.of("wallet_path", "/non/existing/wallet"));
 
-            String address = client.createNewAddress(WALLET_PATH);
+            String address = client.wallet(WALLET_PATH).createNewAddress();
             Sha256Hash txid = electrumRegtestFaucet.requestBitcoin(() -> Address.fromString(RegTestParams.get(), address), FUNDING_AMOUNT)
                     .block(Duration.ofSeconds(90));
             assertThat(txid, is(notNullValue()));
-            client.setLabel(address, LABEL, WALLET_PATH);
+            client.wallet(WALLET_PATH).setLabel(address, LABEL);
             awaitAddressHistory(address);
-            assertThat(client.awaitWalletSynchronization(WALLET_PATH, Duration.ofSeconds(30)), is(true));
+            assertThat(client.wallet(WALLET_PATH).awaitSynchronization(Duration.ofSeconds(30)), is(true));
 
             recorder.record("getbalance", "getbalance", Map.of("wallet_path", WALLET_PATH));
             recorder.record("listaddresses-balance-labels", "listaddresses", Map.of("balance", true, "labels", true, "wallet_path", WALLET_PATH));
@@ -111,7 +111,7 @@ class ElectrumResponseRecorderTest {
             recorder.record("deserialize", "deserialize", Map.of("tx", tx.get("result").asString()));
 
             Map<String, Object> payto = new LinkedHashMap<>();
-            payto.put("destination", client.createNewAddress(WALLET_PATH));
+            payto.put("destination", client.wallet(WALLET_PATH).createNewAddress());
             payto.put("amount", "0.000021");
             payto.put("fee", "0.000021");
             payto.put("locktime", 1);
@@ -125,7 +125,7 @@ class ElectrumResponseRecorderTest {
 
     private void awaitAddressHistory(String address) throws InterruptedException {
         long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
-        while (client.getAddressHistory(address).isEmpty() || !client.getUtxos(WALLET_PATH).getUtxos().stream()
+        while (client.getAddressHistory(address).isEmpty() || !client.wallet(WALLET_PATH).getUtxos().getUtxos().stream()
                 .anyMatch(it -> it.getHeight() > 0 && address.equals(it.getAddress().orElse(null)))) {
             if (System.nanoTime() > deadline) {
                 throw new IllegalStateException("funding transaction has not been confirmed");

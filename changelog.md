@@ -12,19 +12,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - electrum: upgrade electrum testcontainer from v3.3.8 to v4.8.4
 - electrum: `ElectrumClientFactory` and `BitcoinjElectrumClient` are classes - their `*Impl` classes are removed
 - electrum: `Simple*` model classes are merged into their interfaces, e.g. `SimpleTxoValue.of(..)` is now `TxoValue.of(..)`
-- electrum: client methods take simple values like `walletPath` as arguments - the corresponding `*Params` classes are removed
-- electrum: deprecated client methods without wallet path are removed - pass `null` for the default wallet
-- electrum: `loadWallet` and `unlockWallet` return `void`, other client methods return `boolean` instead of `Boolean`
+- electrum: `ElectrumClient` is split into `ElectrumDaemon` and `ElectrumWallet` (`daemon.wallet(path)` or `daemon.wallet(path, password)`) - wallet methods take neither wallet path nor password
+- electrum: a wallet path is always required - electrum resolves a missing one to the wallet loaded last
+- electrum: `loadWallet`, `unlockWallet` and `closeWallet` are `ElectrumWallet#load`, `#unlock` and `#unload`, methods return `boolean` instead of `Boolean`
 - electrum: `ConfigKeyEnum` is renamed to `ConfigKey`, `BtcTxoValues` is replaced by `TxoValue.ofBtc(..)` and `TxoValue#toBtc()`
 - electrum: `SatPerVbyte` is removed - `Feerate#getSatPerVbyte()` returns the value directly
 - electrum: `Feerate` keeps the daemon's value in sat/kvB (`long getSatPerKvbyte()`), `getSatPerVbyte()` is derived without rounding
-- electrum: `signMessage` takes a wallet path
 - electrum: errors are thrown as `ElectrumException` (`ElectrumRpcException`, `ElectrumAuthenticationException`, `ElectrumTransportException`) instead of `JsonRpcException`
 - electrum: `waitForServerConnection()` and `waitForWalletSynchronization(..)` are replaced by blocking `awaitServerConnection(Duration)` and `awaitWalletSynchronization(.., Duration)`
 - electrum: `ElectrumDaemonRpcService` is removed
 - electrum: `ElectrumClientFactory` takes a connect and a request timeout (default: 30 and 60 seconds)
 - electrum: the client uses the JDK http client, dependencies `simple-json-rpc-client` and apache `httpclient` are removed
 - electrum: `createTransaction` and `createUnsignedTransaction` take a `Payment` - `PaytoParams` is removed, `nocheck` is no longer supported
+- electrum: `ListAddressParams`, `OnchainHistoryParams`, `OnchainCapitalGainsParams` and `AddRequestParams` have no wallet path
+- electrum: `BitcoinjElectrumClient` wraps an `ElectrumDaemon`, wallet methods moved to `BitcoinjElectrumWallet` - `getTransaction` rejects incomplete transactions
+- electrum: the auto-configured bean is `ElectrumDaemon electrumDaemon` (was `ElectrumClient electrumClient`)
 - upgrade: update bitcoin testcontainer from v27 to v30 (no legacy wallets)
 - testcontainer: bitcoind container no longer passes `-upnp` (removed in Bitcoin Core v29)
 - upgrade: update cln testcontainer from v24.11.1 to v25.12

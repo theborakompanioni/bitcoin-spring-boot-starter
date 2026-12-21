@@ -6,7 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.rpc.command.GetInfoResponse;
 
 @RestController
@@ -15,7 +15,7 @@ import org.tbk.electrum.rpc.command.GetInfoResponse;
 public class ElectrumDaemonApi {
 
     @NonNull
-    private final ElectrumClient electrumClient;
+    private final ElectrumDaemon electrumClient;
 
     @GetMapping(path = "/status")
     public ResponseEntity<GetInfoResponse> status() {

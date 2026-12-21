@@ -34,8 +34,8 @@ public class ElectrumClientFactory {
         this.requestTimeout = requirePositive(requestTimeout, "requestTimeout");
     }
 
-    public ElectrumClient create(URI uri, String username, String password) {
-        return new ElectrumClientImpl(new JsonRpcClient(uri, username, password, connectTimeout, requestTimeout));
+    public ElectrumDaemon create(URI uri, String username, String password) {
+        return new ElectrumDaemonImpl(new JsonRpcClient(uri, username, password, connectTimeout, requestTimeout));
     }
 
     Duration connectTimeout() {

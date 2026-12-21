@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.tbk.bitcoin.zeromq.client.MessagePublishService;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.common.WalletParams;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
@@ -54,21 +54,21 @@ class BitcoinRegtestExampleApplicationConfig {
 
     @Bean
     CommandLineRunner logElectrumStatus(MessagePublishService<Block> bitcoinjBlockPublishService,
-                                        ElectrumClient electrumClient,
+                                        ElectrumDaemon electrumClient,
                                         WalletParams walletParams) {
         return args -> logElectrumStatusOnNewBlock(bitcoinjBlockPublishService, electrumClient, walletParams);
     }
 
     @Bean
-    CommandLineRunner loadElectrumWallet(ElectrumClient electrumClient, WalletParams walletParams) {
+    CommandLineRunner loadElectrumWallet(ElectrumDaemon electrumClient, WalletParams walletParams) {
         return args -> {
             boolean daemonConnected = electrumClient.isConnected();
             log.info("electrum daemon connected: {}", daemonConnected);
 
-            electrumClient.loadWallet(walletParams.getWalletPath(), walletParams.getPassword().orElse(null));
+            electrumClient.wallet(walletParams).load();
             log.info("electrum wallet loaded: {}", walletParams.getWalletPath());
 
-            boolean walletSynchronized = electrumClient.isWalletSynchronized(walletParams.getWalletPath());
+            boolean walletSynchronized = electrumClient.wallet(walletParams).isSynchronized();
             log.info("electrum wallet synchronized: {}", walletSynchronized);
 
             if (!walletSynchronized) {
@@ -76,7 +76,7 @@ class BitcoinRegtestExampleApplicationConfig {
                 log.info("Will wait max. {} for electrum wallet to synchronize..", timeout);
                 Stopwatch sw = Stopwatch.createStarted();
                 Boolean walletSynchronizedAfterWaiting = Flux.interval(Duration.ofMillis(100))
-                        .map(it -> electrumClient.isWalletSynchronized(walletParams.getWalletPath()))
+                        .map(it -> electrumClient.wallet(walletParams).isSynchronized())
                         .filter(it -> it)
                         .blockFirst(timeout);
 

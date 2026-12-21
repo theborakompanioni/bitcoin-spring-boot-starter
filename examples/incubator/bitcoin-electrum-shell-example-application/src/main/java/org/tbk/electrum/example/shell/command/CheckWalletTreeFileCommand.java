@@ -10,7 +10,7 @@ import org.springframework.shell.core.command.annotation.Command;
 import org.springframework.shell.core.command.annotation.CommandGroup;
 import org.springframework.shell.core.command.annotation.Option;
 import org.springframework.stereotype.Component;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.model.Balance;
 
 import java.io.*;
@@ -23,7 +23,7 @@ import java.util.Optional;
 class CheckWalletTreeFileCommand {
 
     @NonNull
-    private final ElectrumClient client;
+    private final ElectrumDaemon client;
 
     @Command(name = "check-wallet-tree-file", description = "check balances of wallet tree file")
     public void run(

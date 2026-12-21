@@ -68,7 +68,7 @@ public final class AwaitSpendableBalanceAction implements RegtestAction<Coin> {
             Coin coin = Flux.interval(this.checkInterval)
                     .doOnNext(it -> log.trace("Waiting balance of {} by electrum.. ({} attempt)",
                             this.expectedAmount.toFriendlyString(), it))
-                    .map(it -> this.client.getBalance(wallet.getWalletPath()))
+                    .map(it -> this.client.wallet(wallet).getBalance())
                     .doOnNext(balance -> {
                         log.trace("Balance: {} total", balance.getTotal().toFriendlyString());
                         log.trace("         {} confirmed", balance.getConfirmed().toFriendlyString());

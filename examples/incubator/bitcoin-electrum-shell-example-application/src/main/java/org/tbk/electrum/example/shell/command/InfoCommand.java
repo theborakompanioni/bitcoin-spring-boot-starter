@@ -6,7 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.shell.core.command.annotation.Command;
 import org.springframework.shell.core.command.annotation.CommandGroup;
 import org.springframework.stereotype.Component;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.rpc.command.GetInfoResponse;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 class InfoCommand {
 
     @NonNull
-    private final ElectrumClient client;
+    private final ElectrumDaemon client;
 
     @NonNull
     private final JsonMapper jsonMapper;

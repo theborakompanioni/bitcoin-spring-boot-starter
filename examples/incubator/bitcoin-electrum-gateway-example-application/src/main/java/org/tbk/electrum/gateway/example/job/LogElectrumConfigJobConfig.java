@@ -9,7 +9,7 @@ import org.quartz.JobDetail;
 import org.quartz.JobExecutionContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.model.ConfigKey;
 
 @Slf4j
@@ -19,7 +19,7 @@ class LogElectrumConfigJobConfig {
     @RequiredArgsConstructor
     public static class ElectrumConfigLoggingJob implements Job {
         @NonNull
-        private ElectrumClient client;
+        private ElectrumDaemon client;
 
         @Override
         public void execute(JobExecutionContext context) {
@@ -42,7 +42,7 @@ class LogElectrumConfigJobConfig {
     }
 
     @Bean
-    ElectrumConfigLoggingJob electrumConfigLoggingJob(ElectrumClient electrumClient) {
+    ElectrumConfigLoggingJob electrumConfigLoggingJob(ElectrumDaemon electrumClient) {
         return new ElectrumConfigLoggingJob(electrumClient);
     }
 

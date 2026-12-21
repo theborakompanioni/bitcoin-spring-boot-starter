@@ -103,7 +103,7 @@ class AddressCallbackElectrumClientContainerTest {
     private ElectrumRegtestActions electrumRegtestActions;
 
     @Autowired
-    private ElectrumClient sut;
+    private ElectrumDaemon sut;
 
     @Autowired
     private WalletParams defaultWalletParams;
@@ -118,7 +118,7 @@ class AddressCallbackElectrumClientContainerTest {
 
     @BeforeEach
     void waitForWalletSynchronization() throws Exception {
-        assertThat(sut.awaitWalletSynchronization(defaultWalletParams.getWalletPath(), Duration.ofSeconds(30)), is(true));
+        assertThat(sut.wallet(defaultWalletParams).awaitSynchronization(Duration.ofSeconds(30)), is(true));
     }
 
     @Test
@@ -131,7 +131,7 @@ class AddressCallbackElectrumClientContainerTest {
     void itShouldAddChangeAddressListener() {
         assertThat(TestCtrl.getLastBody().isPresent(), is(false));
 
-        String address1 = sut.createNewAddress(defaultWalletParams.getWalletPath());
+        String address1 = sut.wallet(defaultWalletParams).createNewAddress();
 
         TxoValue balanceOnAddress1Before = this.sut.getAddressBalance(address1).getTotal();
         assertThat(balanceOnAddress1Before, is(TxoValue.zero()));

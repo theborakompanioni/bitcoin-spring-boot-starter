@@ -5,12 +5,12 @@ import lombok.NonNull;
 import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
 import org.bitcoinj.base.Coin;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
+import org.tbk.electrum.ElectrumWallet;
 import org.tbk.electrum.common.WalletParams;
 import org.tbk.electrum.model.OnchainSummary;
 import org.tbk.electrum.model.RawTx;
 import org.tbk.electrum.model.TxoValue;
-import org.tbk.electrum.rpc.command.OnchainCapitalGainsParams;
 import org.tbk.electrum.model.Payment;
 
 import java.util.concurrent.Callable;
@@ -34,12 +34,12 @@ public class ElectrumDaemonWalletSendBalance implements Callable<Boolean> {
         String destinationAddress;
     }
 
-    private final ElectrumClient client;
+    private final ElectrumDaemon client;
     private final Options options;
 
     private final AtomicReference<TxoValue> incoming = new AtomicReference<>();
 
-    public ElectrumDaemonWalletSendBalance(ElectrumClient client, Options options) {
+    public ElectrumDaemonWalletSendBalance(ElectrumDaemon client, Options options) {
         this.client = requireNonNull(client);
         this.options = requireNonNull(options);
     }
@@ -55,13 +55,11 @@ public class ElectrumDaemonWalletSendBalance implements Callable<Boolean> {
     }
 
     private Boolean callInner() {
-        WalletParams walletParams = options.getWalletParams();
+        ElectrumWallet wallet = client.wallet(options.getWalletParams());
 
-        log.debug("Run ElectrumDaemonWalletSendBalance for {}..", walletParams.getWalletPath());
+        log.debug("Run ElectrumDaemonWalletSendBalance for {}..", wallet.getPath());
 
-        OnchainSummary summary = client.getOnchainCapitalGains(OnchainCapitalGainsParams.builder()
-                .walletPath(walletParams.getWalletPath())
-                .build());
+        OnchainSummary summary = wallet.getOnchainCapitalGains();
 
         log.debug("Wallet summary: {}", summary);
 
@@ -79,11 +77,9 @@ public class ElectrumDaemonWalletSendBalance implements Callable<Boolean> {
 
         log.info("found end balance: {}", Coin.valueOf(summary.getEndBalance().getValue()).toFriendlyString());
 
-        RawTx unsignedTransaction = client.createUnsignedTransaction(Payment.allTo(options.getDestinationAddress()),
-                walletParams.getWalletPath(),
-                walletParams.getPassword().orElse(null));
+        RawTx unsignedTransaction = wallet.createUnsignedTransaction(Payment.allTo(options.getDestinationAddress()));
 
-        RawTx rawTx = client.signTransaction(unsignedTransaction, walletParams.getWalletPath(), walletParams.getPassword().orElse(null));
+        RawTx rawTx = wallet.signTransaction(unsignedTransaction);
 
         log.info("rawTx (signed): {}", rawTx);
 

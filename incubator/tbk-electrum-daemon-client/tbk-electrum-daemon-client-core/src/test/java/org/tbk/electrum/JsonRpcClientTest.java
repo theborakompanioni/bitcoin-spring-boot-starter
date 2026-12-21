@@ -37,7 +37,7 @@ class JsonRpcClientTest {
     void itShouldSendJsonRpcRequest() {
         daemon.result("\"4.8.4\"");
 
-        try (ElectrumClient client = daemon.client()) {
+        try (ElectrumDaemon client = daemon.client()) {
             client.daemonVersion();
         }
 
@@ -54,7 +54,7 @@ class JsonRpcClientTest {
     void itShouldUseNewIdForEveryRequest() {
         daemon.result("\"4.8.4\"").result("\"4.8.4\"");
 
-        try (ElectrumClient client = daemon.client()) {
+        try (ElectrumDaemon client = daemon.client()) {
             client.daemonVersion();
             client.daemonVersion();
         }
@@ -68,7 +68,7 @@ class JsonRpcClientTest {
     void itShouldSendBasicAuthOnEveryRequest() {
         daemon.result("\"4.8.4\"").result("\"4.8.4\"");
 
-        try (ElectrumClient client = daemon.client()) {
+        try (ElectrumDaemon client = daemon.client()) {
             client.daemonVersion();
             client.daemonVersion();
         }
@@ -82,7 +82,7 @@ class JsonRpcClientTest {
     void itShouldNotRequestHttp2Upgrade() {
         daemon.result("\"4.8.4\"");
 
-        try (ElectrumClient client = daemon.client()) {
+        try (ElectrumDaemon client = daemon.client()) {
             client.daemonVersion();
         }
 
@@ -94,19 +94,20 @@ class JsonRpcClientTest {
     void itShouldOmitNullParams() {
         daemon.result("true");
 
-        try (ElectrumClient client = daemon.client()) {
-            client.isWalletSynchronized(null);
+        try (ElectrumDaemon client = daemon.client()) {
+            client.wallet("/wallet").load();
         }
 
-        assertThat(daemon.lastRequest().params().isEmpty(), is(true));
+        assertThat(daemon.lastRequest().params().has("password"), is(false));
+        assertThat(daemon.lastRequest().params().size(), is(1));
     }
 
     @Test
     void itShouldAcceptNullResult() {
         daemon.result("null");
 
-        try (ElectrumClient client = daemon.client()) {
-            assertThat(client.getUnusedAddress("/wallet"), is(Optional.empty()));
+        try (ElectrumDaemon client = daemon.client()) {
+            assertThat(client.wallet("/wallet").getUnusedAddress(), is(Optional.empty()));
         }
     }
 
@@ -114,8 +115,8 @@ class JsonRpcClientTest {
     void itShouldFailOnMissingRequiredResult() {
         daemon.result("null");
 
-        try (ElectrumClient client = daemon.client()) {
-            ElectrumException e = assertThrows(ElectrumException.class, () -> client.createNewAddress("/wallet"));
+        try (ElectrumDaemon client = daemon.client()) {
+            ElectrumException e = assertThrows(ElectrumException.class, () -> client.wallet("/wallet").createNewAddress());
             assertThat(e.getMessage(), containsString("createnewaddress"));
         }
     }
@@ -124,8 +125,8 @@ class JsonRpcClientTest {
     void itShouldExposeRpcError() {
         daemon.error(2, "internal error while executing RPC", "NotEnoughFunds()");
 
-        try (ElectrumClient client = daemon.client()) {
-            ElectrumRpcException e = assertThrows(ElectrumRpcException.class, () -> client.getBalance("/wallet"));
+        try (ElectrumDaemon client = daemon.client()) {
+            ElectrumRpcException e = assertThrows(ElectrumRpcException.class, () -> client.wallet("/wallet").getBalance());
 
             assertThat(e.getCode(), is(2));
             assertThat(e.getMessage(), is("internal error while executing RPC"));
@@ -138,8 +139,8 @@ class JsonRpcClientTest {
     void itShouldExposeRpcErrorWithoutData() {
         daemon.respond(200, "{\"jsonrpc\": \"2.0\", \"id\": 1, \"error\": {\"code\": 1, \"message\": \"wallet not loaded\"}}");
 
-        try (ElectrumClient client = daemon.client()) {
-            ElectrumRpcException e = assertThrows(ElectrumRpcException.class, () -> client.getBalance("/wallet"));
+        try (ElectrumDaemon client = daemon.client()) {
+            ElectrumRpcException e = assertThrows(ElectrumRpcException.class, () -> client.wallet("/wallet").getBalance());
 
             assertThat(e.getCode(), is(1));
             assertThat(e.getMessage(), is("wallet not loaded"));
@@ -151,8 +152,8 @@ class JsonRpcClientTest {
     void itShouldExposeRpcErrorOnNonSuccessStatus() {
         daemon.respond(500, "{\"jsonrpc\": \"2.0\", \"id\": 1, \"error\": {\"code\": -32601, \"message\": \"Method not found\"}}");
 
-        try (ElectrumClient client = daemon.client()) {
-            ElectrumRpcException e = assertThrows(ElectrumRpcException.class, () -> client.getBalance("/wallet"));
+        try (ElectrumDaemon client = daemon.client()) {
+            ElectrumRpcException e = assertThrows(ElectrumRpcException.class, () -> client.wallet("/wallet").getBalance());
             assertThat(e.getCode(), is(-32601));
         }
     }
@@ -161,7 +162,7 @@ class JsonRpcClientTest {
     void itShouldThrowAuthenticationExceptionOn401And403() {
         daemon.respond(401, "Unauthorized").respond(403, "Forbidden");
 
-        try (ElectrumClient client = daemon.client()) {
+        try (ElectrumDaemon client = daemon.client()) {
             ElectrumAuthenticationException e401 = assertThrows(ElectrumAuthenticationException.class, client::getInfo);
             ElectrumAuthenticationException e403 = assertThrows(ElectrumAuthenticationException.class, client::getInfo);
 
@@ -174,7 +175,7 @@ class JsonRpcClientTest {
     void itShouldThrowOnUnexpectedStatus() {
         daemon.respond(500, "Internal Server Error");
 
-        try (ElectrumClient client = daemon.client()) {
+        try (ElectrumDaemon client = daemon.client()) {
             ElectrumException e = assertThrows(ElectrumException.class, client::getInfo);
 
             assertThat(e.getClass(), is(ElectrumException.class));
@@ -186,7 +187,7 @@ class JsonRpcClientTest {
     void itShouldThrowOnMalformedJson() {
         daemon.respond(200, "{not json");
 
-        try (ElectrumClient client = daemon.client()) {
+        try (ElectrumDaemon client = daemon.client()) {
             ElectrumException e = assertThrows(ElectrumException.class, client::getInfo);
             assertThat(e.getClass(), is(ElectrumException.class));
         }
@@ -196,7 +197,7 @@ class JsonRpcClientTest {
     void itShouldThrowOnUnexpectedResultType() {
         daemon.result("{\"unexpected\": \"object\"}");
 
-        try (ElectrumClient client = daemon.client()) {
+        try (ElectrumDaemon client = daemon.client()) {
             ElectrumException e = assertThrows(ElectrumException.class, () -> client.isValidAddress("address"));
             assertThat(e.getClass(), is(ElectrumException.class));
         }
@@ -206,7 +207,7 @@ class JsonRpcClientTest {
     void itShouldTimeOutSlowResponses() {
         daemon.respond(200, "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": true}", Duration.ofSeconds(5));
 
-        try (ElectrumClient client = daemon.client(Duration.ofMillis(200))) {
+        try (ElectrumDaemon client = daemon.client(Duration.ofMillis(200))) {
             assertTimeoutPreemptively(Duration.ofSeconds(3), () -> {
                 assertThrows(ElectrumTransportException.class, () -> client.isValidAddress("address"));
             });
@@ -220,7 +221,7 @@ class JsonRpcClientTest {
             uri = stoppedDaemon.uri();
         }
 
-        try (ElectrumClient client = new ElectrumClientFactory().create(uri, "user", "password")) {
+        try (ElectrumDaemon client = new ElectrumClientFactory().create(uri, "user", "password")) {
             assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
                 assertThrows(ElectrumTransportException.class, client::getInfo);
             });
@@ -233,7 +234,7 @@ class JsonRpcClientTest {
 
         AtomicReference<Throwable> error = new AtomicReference<>();
         AtomicBoolean interrupted = new AtomicBoolean();
-        try (ElectrumClient client = daemon.client()) {
+        try (ElectrumDaemon client = daemon.client()) {
             Thread thread = Thread.ofVirtual().start(() -> {
                 try {
                     client.isValidAddress("address");
@@ -255,7 +256,7 @@ class JsonRpcClientTest {
     void itShouldAbortInFlightRequestsOnClose() throws Exception {
         daemon.respond(200, "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": true}", Duration.ofSeconds(10));
 
-        ElectrumClient client = daemon.client();
+        ElectrumDaemon client = daemon.client();
         CompletableFuture<Boolean> call = CompletableFuture.supplyAsync(() -> client.isValidAddress("address"));
         awaitRequests(1);
 
@@ -269,8 +270,8 @@ class JsonRpcClientTest {
     void itShouldNotExposePasswordInExceptions() {
         daemon.error(2, "internal error while executing RPC", "InvalidPassword()");
 
-        try (ElectrumClient client = daemon.client()) {
-            ElectrumException e = assertThrows(ElectrumException.class, () -> client.getMnemonicSeed("/wallet", "s3cr3t"));
+        try (ElectrumDaemon client = daemon.client()) {
+            ElectrumException e = assertThrows(ElectrumException.class, () -> client.wallet("/wallet", "s3cr3t").getMnemonicSeed());
 
             assertThat(e.toString(), not(containsString("s3cr3t")));
             assertThat(e.getMessage(), not(containsString("s3cr3t")));

@@ -9,7 +9,7 @@ import org.springframework.shell.core.command.annotation.Command;
 import org.springframework.shell.core.command.annotation.CommandGroup;
 import org.springframework.shell.core.command.annotation.Option;
 import org.springframework.stereotype.Component;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.example.shell.util.MoreBlocks;
 import org.tbk.electrum.example.shell.util.Wallet;
 import org.tbk.electrum.example.shell.util.WalletTree;
@@ -24,7 +24,7 @@ import java.util.Optional;
 class WalletTreeCommand {
 
     @NonNull
-    private final ElectrumClient client;
+    private final ElectrumDaemon client;
 
     @Command(name = "wallet-tree", description = "write address to file")
     public void run(

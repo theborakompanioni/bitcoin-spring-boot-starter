@@ -12,6 +12,4 @@ public class OnchainHistoryParams {
     Integer fromHeight;
 
     Integer toHeight;
-
-    String walletPath;
 }

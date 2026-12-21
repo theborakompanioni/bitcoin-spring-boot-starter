@@ -63,7 +63,7 @@ class ElectrumDaemonClientAuthTest {
 
     @Test
     void itShouldVerifyAuthenticationError() {
-        ElectrumClient unauthenticatedClient = electrumClientFactory.create(
+        ElectrumDaemon unauthenticatedClient = electrumClientFactory.create(
                 electrumDaemonJsonrpcConfig.getUri(),
                 "electrum",
                 "WRONG_PASSWORD"
@@ -76,7 +76,7 @@ class ElectrumDaemonClientAuthTest {
 
     @Test
     void itShouldVerifyAuthenticationSuccess() {
-        ElectrumClient client = electrumClientFactory.create(
+        ElectrumDaemon client = electrumClientFactory.create(
                 electrumDaemonJsonrpcConfig.getUri(),
                 electrumDaemonJsonrpcConfig.getUsername(),
                 electrumDaemonJsonrpcConfig.getPassword()

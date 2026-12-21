@@ -17,7 +17,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.common.WalletParams;
 import org.tbk.electrum.gateway.example.watch.ElectrumDaemonWalletSendBalance;
 import org.tbk.electrum.gateway.example.watch.ElectrumWalletWatchLoop;
@@ -105,7 +105,7 @@ class ElectrumGatewayExampleApplicationConfig {
         }
 
         private void createElectrumWalletWatchLoops(ElectrumGatewayExampleApplicationProperties properties) {
-            ElectrumClient electrumClient = beanFactory.getBean(ElectrumClient.class);
+            ElectrumDaemon electrumClient = beanFactory.getBean(ElectrumDaemon.class);
             properties.getWallets().forEach((name, walletParams) -> {
                 log.info("Create watch loop for wallet '{}': {}", name, walletParams.getWalletPath());
                 String beanName = name + "ElectrumWalletWatchLoop";
@@ -129,7 +129,7 @@ class ElectrumGatewayExampleApplicationConfig {
         }
 
         private ElectrumWalletWatchLoop createElectrumWalletWatchLoop(ElectrumGatewayExampleApplicationProperties properties,
-                                                                      ElectrumClient electrumClient,
+                                                                      ElectrumDaemon electrumClient,
                                                                       ElectrumGatewayExampleApplicationProperties.WalletEntry walletEntry) {
             AbstractScheduledService.Scheduler scheduler = AbstractScheduledService.Scheduler.newFixedDelaySchedule(
                     properties.getInitialDelay().toNanos(),

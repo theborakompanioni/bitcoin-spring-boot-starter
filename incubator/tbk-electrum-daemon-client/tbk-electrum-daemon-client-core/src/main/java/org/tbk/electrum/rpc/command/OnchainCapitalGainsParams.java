@@ -8,6 +8,4 @@ import lombok.Value;
 public class OnchainCapitalGainsParams {
 
     Long year;
-
-    String walletPath;
 }

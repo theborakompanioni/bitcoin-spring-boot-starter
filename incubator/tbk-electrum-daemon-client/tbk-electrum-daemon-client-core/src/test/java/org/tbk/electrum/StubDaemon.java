@@ -57,11 +57,11 @@ final class StubDaemon implements AutoCloseable {
         return URI.create("http://localhost:%d".formatted(server.getAddress().getPort()));
     }
 
-    ElectrumClient client() {
+    ElectrumDaemon client() {
         return client(Duration.ofSeconds(10));
     }
 
-    ElectrumClient client(Duration requestTimeout) {
+    ElectrumDaemon client(Duration requestTimeout) {
         return new ElectrumClientFactory(Duration.ofSeconds(1), requestTimeout).create(uri(), "user", "password");
     }
 

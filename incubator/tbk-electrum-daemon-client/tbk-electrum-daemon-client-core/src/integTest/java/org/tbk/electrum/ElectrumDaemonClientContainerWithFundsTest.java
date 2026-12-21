@@ -71,7 +71,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
     private ElectrumRegtestFaucet electrumRegtestFaucet;
 
     @Autowired
-    private ElectrumClient sut;
+    private ElectrumDaemon sut;
 
     @Autowired
     private WalletParams defaultWalletParams;
@@ -80,7 +80,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
     void tryLoadWallet() {
         try {
             log.trace("Load default wallet before test case...");
-            sut.loadWallet(defaultWalletParams.getWalletPath(), null);
+            sut.wallet(defaultWalletParams).load();
             log.trace("Successfully loaded default wallet before test case.");
         } catch (Exception e) {
             throw new IllegalStateException("Could not load default wallet.");
@@ -89,14 +89,14 @@ class ElectrumDaemonClientContainerWithFundsTest {
 
     @BeforeEach
     void waitForWalletSynchronization() throws Exception {
-        assertThat(sut.awaitWalletSynchronization(defaultWalletParams.getWalletPath(), Duration.ofSeconds(30)), is(true));
+        assertThat(sut.wallet(defaultWalletParams).awaitSynchronization(Duration.ofSeconds(30)), is(true));
     }
 
     @Test
     void testGetUtxos() throws Exception {
-        Utxos utxosBefore = sut.getUtxos(defaultWalletParams.getWalletPath());
+        Utxos utxosBefore = sut.wallet(defaultWalletParams).getUtxos();
 
-        String address0 = sut.createNewAddress(defaultWalletParams.getWalletPath());
+        String address0 = sut.wallet(defaultWalletParams).createNewAddress();
 
         Coin requestAmount = Coin.valueOf(21_000);
         Sha256Hash txHash = electrumRegtestFaucet.requestBitcoin(
@@ -105,9 +105,9 @@ class ElectrumDaemonClientContainerWithFundsTest {
         ).block(Duration.ofSeconds(90));
         assertThat(txHash, is(notNullValue()));
 
-        assertThat(sut.awaitWalletSynchronization(defaultWalletParams.getWalletPath(), Duration.ofSeconds(30)), is(true));
+        assertThat(sut.wallet(defaultWalletParams).awaitSynchronization(Duration.ofSeconds(30)), is(true));
 
-        Utxos utxosAfter = sut.getUtxos(defaultWalletParams.getWalletPath());
+        Utxos utxosAfter = sut.wallet(defaultWalletParams).getUtxos();
         assertThat(utxosAfter.getUtxos(), hasSize(utxosBefore.getUtxos().size() + 1));
 
         Utxo utxo = utxosAfter.getUtxos().stream()
@@ -120,28 +120,26 @@ class ElectrumDaemonClientContainerWithFundsTest {
 
     @Test
     void testPayto() throws Exception {
-        String address0 = sut.createNewAddress(defaultWalletParams.getWalletPath());
+        String address0 = sut.wallet(defaultWalletParams).createNewAddress();
 
         electrumRegtestFaucet.requestBitcoin(
                 () -> Address.fromString(RegTestParams.get(), address0),
                 Coin.valueOf(42_000)
         ).block(Duration.ofSeconds(90));
 
-        assertThat(sut.awaitWalletSynchronization(defaultWalletParams.getWalletPath(), Duration.ofSeconds(30)), is(true));
+        assertThat(sut.wallet(defaultWalletParams).awaitSynchronization(Duration.ofSeconds(30)), is(true));
 
-        String destinationAddress = sut.createNewAddress(defaultWalletParams.getWalletPath());
+        String destinationAddress = sut.wallet(defaultWalletParams).createNewAddress();
 
-        String changeAddress = sut.createNewAddress(defaultWalletParams.getWalletPath());
+        String changeAddress = sut.wallet(defaultWalletParams).createNewAddress();
 
         Coin sendAmount = Coin.valueOf(2_100);
         Coin fee = Coin.valueOf(2_100);
-        RawTx rawTx = sut.createTransaction(Payment.to(destinationAddress, TxoValue.of(sendAmount.getValue()))
+        RawTx rawTx = sut.wallet(defaultWalletParams).createTransaction(Payment.to(destinationAddress, TxoValue.of(sendAmount.getValue()))
                         .withChangeAddress(changeAddress)
                         .withFee(TxoValue.of(fee.getValue()))
                         .withAddTransaction(true)
-                        .withLocktime(1L),
-                defaultWalletParams.getWalletPath(),
-                defaultWalletParams.getPassword().orElse(null));
+                        .withLocktime(1L));
 
         assertThat(rawTx, is(notNullValue()));
         assertThat(rawTx.getHex(), is(not(emptyOrNullString())));
@@ -156,9 +154,8 @@ class ElectrumDaemonClientContainerWithFundsTest {
         assertThat(txid, is(not(emptyOrNullString())));
 
         // Check that the **unconfirmed** transaction is in the onchain history
-        OnchainHistory historyWithUnconfirmedTransactions = sut.getOnchainHistory(OnchainHistoryParams.builder()
+        OnchainHistory historyWithUnconfirmedTransactions = sut.wallet(defaultWalletParams).getOnchainHistory(OnchainHistoryParams.builder()
                 // **ATTENTION**: toHeight/fromHeight cannot be used since tx is almost certainly unconfirmed
-                .walletPath(defaultWalletParams.getWalletPath())
                 .build());
         OnchainHistory.Transaction unconfirmedTx = historyWithUnconfirmedTransactions.getTransactions().stream()
                 .filter(it -> txid.equalsIgnoreCase(it.getTxHash()))
@@ -183,7 +180,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
                 .orElse(null);
         assertThat(changeTxout, is(notNullValue()));
 
-        assertThat(sut.awaitWalletSynchronization(defaultWalletParams.getWalletPath(), Duration.ofSeconds(30)), is(true));
+        assertThat(sut.wallet(defaultWalletParams).awaitSynchronization(Duration.ofSeconds(30)), is(true));
 
         int heightAfterBroadcast = sut.getInfo().getServerHeight();
         regtestMiner.mineBlocks(1);
@@ -194,11 +191,10 @@ class ElectrumDaemonClientContainerWithFundsTest {
         regtestMiner.mineBlocks(1);
         waitForBlockHeightIncrease(sut, heightAfterBroadcast2).block(Duration.ofSeconds(30));
 
-        assertThat(sut.awaitWalletSynchronization(defaultWalletParams.getWalletPath(), Duration.ofSeconds(30)), is(true));
+        assertThat(sut.wallet(defaultWalletParams).awaitSynchronization(Duration.ofSeconds(30)), is(true));
 
         // Check that the **confirmed** transaction is in the onchain history
-        OnchainHistory historyWithoutUnconfirmedTransactions = sut.getOnchainHistory(OnchainHistoryParams.builder()
-                .walletPath(defaultWalletParams.getWalletPath())
+        OnchainHistory historyWithoutUnconfirmedTransactions = sut.wallet(defaultWalletParams).getOnchainHistory(OnchainHistoryParams.builder()
                 // fromHeight/toHeight can be used since tx is confirmed
                 .fromHeight(heightBeforeBroadcast)
                 .toHeight(Integer.MAX_VALUE)
@@ -220,7 +216,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
 
     @Test
     void testGetAddressHistory() {
-        String address0 = sut.createNewAddress(defaultWalletParams.getWalletPath());
+        String address0 = sut.wallet(defaultWalletParams).createNewAddress();
 
         List<TxHashAndBlockHeight> addressHistorBefore = sut.getAddressHistory(address0);
         assertThat("sanity check - address has no history yet", addressHistorBefore, hasSize(0));
@@ -257,22 +253,18 @@ class ElectrumDaemonClientContainerWithFundsTest {
 
     @Test
     void testDeserializeUnsignedTransaction() throws Exception {
-        String address0 = sut.createNewAddress(defaultWalletParams.getWalletPath());
+        String address0 = sut.wallet(defaultWalletParams).createNewAddress();
         electrumRegtestFaucet.requestBitcoin(
                 () -> Address.fromString(RegTestParams.get(), address0),
                 Coin.valueOf(42_000)
         ).block(Duration.ofSeconds(90));
 
-        assertThat(sut.awaitWalletSynchronization(defaultWalletParams.getWalletPath(), Duration.ofSeconds(30)), is(true));
+        assertThat(sut.wallet(defaultWalletParams).awaitSynchronization(Duration.ofSeconds(30)), is(true));
 
         TxoValue fee = TxoValue.of(2_100L);
-        RawTx rawTx = sut.createUnsignedTransaction(
-                Payment.to(sut.createNewAddress(defaultWalletParams.getWalletPath()), TxoValue.of(2_100L))
-                        .withChangeAddress(sut.createNewAddress(defaultWalletParams.getWalletPath()))
-                        .withFee(fee),
-                defaultWalletParams.getWalletPath(),
-                defaultWalletParams.getPassword().orElse(null)
-        );
+        RawTx rawTx = sut.wallet(defaultWalletParams).createUnsignedTransaction(Payment.to(sut.wallet(defaultWalletParams).createNewAddress(), TxoValue.of(2_100L))
+                        .withChangeAddress(sut.wallet(defaultWalletParams).createNewAddress())
+                        .withFee(fee));
         assertThat(rawTx.isUnsigned(), is(true));
 
         Tx deserializedTx = sut.getDeserializedTransaction(rawTx);
@@ -288,7 +280,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
 
     @Test
     void testDeserializeTransaction() {
-        String address0 = sut.createNewAddress(defaultWalletParams.getWalletPath());
+        String address0 = sut.wallet(defaultWalletParams).createNewAddress();
 
         Coin requestAmount = Coin.valueOf(21_000);
         Sha256Hash txHash = electrumRegtestFaucet.requestBitcoin(
@@ -297,7 +289,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
         ).block(Duration.ofSeconds(90));
         assertThat(txHash, is(notNullValue()));
 
-        RawTx rawTx = sut.getRawTransaction(txHash.toString(), defaultWalletParams.getWalletPath());
+        RawTx rawTx = sut.wallet(defaultWalletParams).getRawTransaction(txHash.toString());
         assertThat(rawTx, is(notNullValue()));
         assertThat(rawTx.getHex(), is(not(emptyOrNullString())));
 
@@ -321,7 +313,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
         ).block(Duration.ofSeconds(90));
         assertThat(txHash, is(notNullValue()));
 
-        RawTx rawTx = sut.getRawTransaction(txHash.toString(), null);
+        RawTx rawTx = sut.wallet(defaultWalletParams).getRawTransaction(txHash.toString());
         Tx deserializedTx = sut.getDeserializedTransaction(rawTx);
         assertThat(deserializedTx, is(notNullValue()));
 
@@ -335,15 +327,15 @@ class ElectrumDaemonClientContainerWithFundsTest {
 
     @Test
     void testDeserializeTransactionFromCoinbase() {
-        Balance balanceBefore = sut.getBalance(defaultWalletParams.getWalletPath());
+        Balance balanceBefore = sut.wallet(defaultWalletParams).getBalance();
 
-        String address0 = sut.createNewAddress(defaultWalletParams.getWalletPath());
+        String address0 = sut.wallet(defaultWalletParams).createNewAddress();
         List<Sha256Hash> blocks = regtestMiner.mineBlocks(1, () -> Address.fromString(RegTestParams.get(), address0));
         assertThat(blocks, hasSize(1));
 
         Balance balanceAfter = Flux.interval(Duration.ofMillis(100))
-                .map(it -> sut.isWalletSynchronized(defaultWalletParams.getWalletPath()))
-                .map(it -> sut.getBalance(defaultWalletParams.getWalletPath()))
+                .map(it -> sut.wallet(defaultWalletParams).isSynchronized())
+                .map(it -> sut.wallet(defaultWalletParams).getBalance())
                 .filter(it -> it.getTotal().getValue() > balanceBefore.getTotal().getValue())
                 .blockFirst(Duration.ofSeconds(60));
         assertThat(balanceAfter, is(notNullValue()));
@@ -354,7 +346,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
         List<TxHashAndBlockHeight> addressHistory = sut.getAddressHistory(address0);
         assertThat(addressHistory, hasSize(1));
 
-        RawTx rawTx = sut.getRawTransaction(addressHistory.getFirst().getTxHash(), defaultWalletParams.getWalletPath());
+        RawTx rawTx = sut.wallet(defaultWalletParams).getRawTransaction(addressHistory.getFirst().getTxHash());
 
         Tx deserializedTx = sut.getDeserializedTransaction(rawTx);
         assertThat(deserializedTx, is(notNullValue()));
@@ -371,7 +363,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
         assertThat(txOutput.getValue().getValue(), is(greaterThanOrEqualTo(0L)));
     }
 
-    private static Mono<Integer> waitForBlockHeightIncrease(ElectrumClient client, int refHeight) {
+    private static Mono<Integer> waitForBlockHeightIncrease(ElectrumDaemon client, int refHeight) {
         return Flux.interval(Duration.ofMillis(100))
                 .doOnNext(it -> log.trace("Waiting for wallet to receive new blocks.. ({} attempt)", it))
                 .map(it -> client.getInfo().getBlockchainHeight())
@@ -444,11 +436,9 @@ class ElectrumDaemonClientContainerWithFundsTest {
         long satPerKvbyte = 12_345L;
 
         // electrum rounds change to the trailing zeros of the amount and adds the rest to the fee: avoid zeros
-        RawTx rawTx = sut.createTransaction(Payment.to(newAddress(), TxoValue.of(2_101L))
+        RawTx rawTx = sut.wallet(defaultWalletParams).createTransaction(Payment.to(newAddress(), TxoValue.of(2_101L))
                         .withFromCoins(List.of(coin))
-                        .withFeeRate(satPerKvbyte),
-                defaultWalletParams.getWalletPath(),
-                defaultWalletParams.getPassword().orElse(null));
+                        .withFeeRate(satPerKvbyte));
         assertThat(rawTx.isUnsigned(), is(false));
 
         Tx tx = sut.getDeserializedTransaction(rawTx);
@@ -465,19 +455,15 @@ class ElectrumDaemonClientContainerWithFundsTest {
     void testPaymentAddTransaction() throws Exception {
         Outpoint coin = fundNewAddress(Coin.valueOf(21_000));
 
-        RawTx notAdded = sut.createTransaction(Payment.to(newAddress(), TxoValue.of(2_100L))
-                        .withFromCoins(List.of(coin)),
-                defaultWalletParams.getWalletPath(),
-                defaultWalletParams.getPassword().orElse(null));
+        RawTx notAdded = sut.wallet(defaultWalletParams).createTransaction(Payment.to(newAddress(), TxoValue.of(2_100L))
+                        .withFromCoins(List.of(coin)));
         assertThrows(ElectrumRpcException.class,
-                () -> sut.getRawTransaction(txidOf(notAdded), defaultWalletParams.getWalletPath()));
+                () -> sut.wallet(defaultWalletParams).getRawTransaction(txidOf(notAdded)));
 
-        RawTx added = sut.createTransaction(Payment.to(newAddress(), TxoValue.of(2_100L))
+        RawTx added = sut.wallet(defaultWalletParams).createTransaction(Payment.to(newAddress(), TxoValue.of(2_100L))
                         .withFromCoins(List.of(coin))
-                        .withAddTransaction(true),
-                defaultWalletParams.getWalletPath(),
-                defaultWalletParams.getPassword().orElse(null));
-        RawTx fromWallet = sut.getRawTransaction(txidOf(added), defaultWalletParams.getWalletPath());
+                        .withAddTransaction(true));
+        RawTx fromWallet = sut.wallet(defaultWalletParams).getRawTransaction(txidOf(added));
         assertThat(fromWallet.getHex(), is(added.getHex()));
     }
 
@@ -485,14 +471,14 @@ class ElectrumDaemonClientContainerWithFundsTest {
     void testListAddressFilters() {
         Outpoint coin = fundNewAddress(Coin.valueOf(21_000));
         String funded = addressOf(coin);
-        String unused = sut.getUnusedAddress(defaultWalletParams.getWalletPath()).orElseThrow();
-        String walletPath = defaultWalletParams.getWalletPath();
+        String unused = sut.wallet(defaultWalletParams).getUnusedAddress().orElseThrow();
+        ElectrumWallet wallet = sut.wallet(defaultWalletParams);
 
-        List<String> all = sut.listAddresses(ListAddressParams.all(walletPath));
-        List<String> receiving = sut.listAddresses(ListAddressParams.builder().walletPath(walletPath).receiving(true).build());
-        List<String> change = sut.listAddresses(ListAddressParams.builder().walletPath(walletPath).change(true).build());
-        List<String> fundedOnly = sut.listAddresses(ListAddressParams.builder().walletPath(walletPath).funded(true).build());
-        List<String> unusedOnly = sut.listAddresses(ListAddressParams.builder().walletPath(walletPath).unused(true).build());
+        List<String> all = wallet.listAddresses();
+        List<String> receiving = wallet.listAddresses(ListAddressParams.builder().receiving(true).build());
+        List<String> change = wallet.listAddresses(ListAddressParams.builder().change(true).build());
+        List<String> fundedOnly = wallet.listAddresses(ListAddressParams.builder().funded(true).build());
+        List<String> unusedOnly = wallet.listAddresses(ListAddressParams.builder().unused(true).build());
 
         assertThat(receiving, hasItems(funded, unused));
         assertThat(change, not(hasItem(funded)));
@@ -509,48 +495,46 @@ class ElectrumDaemonClientContainerWithFundsTest {
     void testFreezeAddress() {
         Outpoint coin = fundNewAddress(Coin.valueOf(21_000));
         String address = addressOf(coin);
-        String walletPath = defaultWalletParams.getWalletPath();
-        ListAddressParams frozenOnly = ListAddressParams.builder().walletPath(walletPath).frozen(true).build();
+        ElectrumWallet wallet = sut.wallet(defaultWalletParams);
+        ListAddressParams frozenOnly = ListAddressParams.builder().frozen(true).build();
 
-        assertThat(sut.freezeAddress(address, walletPath), is(true));
+        assertThat(wallet.freezeAddress(address), is(true));
         try {
-            assertThat(sut.listAddresses(frozenOnly), hasItem(address));
+            assertThat(wallet.listAddresses(frozenOnly), hasItem(address));
             ElectrumRpcException e = assertThrows(ElectrumRpcException.class,
                     () -> createUnsigned(Payment.allTo(newAddress()).withFromAddress(address)));
             assertThat(e.getDaemonException().orElseThrow(), startsWith("NotEnoughFunds"));
         } finally {
-            assertThat(sut.unfreezeAddress(address, walletPath), is(true));
+            assertThat(wallet.unfreezeAddress(address), is(true));
         }
-        assertThat(sut.listAddresses(frozenOnly), not(hasItem(address)));
+        assertThat(wallet.listAddresses(frozenOnly), not(hasItem(address)));
         assertThat(createUnsigned(Payment.allTo(newAddress()).withFromAddress(address)).getInputs(), hasSize(1));
     }
 
     @Test
     void testFreezeCoin() {
         Outpoint coin = fundNewAddress(Coin.valueOf(21_000));
-        String walletPath = defaultWalletParams.getWalletPath();
+        ElectrumWallet wallet = sut.wallet(defaultWalletParams);
 
-        assertThat(sut.freezeCoin(coin, walletPath), is(true));
+        assertThat(wallet.freezeCoin(coin), is(true));
         try {
             ElectrumRpcException e = assertThrows(ElectrumRpcException.class,
                     () -> createUnsigned(Payment.allTo(newAddress()).withFromCoins(List.of(coin))));
             assertThat(e.getDaemonException().orElseThrow(), startsWith("NotEnoughFunds"));
         } finally {
-            assertThat(sut.unfreezeCoin(coin, walletPath), is(true));
+            assertThat(wallet.unfreezeCoin(coin), is(true));
         }
         assertThat(createUnsigned(Payment.allTo(newAddress()).withFromCoins(List.of(coin))).getInputs(), hasSize(1));
     }
 
     private Tx createUnsigned(Payment payment) {
-        RawTx rawTx = sut.createUnsignedTransaction(payment,
-                defaultWalletParams.getWalletPath(),
-                defaultWalletParams.getPassword().orElse(null));
+        RawTx rawTx = sut.wallet(defaultWalletParams).createUnsignedTransaction(payment);
         assertThat(rawTx.isUnsigned(), is(true));
         return sut.getDeserializedTransaction(rawTx);
     }
 
     private String newAddress() {
-        return sut.createNewAddress(defaultWalletParams.getWalletPath());
+        return sut.wallet(defaultWalletParams).createNewAddress();
     }
 
     /**
@@ -563,10 +547,10 @@ class ElectrumDaemonClientContainerWithFundsTest {
                 amount
         ).block(Duration.ofSeconds(90));
         assertThat(txHash, is(notNullValue()));
-        assertThat(sut.awaitWalletSynchronization(defaultWalletParams.getWalletPath(), Duration.ofSeconds(30)), is(true));
+        assertThat(sut.wallet(defaultWalletParams).awaitSynchronization(Duration.ofSeconds(30)), is(true));
 
         return Flux.interval(Duration.ofMillis(100))
-                .map(it -> sut.getUtxos(defaultWalletParams.getWalletPath()).getUtxos())
+                .map(it -> sut.wallet(defaultWalletParams).getUtxos().getUtxos())
                 .flatMapIterable(it -> it)
                 .filter(it -> it.getTxHash().equals(txHash.toString()))
                 .filter(it -> it.getAddress().map(address::equals).orElse(false))
@@ -575,7 +559,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
     }
 
     private String addressOf(Outpoint coin) {
-        return sut.getUtxos(defaultWalletParams.getWalletPath()).getUtxos().stream()
+        return sut.wallet(defaultWalletParams).getUtxos().getUtxos().stream()
                 .filter(it -> it.getOutpoint().equals(coin))
                 .findFirst()
                 .flatMap(Utxo::getAddress)

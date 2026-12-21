@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.tbk.bitcoin.zeromq.client.MessagePublishService;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.common.WalletParams;
 
 import static org.quartz.SimpleScheduleBuilder.repeatSecondlyForever;
@@ -43,7 +43,7 @@ class ElectrumGatewayExampleApplicationDevConfig {
     @Bean
     @Profile("!test")
     CommandLineRunner logElectrumStatus(MessagePublishService<Block> bitcoinjBlockPublishService,
-                                        ElectrumClient electrumClient,
+                                        ElectrumDaemon electrumClient,
                                         WalletParams walletParams) {
         return args -> logElectrumStatusOnNewBlock(bitcoinjBlockPublishService, electrumClient, walletParams);
     }

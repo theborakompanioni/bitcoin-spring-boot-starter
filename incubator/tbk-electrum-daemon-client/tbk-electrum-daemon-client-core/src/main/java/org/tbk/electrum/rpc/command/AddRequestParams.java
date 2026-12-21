@@ -24,7 +24,4 @@ public class AddRequestParams {
     @Builder.Default
     @Nullable
     Boolean force = Boolean.TRUE;
-
-    @Nullable
-    String walletPath;
 }

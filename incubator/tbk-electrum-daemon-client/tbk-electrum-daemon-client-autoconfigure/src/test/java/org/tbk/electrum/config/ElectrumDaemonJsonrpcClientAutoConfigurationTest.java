@@ -4,7 +4,7 @@ package org.tbk.electrum.config;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.ElectrumClientFactory;
 
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -30,8 +30,8 @@ class ElectrumDaemonJsonrpcClientAutoConfigurationTest {
                     assertThat(context.containsBean("electrumClientFactory"), is(true));
                     assertThat(context.getBean(ElectrumClientFactory.class), is(notNullValue()));
 
-                    assertThat(context.containsBean("electrumClient"), is(true));
-                    assertThat(context.getBean(ElectrumClient.class), is(notNullValue()));
+                    assertThat(context.containsBean("electrumDaemon"), is(true));
+                    assertThat(context.getBean(ElectrumDaemon.class), is(notNullValue()));
                 });
     }
 
@@ -46,8 +46,8 @@ class ElectrumDaemonJsonrpcClientAutoConfigurationTest {
                     assertThat(context.containsBean("electrumClientFactory"), is(false));
                     assertThrows(NoSuchBeanDefinitionException.class, () -> context.getBean(ElectrumClientFactory.class));
 
-                    assertThat(context.containsBean("electrumClient"), is(false));
-                    assertThrows(NoSuchBeanDefinitionException.class, () -> context.getBean(ElectrumClient.class));
+                    assertThat(context.containsBean("electrumDaemon"), is(false));
+                    assertThrows(NoSuchBeanDefinitionException.class, () -> context.getBean(ElectrumDaemon.class));
                 });
     }
 }

@@ -6,7 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.reactivestreams.Subscriber;
 import org.tbk.electrum.common.WalletParams;
 import org.tbk.bitcoin.regtest.scenario.RegtestAction;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -20,21 +20,21 @@ public final class AwaitWalletSynchronizedAction implements RegtestAction<Boolea
     private static final Duration defaultTimeout = Duration.ofSeconds(30);
     private static final Duration defaultCheckInterval = Duration.ofMillis(100);
 
-    private final ElectrumClient client;
+    private final ElectrumDaemon client;
     private final WalletParams wallet;
     private final Duration timeout;
     private final Duration checkInterval;
 
-    public AwaitWalletSynchronizedAction(ElectrumClient client, WalletParams wallet) {
+    public AwaitWalletSynchronizedAction(ElectrumDaemon client, WalletParams wallet) {
         this(client, wallet, defaultTimeout);
     }
 
-    public AwaitWalletSynchronizedAction(ElectrumClient client, WalletParams wallet, Duration timeout) {
+    public AwaitWalletSynchronizedAction(ElectrumDaemon client, WalletParams wallet, Duration timeout) {
         this(client, wallet, timeout, defaultCheckInterval);
     }
 
     @SuppressFBWarnings(value = "EI_EXPOSE_REP2", justification = "false positive")
-    public AwaitWalletSynchronizedAction(ElectrumClient client, WalletParams wallet, Duration timeout, Duration checkInterval) {
+    public AwaitWalletSynchronizedAction(ElectrumDaemon client, WalletParams wallet, Duration timeout, Duration checkInterval) {
         this.client = requireNonNull(client);
         this.wallet = requireNonNull(wallet);
         this.timeout = requireNonNull(timeout);
@@ -59,7 +59,7 @@ public final class AwaitWalletSynchronizedAction implements RegtestAction<Boolea
 
             Boolean walletSynchronized = Flux.interval(checkInterval)
                     .doOnNext(it -> log.trace("Waiting for wallet to be synchronized.. ({} attempt)", it))
-                    .map(it -> this.client.isWalletSynchronized(wallet.getWalletPath()))
+                    .map(it -> this.client.wallet(wallet).isSynchronized())
                     .filter(it -> it)
                     .blockFirst(timeout);
 

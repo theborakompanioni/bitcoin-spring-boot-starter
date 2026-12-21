@@ -8,8 +8,7 @@ import lombok.Builder;
 import lombok.NonNull;
 import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
-import org.tbk.electrum.ElectrumClient;
-import org.tbk.electrum.common.ListAddressParams;
+import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.common.WalletParams;
 
 import javax.annotation.Nullable;
@@ -42,7 +41,7 @@ public class ElectrumWalletWatchLoop extends AbstractScheduledService {
         return Scheduler.newFixedDelaySchedule(0, 10, TimeUnit.MINUTES);
     }
 
-    private final ElectrumClient client;
+    private final ElectrumDaemon client;
     private final Scheduler scheduler;
     private final Options options;
     private final WalletParams walletParams;
@@ -52,11 +51,11 @@ public class ElectrumWalletWatchLoop extends AbstractScheduledService {
 
     private final ElectrumDaemonWalletSendBalance task;
 
-    public ElectrumWalletWatchLoop(ElectrumClient client, Options options) {
+    public ElectrumWalletWatchLoop(ElectrumDaemon client, Options options) {
         this(client, options, defaultScheduler());
     }
 
-    public ElectrumWalletWatchLoop(ElectrumClient client, Options options, Scheduler scheduler) {
+    public ElectrumWalletWatchLoop(ElectrumDaemon client, Options options, Scheduler scheduler) {
         this.client = requireNonNull(client);
         this.scheduler = requireNonNull(scheduler);
         this.options = requireNonNull(options);
@@ -67,28 +66,28 @@ public class ElectrumWalletWatchLoop extends AbstractScheduledService {
 
     @Override
     protected void startUp() throws InterruptedException {
-        this.client.loadWallet(walletParams.getWalletPath(), walletParams.getPassword().orElse(null));
+        this.client.wallet(walletParams).load();
 
-        this.options.getGapLimit().ifPresent(it -> client.changeGapLimit(it, walletParams.getWalletPath()));
+        this.options.getGapLimit().ifPresent(it -> client.wallet(walletParams).changeGapLimit(it));
 
         while (!this.client.getInfo().isConnected()) {
             log.info("waiting till daemon is connected ({})", walletParams.getWalletPath());
             Thread.sleep(1000L);
         }
 
-        while (!this.client.isWalletSynchronized(walletParams.getWalletPath())) {
+        while (!this.client.wallet(walletParams).isSynchronized()) {
             log.info("waiting till wallet is synchronized ({})", walletParams.getWalletPath());
             Thread.sleep(1000L);
         }
 
-        List<String> addresses = client.listAddresses(ListAddressParams.all(walletParams.getWalletPath()));
+        List<String> addresses = client.wallet(walletParams).listAddresses();
         log.info("start watching {} addresses in {}: {} [...]", addresses.size(), walletParams.getWalletPath(), addresses.subList(0, Math.min(3, addresses.size())));
 
     }
 
     @Override
     protected void shutDown() {
-        List<String> addresses = client.listAddresses(ListAddressParams.all(walletParams.getWalletPath()));
+        List<String> addresses = client.wallet(walletParams).listAddresses();
         log.info("stop watching {} addresses in {}: {} [...]", addresses.size(), walletParams.getWalletPath(), addresses.subList(0, Math.min(3, addresses.size())));
     }
 

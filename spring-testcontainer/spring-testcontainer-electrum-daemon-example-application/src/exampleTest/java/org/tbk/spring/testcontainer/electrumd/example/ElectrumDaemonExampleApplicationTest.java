@@ -7,7 +7,7 @@ import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.model.Balance;
 import org.tbk.spring.testcontainer.electrumd.ElectrumDaemonContainer;
 import org.tbk.spring.testcontainer.test.MoreTestcontainerTestUtil;
@@ -27,7 +27,7 @@ class ElectrumDaemonExampleApplicationTest {
     private ElectrumDaemonContainer<?> container;
 
     @Autowired(required = false)
-    private ElectrumClient electrumClient;
+    private ElectrumDaemon electrumClient;
 
     @Test
     @Order(1)
@@ -47,7 +47,8 @@ class ElectrumDaemonExampleApplicationTest {
         assertThat(electrumClient.isConnected(), is(true));
 
         // triggers a lookup on the server
-        assertThat(electrumClient.getAddressBalance(electrumClient.createNewAddress(null)), is(Balance.zero()));
+        String address = electrumClient.wallet("/home/electrum/.electrum/regtest/wallets/default_wallet").createNewAddress();
+        assertThat(electrumClient.getAddressBalance(address), is(Balance.zero()));
     }
 
 }

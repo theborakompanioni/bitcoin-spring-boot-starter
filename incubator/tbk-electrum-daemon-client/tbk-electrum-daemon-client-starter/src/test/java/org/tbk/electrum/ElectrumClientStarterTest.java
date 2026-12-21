@@ -19,7 +19,7 @@ class ElectrumClientStarterTest {
     private ElectrumClientFactory factory;
 
     @Autowired(required = false)
-    private ElectrumClient client;
+    private ElectrumDaemon client;
 
     @Test
     void propertiesPresent() {

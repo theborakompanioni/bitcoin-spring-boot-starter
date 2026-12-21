@@ -4,13 +4,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.bitcoinj.core.Block;
 import org.bitcoinj.base.Coin;
 import org.tbk.bitcoin.zeromq.client.MessagePublishService;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
+import org.tbk.electrum.ElectrumWallet;
 import org.tbk.electrum.common.WalletParams;
 import org.tbk.electrum.model.Balance;
 import org.tbk.electrum.model.OnchainHistory;
 import org.tbk.electrum.model.TxoValue;
 import org.tbk.electrum.rpc.command.GetInfoResponse;
-import org.tbk.electrum.rpc.command.OnchainHistoryParams;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 
@@ -25,7 +25,7 @@ public final class ElectrumdStatusLogging {
     }
 
     public static Disposable logElectrumStatusOnNewBlock(MessagePublishService<Block> bitcoinjBlockPublishService,
-                                                         ElectrumClient electrumClient,
+                                                         ElectrumDaemon electrumClient,
                                                          WalletParams walletParams) throws TimeoutException {
         Disposable subscription = Flux.from(bitcoinjBlockPublishService)
                 .subscribe(arg -> logStatus(electrumClient, walletParams));
@@ -37,11 +37,12 @@ public final class ElectrumdStatusLogging {
         return subscription;
     }
 
-    public static void logStatus(ElectrumClient electrumClient,
+    public static void logStatus(ElectrumDaemon electrumClient,
                                  WalletParams walletParams) {
         try {
             GetInfoResponse info = electrumClient.getInfo();
-            Boolean walletSynchronized = electrumClient.isWalletSynchronized(walletParams.getWalletPath());
+            ElectrumWallet wallet = electrumClient.wallet(walletParams);
+            boolean walletSynchronized = wallet.isSynchronized();
 
             log.info("============================");
             log.info("Electrum Daemon ({}) Status", info.getVersion());
@@ -49,14 +50,12 @@ public final class ElectrumdStatusLogging {
             log.info("Blockheight: {}/{}", info.getBlockchainHeight(), info.getServerHeight());
             log.info("Wallet: {}", walletParams.getWalletPath());
             log.info("Wallet synchronized: {}", walletSynchronized);
-            if (Boolean.TRUE.equals(walletSynchronized)) {
-                OnchainHistory history = electrumClient.getOnchainHistory(OnchainHistoryParams.builder()
-                        .walletPath(walletParams.getWalletPath())
-                        .build());
+            if (walletSynchronized) {
+                OnchainHistory history = wallet.getOnchainHistory();
 
                 log.info("Transactions: {}", history.getTransactions().size());
 
-                Balance balance = electrumClient.getBalance(walletParams.getWalletPath());
+                Balance balance = wallet.getBalance();
 
                 log.info("Balance: {} total", friendlyBtcString(balance.getTotal()));
                 log.info("         {} confirmed", friendlyBtcString(balance.getConfirmed()));

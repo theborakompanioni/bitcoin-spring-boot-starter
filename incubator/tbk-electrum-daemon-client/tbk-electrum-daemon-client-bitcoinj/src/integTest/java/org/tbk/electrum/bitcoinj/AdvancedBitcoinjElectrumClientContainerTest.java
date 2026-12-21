@@ -81,7 +81,7 @@ class AdvancedBitcoinjElectrumClientContainerTest {
         // wallet might need some time to be synchronized as some addresses beyond
         // the gap limit are created in other test methods
         Boolean walletSynchronized = Flux.interval(Duration.ofMillis(100))
-                .map(it -> sut.delegate().isWalletSynchronized(defaultWalletParams.getWalletPath()))
+                .map(it -> sut.delegate().wallet(defaultWalletParams).isSynchronized())
                 .filter(it -> it)
                 .blockFirst(Duration.ofSeconds(10));
 
@@ -91,8 +91,8 @@ class AdvancedBitcoinjElectrumClientContainerTest {
     @Test
     void itShouldHaveFluentSyntaxToSendBalance() {
         Stopwatch sw = Stopwatch.createStarted();
-        Address address1 = sut.createNewAddress(defaultWalletParams.getWalletPath());
-        Address address2 = sut.createNewAddress(defaultWalletParams.getWalletPath());
+        Address address1 = sut.wallet(defaultWalletParams).createNewAddress();
+        Address address2 = sut.wallet(defaultWalletParams).createNewAddress();
 
         Coin balanceOnAddress2Before = this.sut.getAddressBalance(address2).getTotal();
         assertThat(balanceOnAddress2Before, is(Coin.ZERO));
@@ -132,7 +132,7 @@ class AdvancedBitcoinjElectrumClientContainerTest {
         Flux.from(bitcoinRegtestActions.mineBlocks(21)).blockFirst(Duration.ofSeconds(90));
         Flux.from(electrumRegtestActions.awaitTransaction(defaultWalletParams, firstSentTxHash.get(), 21));
 
-        Transaction transaction = this.sut.getTransaction(firstSentTxHash.get(), defaultWalletParams.getWalletPath());
+        Transaction transaction = this.sut.wallet(defaultWalletParams).getTransaction(firstSentTxHash.get());
         TransactionOutput output = transaction.getOutput(firstUtxo.getTxPos());
         assertThat(output.getValue(), is(Coin.valueOf(1337)));
 

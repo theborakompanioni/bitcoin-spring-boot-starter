@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.tbk.bitcoin.regtest.electrum.faucet.ElectrumRegtestFaucet;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.common.WalletParams;
 import org.tbk.electrum.model.TxoValue;
 import org.tbk.electrum.rpc.command.AddRequestParams;
@@ -36,7 +36,7 @@ class FundWalletJobConfig {
         private final ElectrumRegtestFaucet faucet;
 
         @NonNull
-        private final ElectrumClient client;
+        private final ElectrumDaemon client;
 
         @NonNull
         private final WalletParams walletParams;
@@ -54,10 +54,9 @@ class FundWalletJobConfig {
                     .map(Duration::parse)
                     .orElseGet(() -> Duration.ofSeconds(60));
 
-            AddRequestResponse result = client.addRequest(AddRequestParams.builder()
+            AddRequestResponse result = client.wallet(walletParams).addRequest(AddRequestParams.builder()
                     .amount(TxoValue.zero())
                     .expiry(Duration.ofSeconds(60))
-                    .walletPath(walletParams.getWalletPath())
                     .build());
             Address address = Address.fromString(RegTestParams.get(), result.getAddress());
 
@@ -68,7 +67,7 @@ class FundWalletJobConfig {
 
     @Bean
     FundWalletJob fundWalletJob(ElectrumRegtestFaucet faucet,
-                                ElectrumClient client,
+                                ElectrumDaemon client,
                                 WalletParams defaultWalletParams) {
         return new FundWalletJob(faucet, client, defaultWalletParams);
     }

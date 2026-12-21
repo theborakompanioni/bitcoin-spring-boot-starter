@@ -33,7 +33,7 @@ class FixtureMappingTest {
 
     private StubDaemon daemon;
 
-    private ElectrumClient sut;
+    private ElectrumDaemon sut;
 
     @BeforeEach
     void setUp() {
@@ -103,7 +103,7 @@ class FixtureMappingTest {
     void getbalanceError() {
         fixture("getbalance-error");
 
-        ElectrumRpcException e = assertThrows(ElectrumRpcException.class, () -> sut.getBalance("/non/existing/wallet"));
+        ElectrumRpcException e = assertThrows(ElectrumRpcException.class, () -> sut.wallet("/non/existing/wallet").getBalance());
 
         assertThat(e.getCode(), is(1));
         assertThat(e.getMessage(), is("wallet not loaded"));
@@ -114,7 +114,7 @@ class FixtureMappingTest {
     void getbalance() {
         fixture("getbalance");
 
-        Balance balance = sut.getBalance(WALLET_PATH);
+        Balance balance = sut.wallet(WALLET_PATH).getBalance();
 
         assertThat(balance.getConfirmed(), is(FUNDING_AMOUNT));
         assertThat(balance.getUnconfirmed(), is(TxoValue.zero()));
@@ -126,7 +126,7 @@ class FixtureMappingTest {
     void listaddressesWithBalanceAndLabels() {
         fixture("listaddresses-balance-labels");
 
-        List<AddressWithBalance> addresses = sut.listAddressesWithBalance(ListAddressParams.all(WALLET_PATH));
+        List<AddressWithBalance> addresses = sut.wallet(WALLET_PATH).listAddressesWithBalance(ListAddressParams.all());
 
         assertThat(addresses, hasSize(greaterThan(20)));
         AddressWithBalance funded = addresses.stream()
@@ -142,7 +142,7 @@ class FixtureMappingTest {
     void listunspent() {
         fixture("listunspent");
 
-        Utxos utxos = sut.getUtxos(WALLET_PATH);
+        Utxos utxos = sut.wallet(WALLET_PATH).getUtxos();
 
         assertThat(utxos.getUtxos(), hasSize(1));
         Utxo utxo = utxos.getUtxos().getFirst();
@@ -194,7 +194,7 @@ class FixtureMappingTest {
     void onchainHistory() {
         fixture("onchain_history");
 
-        OnchainHistory history = sut.getOnchainHistory(OnchainHistoryParams.builder().walletPath(WALLET_PATH).build());
+        OnchainHistory history = sut.wallet(WALLET_PATH).getOnchainHistory();
 
         assertThat(history.getTransactions(), hasSize(1));
         OnchainHistory.Transaction tx = history.getTransactions().getFirst();
@@ -217,7 +217,7 @@ class FixtureMappingTest {
     void onchainCapitalGains() {
         fixture("onchain_capital_gains");
 
-        OnchainSummary summary = sut.getOnchainCapitalGains(OnchainCapitalGainsParams.builder().walletPath(WALLET_PATH).build());
+        OnchainSummary summary = sut.wallet(WALLET_PATH).getOnchainCapitalGains();
 
         assertThat(summary.getStartBalance(), is(TxoValue.zero()));
         assertThat(summary.getEndBalance(), is(FUNDING_AMOUNT));
@@ -241,11 +241,10 @@ class FixtureMappingTest {
     void addRequest() {
         fixture("add_request");
 
-        AddRequestResponse request = sut.addRequest(AddRequestParams.builder()
+        AddRequestResponse request = sut.wallet(WALLET_PATH).addRequest(AddRequestParams.builder()
                 .amount(FUNDING_AMOUNT)
                 .memo("memo")
                 .expiry(Duration.ofHours(1))
-                .walletPath(WALLET_PATH)
                 .build());
 
         assertThat(request.getAmount(), is(21_000L));
@@ -260,7 +259,7 @@ class FixtureMappingTest {
         fixture("gettransaction");
         fixture("deserialize");
 
-        RawTx rawTx = sut.getRawTransaction(FUNDING_TXID, WALLET_PATH);
+        RawTx rawTx = sut.wallet(WALLET_PATH).getRawTransaction(FUNDING_TXID);
         assertThat(rawTx.isUnsigned(), is(false));
 
         Tx tx = sut.getDeserializedTransaction(rawTx);
@@ -279,9 +278,9 @@ class FixtureMappingTest {
         fixture("payto-unsigned");
         fixture("deserialize-psbt");
 
-        RawTx psbt = sut.createUnsignedTransaction(Payment.to("bcrt1qdestination", TxoValue.of(2_100L))
+        RawTx psbt = sut.wallet(WALLET_PATH).createUnsignedTransaction(Payment.to("bcrt1qdestination", TxoValue.of(2_100L))
                 .withFee(TxoValue.of(2_100L))
-                .withLocktime(1L), WALLET_PATH, null);
+                .withLocktime(1L));
         assertThat(psbt.isUnsigned(), is(true));
         assertThat(psbt.getHex(), startsWith("70736274ff"));
 

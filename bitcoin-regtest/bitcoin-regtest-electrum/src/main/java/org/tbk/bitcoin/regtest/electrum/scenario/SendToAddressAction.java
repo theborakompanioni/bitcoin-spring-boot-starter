@@ -14,7 +14,6 @@ import org.tbk.electrum.model.OnchainSummary;
 import org.tbk.electrum.model.Payment;
 import org.tbk.electrum.model.RawTx;
 import org.tbk.electrum.model.TxoValue;
-import org.tbk.electrum.rpc.command.OnchainCapitalGainsParams;
 import reactor.core.publisher.Mono;
 
 import static com.google.common.base.Preconditions.checkArgument;
@@ -54,12 +53,12 @@ public final class SendToAddressAction implements RegtestAction<Sha256Hash> {
 
     private Mono<Sha256Hash> create() {
         return Mono.fromCallable(() -> {
-            Address changeAddress = client.createNewAddress(params.getWalletPath());
+            Address changeAddress = client.wallet(params).createNewAddress();
 
             log.debug("Will try to send {} to address {} (with change to {})", amount.toFriendlyString(), address, changeAddress);
 
             if (log.isTraceEnabled()) {
-                BitcoinjBalance balance = client.getBalance(params.getWalletPath());
+                BitcoinjBalance balance = client.wallet(params).getBalance();
 
                 log.trace("Balance: {} total", balance.getTotal().toFriendlyString());
                 log.trace("         {} confirmed", balance.getConfirmed().toFriendlyString());
@@ -67,9 +66,7 @@ public final class SendToAddressAction implements RegtestAction<Sha256Hash> {
                 log.trace("         {} spendable", balance.getSpendable().toFriendlyString());
                 log.trace("         {} unmatured", balance.getUnmatured().toFriendlyString());
 
-                OnchainSummary summary = client.delegate().getOnchainCapitalGains(OnchainCapitalGainsParams.builder()
-                        .walletPath(params.getWalletPath())
-                        .build());
+                OnchainSummary summary = client.wallet(params).delegate().getOnchainCapitalGains();
 
                 log.trace("History: {} end balance", friendlyBtcString(summary.getEndBalance()));
                 log.trace("         {} start balance", friendlyBtcString(summary.getStartBalance()));
@@ -77,15 +74,12 @@ public final class SendToAddressAction implements RegtestAction<Sha256Hash> {
                 log.trace("         {} incoming", friendlyBtcString(summary.getOutgoing()));
             }
 
-            RawTx unsignedTransaction = client.delegate().createUnsignedTransaction(
+            RawTx unsignedTransaction = client.wallet(params).delegate().createUnsignedTransaction(
                     Payment.to(address.toString(), TxoValue.of(amount.getValue()))
                             .withChangeAddress(changeAddress.toString())
-                            .withFee(TxoValue.of(txFee.getValue())),
-                    params.getWalletPath(),
-                    params.getPassword().orElse(null)
-            );
+                            .withFee(TxoValue.of(txFee.getValue())));
 
-            RawTx rawTx = client.delegate().signTransaction(unsignedTransaction, params.getWalletPath(), params.getPassword().orElse(null));
+            RawTx rawTx = client.wallet(params).delegate().signTransaction(unsignedTransaction);
 
             String broadcastTxid = client.delegate().broadcast(rawTx);
 

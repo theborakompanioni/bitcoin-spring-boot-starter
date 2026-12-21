@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.tbk.bitcoin.zeromq.client.MessagePublishService;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.rpc.command.GetInfoResponse;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
@@ -37,7 +37,7 @@ class ElectrumDaemonExampleApplicationConfig {
 
     @Bean
     @Profile("!test")
-    ApplicationRunner electrumDaemonStatusLoggerPeriodic(ElectrumClient electrumClient) {
+    ApplicationRunner electrumDaemonStatusLoggerPeriodic(ElectrumDaemon electrumClient) {
         return args -> {
             Disposable subscription = Flux.interval(Duration.ofSeconds(1), Duration.ofSeconds(10))
                     .subscribeOn(Schedulers.single())
@@ -56,7 +56,7 @@ class ElectrumDaemonExampleApplicationConfig {
 
     @Bean
     @Profile("!test")
-    ApplicationRunner electrumDaemonStatusLoggerOnBlock(ElectrumClient electrumClient,
+    ApplicationRunner electrumDaemonStatusLoggerOnBlock(ElectrumDaemon electrumClient,
                                                         @Autowired(required = false) MessagePublishService<Block> bitcoinBlockPublishService) {
         if (bitcoinBlockPublishService == null) {
             return args -> {

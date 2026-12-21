@@ -22,11 +22,11 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-class ElectrumClientImplTest {
+class ElectrumDaemonImplTest {
 
     private StubDaemon daemon;
 
-    private ElectrumClient sut;
+    private ElectrumDaemon sut;
 
     @BeforeEach
     void setUp() {
@@ -45,7 +45,7 @@ class ElectrumClientImplTest {
         // a (truncated) hex serialized transaction
         daemon.result("\"0200000001\"");
 
-        RawTx rawTx = sut.getRawTransaction("txid", "wallet");
+        RawTx rawTx = sut.wallet("wallet").getRawTransaction("txid");
 
         assertThat(rawTx.getHex(), is("0200000001"));
         assertThat(rawTx.isUnsigned(), is(false));
@@ -55,11 +55,25 @@ class ElectrumClientImplTest {
     }
 
     @Test
+    void itShouldRequireWalletPath() {
+        assertThrows(NullPointerException.class, () -> sut.wallet((String) null));
+    }
+
+    @Test
+    void itShouldExcludePasswordFromWalletToString() {
+        ElectrumWallet wallet = sut.wallet("/wallet", "s3cr3t");
+
+        assertThat(wallet.getPath(), is("/wallet"));
+        assertThat(wallet.toString(), containsString("/wallet"));
+        assertThat(wallet.toString(), not(containsString("s3cr3t")));
+    }
+
+    @Test
     void itShouldReportPsbtAsUnsigned() {
         // base64 encoded psbt magic bytes ("psbt" + 0xff)
         daemon.result("\"cHNidP8=\"");
 
-        RawTx rawTx = sut.getRawTransaction("txid", null);
+        RawTx rawTx = sut.wallet("wallet").getRawTransaction("txid");
 
         assertThat(rawTx.getHex(), is("70736274ff"));
         assertThat(rawTx.isUnsigned(), is(true));
@@ -70,7 +84,7 @@ class ElectrumClientImplTest {
         // base64 encoded psbt magic bytes ("psbt" + 0xff) + one more byte
         daemon.result("\"cHNidP8A\"");
 
-        RawTx rawTx = sut.signTransaction(RawTx.builder().hex("70736274").build(), "wallet", null);
+        RawTx rawTx = sut.wallet("wallet").signTransaction(RawTx.builder().hex("70736274").build());
 
         assertThat(rawTx.getHex(), is("70736274ff00"));
         assertThat(rawTx.isUnsigned(), is(true));
@@ -84,7 +98,7 @@ class ElectrumClientImplTest {
     void itShouldReportFinalizedTransactionAsSigned() {
         daemon.result("\"0200000001\"");
 
-        RawTx rawTx = sut.signTransaction(RawTx.builder().hex("70736274ff00").build(), "wallet", null);
+        RawTx rawTx = sut.wallet("wallet").signTransaction(RawTx.builder().hex("70736274ff00").build());
 
         assertThat(rawTx.getHex(), is("0200000001"));
         assertThat(rawTx.isUnsigned(), is(false));
@@ -94,14 +108,14 @@ class ElectrumClientImplTest {
     void itShouldRejectUnchangedTransaction() {
         daemon.result("\"cHNidP8A\"");
 
-        assertThrows(IllegalStateException.class, () -> sut.signTransaction(RawTx.builder().hex("70736274ff00").build(), null, null));
+        assertThrows(IllegalStateException.class, () -> sut.wallet("wallet").signTransaction(RawTx.builder().hex("70736274ff00").build()));
     }
 
     @Test
     void itShouldPassWalletPathWhenSigningMessages() {
         daemon.result("\"signature\"");
 
-        assertThat(sut.signMessage("address", "message", "/wallet", "password"), is("signature"));
+        assertThat(sut.wallet("/wallet", "password").signMessage("address", "message"), is("signature"));
 
         assertThat(daemon.lastRequest().method(), is("signmessage"));
         assertThat(param("address"), is("address"));
@@ -144,7 +158,7 @@ class ElectrumClientImplTest {
                 [["bcrt1qaddress0", "0.", "''"], ["bcrt1qaddress1", "0.00021", "'label'"]]
                 """);
 
-        List<AddressWithBalance> result = sut.listAddressesWithBalance(ListAddressParams.all("/wallet"));
+        List<AddressWithBalance> result = sut.wallet("/wallet").listAddressesWithBalance(ListAddressParams.all());
 
         assertThat(result, hasSize(2));
         assertThat(result.get(1).getBalance(), is(TxoValue.of(21_000L)));
@@ -157,7 +171,7 @@ class ElectrumClientImplTest {
     void itShouldSendPaymentWithDefaults() {
         daemon.result("\"0200000001\"");
 
-        RawTx rawTx = sut.createTransaction(Payment.to("address", TxoValue.of(2_100L)), "wallet", "password");
+        RawTx rawTx = sut.wallet("wallet", "password").createTransaction(Payment.to("address", TxoValue.of(2_100L)));
 
         assertThat(rawTx.isUnsigned(), is(false));
         JsonNode params = daemon.lastRequest().params();
@@ -178,14 +192,14 @@ class ElectrumClientImplTest {
     void itShouldSendPaymentWithAllOptions() {
         daemon.result("\"cHNidP8=\"");
 
-        RawTx rawTx = sut.createUnsignedTransaction(Payment.allTo("address")
+        RawTx rawTx = sut.wallet("wallet").createUnsignedTransaction(Payment.allTo("address")
                 .withFeeRate(1_234L)
                 .withFromAddress("from")
                 .withFromCoins(List.of(Outpoint.of("txid0", 0), Outpoint.of("txid1", 7)))
                 .withChangeAddress("change")
                 .withLocktime(42L)
                 .withReplaceByFee(false)
-                .withAddTransaction(true), "wallet", null);
+                .withAddTransaction(true));
 
         assertThat(rawTx.isUnsigned(), is(true));
         JsonNode params = daemon.lastRequest().params();
@@ -207,7 +221,7 @@ class ElectrumClientImplTest {
     void itShouldSendAbsoluteFee() {
         daemon.result("\"0200000001\"");
 
-        sut.createTransaction(Payment.to("address", TxoValue.of(1L)).withFee(TxoValue.of(2_100L)), "wallet", null);
+        sut.wallet("wallet").createTransaction(Payment.to("address", TxoValue.of(1L)).withFee(TxoValue.of(2_100L)));
 
         assertThat(param("fee"), is("0.00002100"));
         assertThat(param("amount"), is("0.00000001"));
@@ -220,19 +234,19 @@ class ElectrumClientImplTest {
         daemon.result("true");
         daemon.result("false");
 
-        assertThat(sut.freezeAddress("address", "wallet"), is(true));
+        assertThat(sut.wallet("wallet").freezeAddress("address"), is(true));
         assertThat(daemon.lastRequest().method(), is("freeze"));
         assertThat(param("address"), is("address"));
         assertThat(param("wallet_path"), is("wallet"));
 
-        assertThat(sut.unfreezeAddress("address", "wallet"), is(true));
+        assertThat(sut.wallet("wallet").unfreezeAddress("address"), is(true));
         assertThat(daemon.lastRequest().method(), is("unfreeze"));
 
-        assertThat(sut.freezeCoin(Outpoint.of("txid", 1), "wallet"), is(true));
+        assertThat(sut.wallet("wallet").freezeCoin(Outpoint.of("txid", 1)), is(true));
         assertThat(daemon.lastRequest().method(), is("freeze_utxo"));
         assertThat(param("coin"), is("txid:1"));
 
-        assertThat(sut.unfreezeCoin(Outpoint.of("txid", 1), "wallet"), is(false));
+        assertThat(sut.wallet("wallet").unfreezeCoin(Outpoint.of("txid", 1)), is(false));
         assertThat(daemon.lastRequest().method(), is("unfreeze_utxo"));
     }
 
@@ -240,7 +254,7 @@ class ElectrumClientImplTest {
     void itShouldChangeGapLimit() {
         daemon.result("true");
 
-        assertThat(sut.changeGapLimit(42, "/wallet"), is(true));
+        assertThat(sut.wallet("/wallet").changeGapLimit(42), is(true));
 
         assertThat(daemon.lastRequest().method(), is("changegaplimit"));
         assertThat(daemon.lastRequest().params().get("new_limit").asInt(), is(42));
@@ -263,7 +277,7 @@ class ElectrumClientImplTest {
     void itShouldReturnTrueOnceWalletIsSynchronized() {
         daemon.result("false").result("false").result("true");
 
-        assertThat(sut.awaitWalletSynchronization("/wallet", Duration.ofSeconds(5)), is(true));
+        assertThat(sut.wallet("/wallet").awaitSynchronization(Duration.ofSeconds(5)), is(true));
 
         assertThat(daemon.requests(), hasSize(3));
         assertThat(daemon.lastRequest().method(), is("is_synchronized"));
@@ -276,7 +290,7 @@ class ElectrumClientImplTest {
             daemon.result("false");
         }
 
-        assertThat(sut.awaitWalletSynchronization("/wallet", Duration.ofMillis(300)), is(false));
+        assertThat(sut.wallet("/wallet").awaitSynchronization(Duration.ofMillis(300)), is(false));
     }
 
     @Test
@@ -293,7 +307,7 @@ class ElectrumClientImplTest {
     void itShouldPropagateErrorsWhileWaiting() {
         daemon.error(1, "wallet not loaded", "UserFacingException('wallet not loaded')");
 
-        assertThrows(ElectrumRpcException.class, () -> sut.awaitWalletSynchronization("/wallet", Duration.ofSeconds(5)));
+        assertThrows(ElectrumRpcException.class, () -> sut.wallet("/wallet").awaitSynchronization(Duration.ofSeconds(5)));
     }
 
     @Test

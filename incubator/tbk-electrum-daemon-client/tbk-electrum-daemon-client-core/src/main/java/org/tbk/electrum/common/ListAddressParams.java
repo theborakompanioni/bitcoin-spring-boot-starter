@@ -8,10 +8,8 @@ import javax.annotation.Nullable;
 @Value
 @Builder
 public class ListAddressParams {
-    public static ListAddressParams all(@Nullable String walletPath) {
-        return builder()
-                .walletPath(walletPath)
-                .build();
+    public static ListAddressParams all() {
+        return builder().build();
     }
 
     @Nullable
@@ -24,6 +22,4 @@ public class ListAddressParams {
     Boolean unused;
     @Nullable
     Boolean funded;
-
-    String walletPath;
 }

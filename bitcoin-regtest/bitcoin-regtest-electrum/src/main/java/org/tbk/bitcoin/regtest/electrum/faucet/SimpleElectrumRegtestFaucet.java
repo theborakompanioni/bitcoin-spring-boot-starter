@@ -69,7 +69,7 @@ public class SimpleElectrumRegtestFaucet implements ElectrumRegtestFaucet {
 
     private boolean tryLoadWallet() {
         try {
-            this.electrumClient.delegate().loadWallet(walletParams.getWalletPath(), walletParams.getPassword().orElse(null));
+            this.electrumClient.wallet(walletParams).delegate().load();
             return true;
         } catch (Exception e) {
             log.trace("Exception while trying to load wallet: {}", e.getMessage());
@@ -85,8 +85,7 @@ public class SimpleElectrumRegtestFaucet implements ElectrumRegtestFaucet {
 
         Coin neededAmount = amount.plus(txFee);
 
-        Mono<Address> rewardAddress = Mono.fromCallable(() -> electrumClient.delegate().addRequest(AddRequestParams.builder()
-                        .walletPath(walletParams.getWalletPath())
+        Mono<Address> rewardAddress = Mono.fromCallable(() -> electrumClient.wallet(walletParams).delegate().addRequest(AddRequestParams.builder()
                         .amount(TxoValue.zero())
                         .expiry(Duration.ZERO)
                         .build()))
@@ -108,19 +107,19 @@ public class SimpleElectrumRegtestFaucet implements ElectrumRegtestFaucet {
 
 
         return Mono.defer(() -> Mono.from(electrumRegtestActions.awaitWalletSynchronized(walletParams, Duration.ofSeconds(30))))
-                .map(it -> electrumClient.getBalance(walletParams.getWalletPath()))
+                .map(it -> electrumClient.wallet(walletParams).getBalance())
                 .filter(balance -> balance.getTotalOnChain().isPositive())
                 .switchIfEmpty(Mono.defer(() -> Mono.just(1))
                         .doOnNext(it -> log.debug("Faucet is empty, initialize by funding with coinbase reward."))
                         .then(mineBlocksAndAwaitBlockchainHeightIncrease.apply(101))
                         .flatMap(it -> Mono.from(electrumRegtestActions.awaitWalletSynchronized(walletParams, Duration.ofSeconds(30))))
-                        .map(it -> electrumClient.getBalance(walletParams.getWalletPath())))
+                        .map(it -> electrumClient.wallet(walletParams).getBalance()))
                 .filter(balance -> !balance.getConfirmed().isLessThan(neededAmount))
                 .switchIfEmpty(Mono.defer(() -> Mono.just(1))
                         .doOnNext(it -> log.debug("Faucet has funds but needs more blocks for them to be confirmed."))
                         .then(mineBlocksAndAwaitBlockchainHeightIncrease.apply(1))
                         .flatMap(it -> Mono.from(electrumRegtestActions.awaitWalletSynchronized(walletParams, Duration.ofSeconds(30))))
-                        .map(it -> electrumClient.getBalance(walletParams.getWalletPath())))
+                        .map(it -> electrumClient.wallet(walletParams).getBalance()))
                 .repeat()
                 .takeWhile(balance -> {
                     boolean hasEnoughFunds = !balance.getConfirmed().isLessThan(neededAmount);

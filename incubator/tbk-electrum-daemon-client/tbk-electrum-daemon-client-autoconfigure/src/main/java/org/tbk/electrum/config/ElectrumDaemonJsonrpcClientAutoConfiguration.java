@@ -7,7 +7,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.ElectrumClientFactory;
 
 import java.net.URI;
@@ -28,7 +28,7 @@ public class ElectrumDaemonJsonrpcClientAutoConfiguration {
 
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
-    ElectrumClient electrumClient(ElectrumDaemonJsonrpcConfig electrumDaemonJsonrpcConfig,
+    ElectrumDaemon electrumDaemon(ElectrumDaemonJsonrpcConfig electrumDaemonJsonrpcConfig,
                                   ElectrumClientFactory factory) {
         URI uri = electrumDaemonJsonrpcConfig.getUri();
 

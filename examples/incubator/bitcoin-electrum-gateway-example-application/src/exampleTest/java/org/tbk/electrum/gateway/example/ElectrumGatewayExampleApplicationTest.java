@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.ElectrumClientFactory;
 import org.tbk.electrum.config.ElectrumDaemonJsonrpcConfig;
 import org.tbk.electrum.config.ElectrumDaemonJsonrpcConfigBuilder;
@@ -55,7 +55,7 @@ class ElectrumGatewayExampleApplicationTest {
 
     @Autowired(required = false)
     @Qualifier("primaryElectrumClient")
-    private ElectrumClient primaryElectrumClient;
+    private ElectrumDaemon primaryElectrumClient;
 
     @Autowired(required = false)
     @Qualifier("secondaryElectrumDaemonContainer")
@@ -63,7 +63,7 @@ class ElectrumGatewayExampleApplicationTest {
 
     @Autowired(required = false)
     @Qualifier("secondaryElectrumClient")
-    private ElectrumClient secondaryElectrumClient;
+    private ElectrumDaemon secondaryElectrumClient;
 
     @Test
     @Order(1)
@@ -125,7 +125,7 @@ class ElectrumGatewayExampleApplicationTest {
     void verifyTargetWalletReceivesCoins() {
         Stopwatch sw = Stopwatch.createStarted();
 
-        Balance initialBalanceOfSecondaryWallet = secondaryElectrumClient.getBalance(null);
+        Balance initialBalanceOfSecondaryWallet = secondaryElectrumClient.wallet("/home/electrum/.electrum/regtest/wallets/second_wallet").getBalance();
         Coin initialBalance = Coin.valueOf(initialBalanceOfSecondaryWallet.getTotal().getValue());
         assertThat("""
                 balance of secondary wallet should be zero
@@ -136,7 +136,7 @@ class ElectrumGatewayExampleApplicationTest {
         // poll every 1s for at most 60s till second_wallet received coins
         // with blocks mined every second, electrum takes ~30s to fully synchronize and "see" updated balances
         Balance finalBalanceOfSecondaryWallet = Flux.interval(Duration.ofSeconds(1))
-                .map(foo -> secondaryElectrumClient.getBalance(null))
+                .map(foo -> secondaryElectrumClient.wallet("/home/electrum/.electrum/regtest/wallets/second_wallet").getBalance())
                 .filter(currentBalance -> currentBalance.getTotal().getValue() > initialBalance.getValue())
                 .blockFirst(Duration.ofSeconds(60));
 
@@ -208,7 +208,7 @@ class ElectrumGatewayExampleApplicationTest {
 
         @Primary
         @Bean(name = "primaryElectrumClient", destroyMethod = "close")
-        ElectrumClient primaryElectrumClient(ElectrumClientFactory electrumClientFactory,
+        ElectrumDaemon primaryElectrumClient(ElectrumClientFactory electrumClientFactory,
                                              @Qualifier("primaryElectrumDaemonContainer") ElectrumDaemonContainer<?> electrumDaemonContainer) {
             ElectrumDaemonJsonrpcConfig config = new ElectrumDaemonJsonrpcConfigBuilder()
                     .host("http://" + electrumDaemonContainer.getHost())
@@ -221,7 +221,7 @@ class ElectrumGatewayExampleApplicationTest {
         }
 
         @Bean(name = "secondaryElectrumClient", destroyMethod = "close")
-        ElectrumClient secondaryElectrumClient(ElectrumClientFactory electrumClientFactory,
+        ElectrumDaemon secondaryElectrumClient(ElectrumClientFactory electrumClientFactory,
                                                @Qualifier("secondaryElectrumDaemonContainer") ElectrumDaemonContainer<?> electrumDaemonContainer) {
             ElectrumDaemonJsonrpcConfig config = new ElectrumDaemonJsonrpcConfigBuilder()
                     .host("http://" + electrumDaemonContainer.getHost())

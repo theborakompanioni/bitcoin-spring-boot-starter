@@ -17,7 +17,6 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 import org.tbk.electrum.bitcoinj.model.BitcoinjBalance;
 import org.tbk.electrum.bitcoinj.model.BitcoinjUtxos;
-import org.tbk.electrum.common.ListAddressParams;
 import org.tbk.electrum.common.WalletParams;
 import org.tbk.electrum.model.Version;
 import org.tbk.electrum.rpc.command.*;
@@ -92,7 +91,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
         List<ListWalletEntry> wallets = sut.delegate().listOpenWallets();
 
         if (wallets.isEmpty()) {
-            sut.delegate().loadWallet(defaultWalletParams.getWalletPath(), defaultWalletParams.getPassword().orElse(null));
+            sut.delegate().wallet(defaultWalletParams).load();
 
             wallets = sut.delegate().listOpenWallets();
         }
@@ -110,7 +109,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
     void testWalletSynchronized() {
         // wallet might need some time to be synchronized as some addresses beyond the gap limit are created in other methods
         Boolean walletSynchronized = Flux.interval(Duration.ofMillis(100))
-                .map(it -> sut.delegate().isWalletSynchronized(defaultWalletParams.getWalletPath()))
+                .map(it -> sut.delegate().wallet(defaultWalletParams).isSynchronized())
                 .filter(it -> it)
                 .blockFirst(Duration.ofSeconds(10));
 
@@ -119,16 +118,16 @@ class SimpleBitcoinjElectrumClientContainerTest {
 
     @Test
     void testOwnerOfAddress() {
-        Boolean ownerOfAddress = sut.isOwnerOfAddress(firstAddress, defaultWalletParams.getWalletPath());
+        Boolean ownerOfAddress = sut.wallet(defaultWalletParams).isOwnerOfAddress(firstAddress);
         assertThat("address is controlled by wallet", ownerOfAddress, is(true));
 
-        Boolean ownerOfAddress2 = sut.isOwnerOfAddress(addressNotControlledByWallet, defaultWalletParams.getWalletPath());
+        Boolean ownerOfAddress2 = sut.wallet(defaultWalletParams).isOwnerOfAddress(addressNotControlledByWallet);
         assertThat("address is not controlled by wallet", ownerOfAddress2, is(false));
     }
 
     @Test
     void testGetPublicKeys() {
-        List<ECKey> publicKeys = sut.getPublicKeys(firstAddress, defaultWalletParams.getWalletPath());
+        List<ECKey> publicKeys = sut.wallet(defaultWalletParams).getPublicKeys(firstAddress);
 
         ECKey firstPublicKey = publicKeys.stream().findFirst()
                 .orElseThrow(IllegalStateException::new);
@@ -141,7 +140,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
 
     @Test
     void testListAddresses() {
-        List<Address> addresses = sut.listAddresses(ListAddressParams.all(defaultWalletParams.getWalletPath()));
+        List<Address> addresses = sut.wallet(defaultWalletParams).listAddresses();
 
         assertThat(addresses, hasSize(greaterThan(0)));
         assertThat(addresses, hasItem(firstAddress));
@@ -149,7 +148,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
 
     @Test
     void testGetUnusedAddress() {
-        Address unusedAddress = sut.getUnusedAddress(null).orElseThrow();
+        Address unusedAddress = sut.wallet(defaultWalletParams).getUnusedAddress().orElseThrow();
 
         assertThat(unusedAddress, is(notNullValue()));
         assertThat(unusedAddress.getOutputScriptType(), is(ScriptType.P2WPKH));
@@ -157,7 +156,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
 
     @Test
     void testCreateNewAddress() {
-        Address newAddress = sut.createNewAddress(defaultWalletParams.getWalletPath());
+        Address newAddress = sut.wallet(defaultWalletParams).createNewAddress();
 
         assertThat(newAddress, is(notNullValue()));
         assertThat(newAddress.getOutputScriptType(), is(ScriptType.P2WPKH));
@@ -165,7 +164,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
 
     @Test
     void testGetAddressBalance() {
-        Address newAddress = sut.createNewAddress(defaultWalletParams.getWalletPath());
+        Address newAddress = sut.wallet(defaultWalletParams).createNewAddress();
         BitcoinjBalance addressBalance = sut.getAddressBalance(newAddress);
 
         assertThat(addressBalance, is(notNullValue()));
@@ -178,7 +177,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
 
     @Test
     void testGetBalance() {
-        BitcoinjBalance balance = sut.getBalance(defaultWalletParams.getWalletPath());
+        BitcoinjBalance balance = sut.wallet(defaultWalletParams).getBalance();
 
         assertThat(balance, is(notNullValue()));
         assertThat(balance.getTotal(), is(notNullValue()));
@@ -190,7 +189,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
 
     @Test
     void testGetUtxosByAddress() {
-        Address newAddress = sut.createNewAddress(defaultWalletParams.getWalletPath());
+        Address newAddress = sut.wallet(defaultWalletParams).createNewAddress();
         BitcoinjUtxos addressUnspent = sut.getUtxosByAddress(newAddress);
 
         assertThat(addressUnspent, is(notNullValue()));

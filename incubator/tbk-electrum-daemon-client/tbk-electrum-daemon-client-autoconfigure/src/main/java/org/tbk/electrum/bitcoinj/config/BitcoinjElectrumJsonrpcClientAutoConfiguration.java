@@ -7,7 +7,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.bitcoinj.BitcoinjElectrumClient;
 import org.tbk.electrum.config.ElectrumDaemonJsonrpcClientAutoConfiguration;
 
@@ -19,11 +19,11 @@ public class BitcoinjElectrumJsonrpcClientAutoConfiguration {
     @Bean
     @ConditionalOnBean({
             NetworkParameters.class,
-            ElectrumClient.class
+            ElectrumDaemon.class
     })
     @ConditionalOnMissingBean
     BitcoinjElectrumClient bitcoinjElectrumClient(NetworkParameters network,
-                                                  ElectrumClient client) {
-        return new BitcoinjElectrumClient(network, client);
+                                                  ElectrumDaemon daemon) {
+        return new BitcoinjElectrumClient(network, daemon);
     }
 }

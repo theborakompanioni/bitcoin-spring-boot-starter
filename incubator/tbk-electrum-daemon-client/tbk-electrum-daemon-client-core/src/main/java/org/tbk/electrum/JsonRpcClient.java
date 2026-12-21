@@ -19,8 +19,10 @@ import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 
 import static java.util.Objects.requireNonNull;
 
@@ -31,6 +33,7 @@ import static java.util.Objects.requireNonNull;
  */
 @Slf4j
 final class JsonRpcClient implements AutoCloseable {
+    private static final Duration POLL_INTERVAL = Duration.ofMillis(100);
 
     private final JsonMapper jsonMapper = JsonMapper.builder()
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
@@ -70,6 +73,55 @@ final class JsonRpcClient implements AutoCloseable {
     @Nullable
     <T> T call(String method, Map<String, ?> params, TypeReference<T> resultType) {
         return call(method, params, jsonMapper.constructType(resultType));
+    }
+
+    <T> T callNonNull(String method, Map<String, ?> params, Class<T> resultType) {
+        return requireResult(method, call(method, params, resultType));
+    }
+
+    <T> T callNonNull(String method, Map<String, ?> params, TypeReference<T> resultType) {
+        return requireResult(method, call(method, params, resultType));
+    }
+
+    private static <T> T requireResult(String method, @Nullable T result) {
+        if (result == null) {
+            throw new ElectrumException("Missing result for '%s'".formatted(method));
+        }
+        return result;
+    }
+
+    /**
+     * Named params without {@code null} values, so that the daemon applies its defaults.
+     */
+    static Map<String, Object> params(Object... keyValues) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        for (int i = 0; i < keyValues.length; i += 2) {
+            if (keyValues[i + 1] != null) {
+                params.put((String) keyValues[i], keyValues[i + 1]);
+            }
+        }
+        return params;
+    }
+
+    /**
+     * Poll until the condition holds.
+     *
+     * @return {@code false} if the timeout elapsed before
+     */
+    static boolean poll(BooleanSupplier condition, Duration timeout) {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        while (!condition.getAsBoolean()) {
+            if (System.nanoTime() - deadline >= 0) {
+                return false;
+            }
+            try {
+                Thread.sleep(POLL_INTERVAL);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new ElectrumException("Interrupted while waiting", e);
+            }
+        }
+        return true;
     }
 
     @Nullable

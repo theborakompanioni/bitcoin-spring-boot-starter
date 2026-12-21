@@ -121,8 +121,8 @@ class ElectrumRegtestScenarioTest {
                 .walletPath(listWalletEntry.getPath())
                 .build();
 
-        Address address1 = electrumClient.createNewAddress(defaultWalletParams.getWalletPath());
-        Address address2 = electrumClient.createNewAddress(defaultWalletParams.getWalletPath());
+        Address address1 = electrumClient.wallet(defaultWalletParams).createNewAddress();
+        Address address2 = electrumClient.wallet(defaultWalletParams).createNewAddress();
 
         Coin balanceOnAddress2Before = this.electrumClient.getAddressBalance(address2).getTotal();
         assertThat(balanceOnAddress2Before, is(Coin.ZERO));

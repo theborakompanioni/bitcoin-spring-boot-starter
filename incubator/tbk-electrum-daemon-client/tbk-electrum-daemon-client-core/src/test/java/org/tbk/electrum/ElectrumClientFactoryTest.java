@@ -35,7 +35,7 @@ class ElectrumClientFactoryTest {
         ElectrumClientFactory sut = new ElectrumClientFactory(Duration.ofMillis(500), Duration.ofSeconds(60));
 
         assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
-            try (ElectrumClient client = sut.create(NON_ROUTABLE_URI, "user", "password")) {
+            try (ElectrumDaemon client = sut.create(NON_ROUTABLE_URI, "user", "password")) {
                 assertThrows(ElectrumTransportException.class, client::getInfo);
             }
         });

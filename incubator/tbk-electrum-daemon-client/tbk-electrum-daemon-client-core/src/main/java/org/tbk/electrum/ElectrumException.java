@@ -1,7 +1,7 @@
 package org.tbk.electrum;
 
 /**
- * Base class of all exceptions thrown by {@link ElectrumClient}.
+ * Base class of all exceptions thrown by {@link ElectrumDaemon}.
  */
 public class ElectrumException extends RuntimeException {
 

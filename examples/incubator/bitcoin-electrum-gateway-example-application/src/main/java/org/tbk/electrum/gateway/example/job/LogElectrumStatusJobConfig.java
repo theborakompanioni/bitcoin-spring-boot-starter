@@ -10,7 +10,7 @@ import org.quartz.JobExecutionContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.tbk.bitcoin.regtest.electrum.common.ElectrumdStatusLogging;
-import org.tbk.electrum.ElectrumClient;
+import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.common.WalletParams;
 
 @Slf4j
@@ -20,7 +20,7 @@ class LogElectrumStatusJobConfig {
     @RequiredArgsConstructor
     public static class ElectrumStatusLoggingJob implements Job {
         @NonNull
-        private ElectrumClient client;
+        private ElectrumDaemon client;
 
         @NonNull
         private WalletParams walletParams;
@@ -32,7 +32,7 @@ class LogElectrumStatusJobConfig {
     }
 
     @Bean
-    ElectrumStatusLoggingJob electrumStatusLoggingJob(ElectrumClient electrumClient,
+    ElectrumStatusLoggingJob electrumStatusLoggingJob(ElectrumDaemon electrumClient,
                                                       WalletParams walletParams) {
         return new ElectrumStatusLoggingJob(electrumClient, walletParams);
     }
