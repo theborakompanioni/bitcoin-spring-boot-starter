@@ -17,7 +17,7 @@ public class Tx {
 
     public static Tx from(DeserializeResponse val) {
         return Tx.builder()
-                .locktime(val.getLockTime())
+                .locktime(val.getLocktime())
                 .inputs(val.getInputs().stream()
                         .map(it -> TxInput.builder()
                                 .txHash(it.getPrevoutHash())

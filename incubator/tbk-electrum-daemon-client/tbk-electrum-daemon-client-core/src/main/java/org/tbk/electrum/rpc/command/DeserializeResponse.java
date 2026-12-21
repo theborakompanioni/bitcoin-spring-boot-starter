@@ -57,8 +57,9 @@ public class DeserializeResponse {
     @JsonProperty("segwit_ser")
     boolean segwit;
 
-    @JsonProperty("lockTime")
-    int lockTime;
+    // uint32, so field must be of type `long`
+    @JsonProperty("locktime")
+    long locktime;
 
     @JsonProperty("inputs")
     List<Input> inputs;
@@ -134,9 +135,8 @@ public class DeserializeResponse {
         @JsonProperty("redeem_script")
         String redeemScript;
 
-        // TODO: verify it is part of the response
         @Nullable
-        @JsonProperty("value")
+        @JsonProperty("value_sats")
         Long value;
     }
 

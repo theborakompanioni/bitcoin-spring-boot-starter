@@ -16,7 +16,7 @@ public class TxHashAndBlockHeight {
                 .txHash(val.getTxHash())
                 .height(height > 0L ? height : null)
                 .confirmed(height > 0L)
-                .inMempool(height == 0L)
+                .inMempool(height <= 0L)
                 .allInputsConfirmed(height != -1L)
                 .build();
     }

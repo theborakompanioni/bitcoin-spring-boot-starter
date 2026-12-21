@@ -16,7 +16,7 @@ public final class AddressHistoryResponse {
     @Jacksonized
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Entry {
-        // > 0 if all inputs are confirmed, and -1 otherwise.
+        // block height if confirmed; for mempool txs 0 if all inputs are confirmed, and -1 otherwise.
         // see:
         // - https://electrumx.readthedocs.io/en/latest/protocol-methods.html#blockchain-scripthash-get-history
         // - https://electrumx.readthedocs.io/en/latest/protocol-methods.html#blockchain-scripthash-get-mempool
@@ -25,9 +25,5 @@ public final class AddressHistoryResponse {
 
         @JsonProperty("tx_hash")
         String txHash;
-
-        public boolean isConfirmed() {
-            return height >= 0L;
-        }
     }
 }

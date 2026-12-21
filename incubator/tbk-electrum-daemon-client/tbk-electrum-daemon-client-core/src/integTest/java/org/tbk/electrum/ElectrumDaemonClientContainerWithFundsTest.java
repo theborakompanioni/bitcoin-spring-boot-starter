@@ -139,6 +139,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
                 .password(defaultWalletParams.getPassword().orElse(null))
                 .unsigned(false)
                 .addTransaction(true)
+                .locktime(1L)
                 .build());
 
         assertThat(rawTx, is(notNullValue()));
@@ -147,6 +148,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
         Tx deserializedTx = sut.getDeserializedTransaction(rawTx);
         assertThat(deserializedTx, is(notNullValue()));
         assertThat(deserializedTx.getOutputs(), hasSize(2));
+        assertThat(deserializedTx.getLocktime(), is(1L));
 
         int heightBeforeBroadcast = sut.getInfo().getServerHeight();
         String txid = sut.broadcast(rawTx);
@@ -250,6 +252,38 @@ class ElectrumDaemonClientContainerWithFundsTest {
                     .flatMap(TxHashAndBlockHeight::getHeight)
                     .orElse(0L);
         }, is(greaterThanOrEqualTo(0L)));
+    }
+
+    @Test
+    void testDeserializeUnsignedTransaction() throws Exception {
+        String address0 = sut.createNewAddress(defaultWalletParams.getWalletPath());
+        electrumRegtestFaucet.requestBitcoin(
+                () -> Address.fromString(RegTestParams.get(), address0),
+                Coin.valueOf(42_000)
+        ).block(Duration.ofSeconds(90));
+
+        sut.waitForWalletSynchronization(defaultWalletParams.getWalletPath()).get(30, TimeUnit.SECONDS);
+
+        TxoValue fee = TxoValue.of(2_100L);
+        RawTx rawTx = sut.createUnsignedTransaction(
+                TxoValue.of(2_100L),
+                sut.createNewAddress(defaultWalletParams.getWalletPath()),
+                sut.createNewAddress(defaultWalletParams.getWalletPath()),
+                fee,
+                defaultWalletParams.getWalletPath(),
+                defaultWalletParams.getPassword().orElse(null)
+        );
+        assertThat(rawTx.isUnsigned(), is(true));
+
+        Tx deserializedTx = sut.getDeserializedTransaction(rawTx);
+
+        long inputSum = deserializedTx.getInputs().stream()
+                .mapToLong(it -> it.getValue().orElseThrow().getValue())
+                .sum();
+        long outputSum = deserializedTx.getOutputs().stream()
+                .mapToLong(it -> it.getValue().getValue())
+                .sum();
+        assertThat(inputSum - outputSum, is(fee.getValue()));
     }
 
     @Test
