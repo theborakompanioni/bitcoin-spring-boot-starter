@@ -1,0 +1,18 @@
+{
+  "id" : 1,
+  "jsonrpc" : "2.0",
+  "result" : {
+    "is_lightning" : false,
+    "amount_BTC" : "0.00021",
+    "message" : "memo",
+    "timestamp" : 1797865745,
+    "expiry" : 3600,
+    "status" : 0,
+    "status_str" : "Expires in about 1 hour",
+    "amount_sat" : 21000,
+    "request_id" : "b5890f8a86",
+    "address" : "bcrt1q9edm5yjs08xmczqxeaap4rvpr03z7f6gw9e3fu",
+    "URI" : "bitcoin:bcrt1q9edm5yjs08xmczqxeaap4rvpr03z7f6gw9e3fu?amount=0.00021&message=memo&time=1797865745&exp=3600",
+    "tx_hashes" : [ ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id" : 1,
+  "jsonrpc" : "2.0",
+  "result" : {
+    "begin" : {
+      "BTC_balance" : "0.",
+      "block_height" : 108,
+      "date" : "2026-12-21 15:09"
+    },
+    "end" : {
+      "BTC_balance" : "0.00021",
+      "block_height" : 109,
+      "date" : "2026-12-21 15:09"
+    },
+    "flow" : {
+      "BTC_incoming" : "0.00021",
+      "BTC_outgoing" : "0."
+    }
+  }
+}

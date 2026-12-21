@@ -1,0 +1,12 @@
+{
+  "id" : 1,
+  "jsonrpc" : "2.0",
+  "error" : {
+    "code" : 2,
+    "message" : "internal error while executing RPC",
+    "data" : {
+      "exception" : "KeyError(\"No ConfigVar with key='non_existing_config_key'\")",
+      "traceback" : "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.14/site-packages/electrum/daemon.py\", line 268, in handle\n    response['result'] = await f(**params)\n                         ^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.14/site-packages/electrum/commands.py\", line 208, in func_wrapper\n    return await func(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.14/site-packages/electrum/commands.py\", line 388, in getconfig\n    cv = self.config.cv.from_key(key)\n  File \"/usr/local/lib/python3.14/site-packages/electrum/simple_config.py\", line 625, in from_key\n    raise KeyError(f\"No ConfigVar with key={key!r}\") from None\nKeyError: \"No ConfigVar with key='non_existing_config_key'\"\n"
+    }
+  }
+}

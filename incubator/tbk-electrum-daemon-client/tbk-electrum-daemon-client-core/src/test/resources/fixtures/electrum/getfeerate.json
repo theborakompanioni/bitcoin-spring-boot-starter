@@ -1,0 +1,10 @@
+{
+  "id" : 1,
+  "jsonrpc" : "2.0",
+  "result" : {
+    "policy" : "eta:2",
+    "description" : "Within 2 blocks",
+    "sat/kvB" : 150000,
+    "tooltip" : "150. sat/vbyte"
+  }
+}

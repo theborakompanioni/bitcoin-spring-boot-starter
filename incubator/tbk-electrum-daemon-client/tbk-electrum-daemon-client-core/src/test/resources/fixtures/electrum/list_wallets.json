@@ -1,0 +1,13 @@
+{
+  "id" : 1,
+  "jsonrpc" : "2.0",
+  "result" : [ {
+    "path" : "/home/electrum/.electrum/regtest/wallets/default_wallet",
+    "synchronized" : true,
+    "unlocked" : true
+  }, {
+    "path" : "/home/electrum/.electrum/regtest/wallets/faucet_1797865727162_f0a69e7c",
+    "synchronized" : true,
+    "unlocked" : false
+  } ]
+}

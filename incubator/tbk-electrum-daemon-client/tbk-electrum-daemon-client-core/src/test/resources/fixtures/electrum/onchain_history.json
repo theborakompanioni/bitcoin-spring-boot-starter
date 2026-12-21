@@ -1,0 +1,43 @@
+{
+  "id" : 1,
+  "jsonrpc" : "2.0",
+  "result" : [ {
+    "amount_sat" : 21000,
+    "bc_balance" : "0.00021",
+    "bc_value" : "0.00021",
+    "confirmations" : 1,
+    "date" : "2026-12-21 15:09",
+    "fee_sat" : null,
+    "group_id" : null,
+    "height" : 109,
+    "incoming" : true,
+    "inputs" : [ {
+      "coinbase" : false,
+      "nsequence" : 4294967293,
+      "prevout_hash" : "c4ccc93744fe6a344618a2e910814a632e81c1c3edb9f6e686945eb0bd3eb1c0",
+      "prevout_n" : 0,
+      "scriptSig" : "",
+      "witness" : [ "304402207484398059c32413362780f744a3c300011218221f7a2110edb3a894e40c356702202d1765c260a79227eff053dfc85f4f8081c69fa8faa220433a7e272139b9b3dd01", "02881adeebce7c8a3f80e5bb57b1c53a90e04642ed7acbf0e383930d266e85151d" ]
+    }, {
+      "coinbase" : false,
+      "nsequence" : 4294967293,
+      "prevout_hash" : "d3ac1fe80050e462dd00381425e4adfaf494f3c7c9796168ddab9797825e591b",
+      "prevout_n" : 0,
+      "scriptSig" : "",
+      "witness" : [ "30440220495aa9389c3b47efb4f0d4c9950fee7779b1b4a7159b878602ff89008187f4eb02203b7d58916f6b1236d0f14e2d2d82bdc93b60c6fba1430d3b5961be989928562a01", "02881adeebce7c8a3f80e5bb57b1c53a90e04642ed7acbf0e383930d266e85151d" ]
+    } ],
+    "label" : "it's \"quoted\" ünïcödé ₿",
+    "monotonic_timestamp" : 1797865748,
+    "outputs" : [ {
+      "address" : "bcrt1qyxgzvy4k99fnpzhxmljtp65n8852dls48lujka",
+      "value_sat" : 21000
+    }, {
+      "address" : "bcrt1qvqnxsv30903z9unjrl6h56jqgsfjhptq5f463r",
+      "value_sat" : 9999929000
+    } ],
+    "timestamp" : 1797865748,
+    "txid" : "243cc0e454d554b40fa98ade4e41eda15675452c147312ded834495ae2145526",
+    "txpos_in_block" : 1,
+    "wanted_height" : null
+  } ]
+}

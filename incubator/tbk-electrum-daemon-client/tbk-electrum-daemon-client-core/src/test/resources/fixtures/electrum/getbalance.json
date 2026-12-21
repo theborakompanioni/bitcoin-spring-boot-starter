@@ -1,0 +1,7 @@
+{
+  "id" : 1,
+  "jsonrpc" : "2.0",
+  "result" : {
+    "confirmed" : "0.00021"
+  }
+}

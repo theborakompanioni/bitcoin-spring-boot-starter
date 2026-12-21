@@ -1,0 +1,24 @@
+{
+  "id" : 1,
+  "jsonrpc" : "2.0",
+  "result" : {
+    "electrum.version" : "4.8.4",
+    "electrum.path" : "/usr/local/lib/python3.14/site-packages/electrum",
+    "python.version" : "3.14.10 (main, Dec  8 2026, 01:25:04) [GCC 15.2.0]",
+    "python.path" : "/usr/local/bin/python3.14",
+    "libsecp256k1.path" : "libsecp256k1.so.2",
+    "libZXing.path" : null,
+    "libZXing.version" : null,
+    "libusb.version" : null,
+    "hidapi.version" : null,
+    "pyaes.version" : null,
+    "cryptodome.version" : null,
+    "cryptography.version" : "50.0.2",
+    "cryptography.path" : "/usr/local/lib/python3.14/site-packages/cryptography",
+    "aiohttp.version" : "3.14.5",
+    "aiorpcx.version" : "0.25.0",
+    "certifi.version" : "2026.11.20",
+    "dnspython.version" : "2.4.2",
+    "openssl.version" : "OpenSSL 3.5.10 1 Dec 2026"
+  }
+}

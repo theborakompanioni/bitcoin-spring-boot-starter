@@ -1,0 +1,16 @@
+{
+  "id" : 1,
+  "jsonrpc" : "2.0",
+  "result" : {
+    "network" : "regtest",
+    "path" : "/home/electrum/.electrum/regtest",
+    "server" : "host.testcontainers.internal",
+    "blockchain_height" : 0,
+    "server_height" : 7,
+    "spv_nodes" : 1,
+    "connected" : true,
+    "auto_connect" : false,
+    "version" : "4.8.4",
+    "fee_estimates" : { }
+  }
+}
