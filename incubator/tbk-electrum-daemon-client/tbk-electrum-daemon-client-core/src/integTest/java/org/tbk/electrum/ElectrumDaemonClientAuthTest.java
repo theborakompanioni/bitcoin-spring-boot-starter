@@ -20,7 +20,6 @@ import static org.hamcrest.Matchers.*;
 @Slf4j
 @SpringBootTest
 @ActiveProfiles("test")
-@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ElectrumDaemonClientAuthTest {
 
     @SpringBootApplication(proxyBeanMethods = false)
@@ -46,7 +45,6 @@ class ElectrumDaemonClientAuthTest {
     private final ElectrumClientFactory electrumClientFactory = new ElectrumClientFactory();
 
     @Test
-    @Order(1)
     void contextLoads() {
         assertThat(electrumDaemonJsonrpcConfig, is(notNullValue()));
         assertThat(electrumDaemonContainer, is(notNullValue()));

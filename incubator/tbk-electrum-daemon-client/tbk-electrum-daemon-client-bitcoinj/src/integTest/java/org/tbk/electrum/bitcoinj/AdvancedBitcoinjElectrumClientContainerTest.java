@@ -8,10 +8,7 @@ import org.bitcoinj.base.Sha256Hash;
 import org.bitcoinj.core.Transaction;
 import org.bitcoinj.core.TransactionOutput;
 import org.bitcoinj.params.RegTestParams;
-import org.junit.jupiter.api.MethodOrderer;
-import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -36,7 +33,6 @@ import static org.hamcrest.Matchers.*;
 @Slf4j
 @SpringBootTest
 @ActiveProfiles("test")
-@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class AdvancedBitcoinjElectrumClientContainerTest {
 
     @SpringBootApplication(proxyBeanMethods = false)
@@ -71,7 +67,6 @@ class AdvancedBitcoinjElectrumClientContainerTest {
     private BitcoinjElectrumClient sut;
 
     @Test
-    @Order(1)
     void contextLoads() {
         assertThat(sut, is(notNullValue()));
     }

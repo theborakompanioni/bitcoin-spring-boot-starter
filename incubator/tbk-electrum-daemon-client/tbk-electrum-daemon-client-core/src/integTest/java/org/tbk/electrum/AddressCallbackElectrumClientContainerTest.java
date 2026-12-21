@@ -41,7 +41,6 @@ import static org.hamcrest.Matchers.notNullValue;
 @Slf4j
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
-@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class AddressCallbackElectrumClientContainerTest {
 
     @SpringBootApplication(proxyBeanMethods = false)
@@ -122,7 +121,6 @@ class AddressCallbackElectrumClientContainerTest {
     }
 
     @Test
-    @Order(1)
     void contextLoads() {
         assertThat(sut, is(notNullValue()));
     }

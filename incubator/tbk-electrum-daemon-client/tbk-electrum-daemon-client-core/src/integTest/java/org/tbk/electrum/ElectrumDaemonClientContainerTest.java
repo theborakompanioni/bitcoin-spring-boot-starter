@@ -2,6 +2,7 @@ package org.tbk.electrum;
 
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomStringUtils;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.WebApplicationType;
@@ -11,8 +12,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
-import org.tbk.electrum.model.ListAddressParams;
-import org.tbk.electrum.model.WalletParams;
 import org.tbk.electrum.model.*;
 import org.tbk.spring.testcontainer.electrumd.ElectrumDaemonContainer;
 import org.tbk.spring.testcontainer.electrumx.ElectrumxContainer;
@@ -26,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
@@ -33,9 +33,12 @@ import static org.hamcrest.Matchers.*;
 @Slf4j
 @SpringBootTest
 @ActiveProfiles("test")
-@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ElectrumDaemonClientContainerTest {
 
+    private static final String WALLETS_DIR = "/home/electrum/.electrum/regtest/wallets/";
+
+    // seed and first address of "default_wallet"
+    private static final String DEFAULT_SEED = "truth fever mom transfer steak immense lake jacket glide bring fancy electric";
     private static final String firstAddress = "bcrt1q0xtrupsjmqr7u7xz4meufd3a8pt6v553m8nmvz";
 
     // an address not controlled by wallet (taken from "second_wallet")
@@ -83,7 +86,6 @@ class ElectrumDaemonClientContainerTest {
     }
 
     @Test
-    @Order(1)
     void contextLoads() {
         assertThat(sut, is(notNullValue()));
         assertThat(defaultWalletParams, is(notNullValue()));
@@ -164,14 +166,16 @@ class ElectrumDaemonClientContainerTest {
                 .orElse(true);
         assertThat(value0, is(false));
 
-        sut.setConfig(ConfigKey.network_offline, String.valueOf(!value0));
+        try {
+            sut.setConfig(ConfigKey.network_offline, String.valueOf(!value0));
 
-        boolean value1 = sut.getConfig(ConfigKey.network_offline)
-                .map(it -> Boolean.parseBoolean(it.toString()))
-                .orElse(false);
-        assertThat(value1, is(true));
-
-        sut.unsetConfig(ConfigKey.network_offline);
+            boolean value1 = sut.getConfig(ConfigKey.network_offline)
+                    .map(it -> Boolean.parseBoolean(it.toString()))
+                    .orElse(false);
+            assertThat(value1, is(true));
+        } finally {
+            sut.unsetConfig(ConfigKey.network_offline);
+        }
     }
 
     @Test
@@ -181,14 +185,16 @@ class ElectrumDaemonClientContainerTest {
                 .orElse(null);
 
         String newValue = "eta:42";
-        sut.setConfig(ConfigKey.fee_policy_default, newValue);
+        try {
+            sut.setConfig(ConfigKey.fee_policy_default, newValue);
 
-        String value1 = sut.getConfig(ConfigKey.fee_policy_default)
-                .map(Object::toString)
-                .orElseThrow();
-        assertThat("value has been successfully applied", value1, is(newValue));
-
-        sut.unsetConfig(ConfigKey.fee_policy_default);
+            String value1 = sut.getConfig(ConfigKey.fee_policy_default)
+                    .map(Object::toString)
+                    .orElseThrow();
+            assertThat("value has been successfully applied", value1, is(newValue));
+        } finally {
+            sut.unsetConfig(ConfigKey.fee_policy_default);
+        }
 
         String value2 = sut.getConfig(ConfigKey.fee_policy_default)
                 .map(Object::toString)
@@ -198,8 +204,15 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testChangeGapLimit() {
-        boolean success = sut.wallet(defaultWalletParams).changeGapLimit(10);
-        assertThat(success, is(true));
+        withRestoredWallet(wallet -> {
+            ListAddressParams receiving = ListAddressParams.builder().receiving(true).build();
+            int before = wallet.listAddresses(receiving).size();
+
+            assertThat(wallet.changeGapLimit(before + 10), is(true));
+
+            Awaitility.await().atMost(Duration.ofSeconds(10))
+                    .until(() -> wallet.listAddresses(receiving).size(), is(before + 10));
+        });
     }
 
     @Test
@@ -207,8 +220,8 @@ class ElectrumDaemonClientContainerTest {
         // needs a synchronized wallet
         assertThat(sut.wallet(defaultWalletParams).awaitSynchronization(Duration.ofSeconds(30)), is(true));
 
-        int value = sut.wallet(defaultWalletParams).getMinAcceptableGap();
-        assertThat(value, is(greaterThanOrEqualTo(1)));
+        // no used address: see ElectrumDaemonClientContainerWithFundsTest for a wallet with a gap
+        assertThat(sut.wallet(defaultWalletParams).getMinAcceptableGap(), is(1));
     }
 
     @Test
@@ -242,21 +255,25 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testCreateWalletSuccess() {
+        String name = uniqueName("new_wallet");
+
         Wallet wallet = sut.createWallet(CreateParams.builder()
-                .walletPath("new_wallet")
+                .walletPath(name)
                 .build());
 
-        assertThat(wallet.getPath(), is("/home/electrum/.electrum/regtest/wallets/new_wallet"));
+        assertThat(wallet.getPath(), is(WALLETS_DIR + name));
         assertThat(wallet.getSeed().getWords(), hasSize(12));
     }
 
     @Test
     void testCreateWalletAndGetSeedSuccess() {
+        String name = uniqueName("new_wallet_and_get_seed");
+
         Wallet wallet = sut.createWallet(CreateParams.builder()
-                .walletPath("new_wallet_and_get_seed")
+                .walletPath(name)
                 .build());
 
-        assertThat(wallet.getPath(), is("/home/electrum/.electrum/regtest/wallets/new_wallet_and_get_seed"));
+        assertThat(wallet.getPath(), is(WALLETS_DIR + name));
         assertThat(wallet.getSeed().getWords(), hasSize(12));
 
         try {
@@ -272,13 +289,15 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testCreateAndLoadEncryptedWalletSuccess() {
+        String name = uniqueName("new_wallet_encrypted");
+
         Wallet wallet = sut.createWallet(CreateParams.builder()
-                .walletPath("new_wallet_encrypted")
+                .walletPath(name)
                 .encryptFile(true)
                 .password("correcthorsebatterystaple")
                 .build());
 
-        assertThat(wallet.getPath(), is("/home/electrum/.electrum/regtest/wallets/new_wallet_encrypted"));
+        assertThat(wallet.getPath(), is(WALLETS_DIR + name));
         assertThat(wallet.getSeed().getWords(), hasSize(12));
 
         try {
@@ -291,13 +310,15 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testCreateAndLoadEncryptedWalletError() {
+        String name = uniqueName("new_wallet_encrypted_and_load");
+
         Wallet wallet = sut.createWallet(CreateParams.builder()
-                .walletPath("new_wallet_encrypted_and_load")
+                .walletPath(name)
                 .encryptFile(true)
                 .password("correcthorsebatterystaple")
                 .build());
 
-        assertThat(wallet.getPath(), is("/home/electrum/.electrum/regtest/wallets/new_wallet_encrypted_and_load"));
+        assertThat(wallet.getPath(), is(WALLETS_DIR + name));
 
         ElectrumRpcException e = Assertions.assertThrows(ElectrumRpcException.class, () -> {
             sut.wallet(wallet.getPath(), "wrong_password").load();
@@ -311,16 +332,18 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testCreateWalletError() {
+        String name = uniqueName("new_wallet_error");
+
         Wallet ignoreOnPurpose = sut.createWallet(CreateParams.builder()
-                .walletPath("new_wallet_error")
+                .walletPath(name)
                 .build());
 
-        assertThat(ignoreOnPurpose.getPath(), is("/home/electrum/.electrum/regtest/wallets/new_wallet_error"));
+        assertThat(ignoreOnPurpose.getPath(), is(WALLETS_DIR + name));
 
         // try creating the wallet again should throw an error
         ElectrumRpcException e = Assertions.assertThrows(ElectrumRpcException.class, () -> {
             sut.createWallet(CreateParams.builder()
-                    .walletPath("new_wallet_error")
+                    .walletPath(name)
                     .build());
         });
 
@@ -330,11 +353,13 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testRestoreWalletSuccess() {
+        String name = uniqueName("restored_wallet");
+
         String restoredWalletPath = sut.restoreWallet(RestoreParams.builder()
-                .text("truth fever mom transfer steak immense lake jacket glide bring fancy electric")
-                .walletPath("restored_wallet")
+                .text(DEFAULT_SEED)
+                .walletPath(name)
                 .build());
-        assertThat(restoredWalletPath, is("/home/electrum/.electrum/regtest/wallets/restored_wallet"));
+        assertThat(restoredWalletPath, is(WALLETS_DIR + name));
 
         try {
             sut.wallet(restoredWalletPath).load();
@@ -346,13 +371,15 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testRestoreAndLoadEncryptedWalletSuccess() {
+        String name = uniqueName("restored_wallet_encrypted");
+
         String restoredWalletPath = sut.restoreWallet(RestoreParams.builder()
-                .text("truth fever mom transfer steak immense lake jacket glide bring fancy electric")
-                .walletPath("restored_wallet_encrypted")
+                .text(DEFAULT_SEED)
+                .walletPath(name)
                 .encryptFile(true)
                 .password("correcthorsebatterystaple")
                 .build());
-        assertThat(restoredWalletPath, is("/home/electrum/.electrum/regtest/wallets/restored_wallet_encrypted"));
+        assertThat(restoredWalletPath, is(WALLETS_DIR + name));
 
         try {
             sut.wallet(restoredWalletPath, "correcthorsebatterystaple").load();
@@ -364,13 +391,15 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testUnlockWalletSuccess() {
+        String name = uniqueName("unlock_wallet");
+
         String restoredWalletPath = sut.restoreWallet(RestoreParams.builder()
                 .text(sut.createMnemonicSeed().getPhrase())
-                .walletPath("unlock_wallet")
+                .walletPath(name)
                 .password("correcthorsebatterystaple")
                 .build());
 
-        assertThat(restoredWalletPath, is("/home/electrum/.electrum/regtest/wallets/unlock_wallet"));
+        assertThat(restoredWalletPath, is(WALLETS_DIR + name));
 
         try {
             sut.wallet(restoredWalletPath, "correcthorsebatterystaple").load();
@@ -398,7 +427,7 @@ class ElectrumDaemonClientContainerTest {
     void testGetSeed() {
         Seed result = sut.wallet(defaultWalletParams).getMnemonicSeed();
 
-        assertThat(result.getPhrase(), is("truth fever mom transfer steak immense lake jacket glide bring fancy electric"));
+        assertThat(result.getPhrase(), is(DEFAULT_SEED));
     }
 
     @Test
@@ -433,9 +462,14 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testCloseWallet() {
-        boolean result = sut.wallet(defaultWalletParams).unload();
+        String path = restoreDefaultSeed();
+        sut.wallet(path).load();
+        assertThat(sut.listOpenWallets().stream().map(OpenWallet::getPath).toList(), hasItem(path));
 
-        assertThat(result, is(true));
+        assertThat(sut.wallet(path).unload(), is(true));
+
+        assertThat(sut.listOpenWallets().stream().map(OpenWallet::getPath).toList(), not(hasItem(path)));
+        assertThat(sut.wallet(path).unload(), is(false));
     }
 
     @Test
@@ -449,7 +483,8 @@ class ElectrumDaemonClientContainerTest {
     void testOnchainHistory() {
         OnchainHistory history = sut.wallet(defaultWalletParams).getOnchainHistory();
 
-        assertThat(history.getTransactions(), is(hasSize(greaterThanOrEqualTo(0))));
+        // the wallet has never been funded
+        assertThat(history.getTransactions(), is(empty()));
     }
 
     @Test
@@ -459,7 +494,7 @@ class ElectrumDaemonClientContainerTest {
                 .toHeight(Integer.MAX_VALUE)
                 .build());
 
-        assertThat(history.getTransactions(), is(hasSize(greaterThanOrEqualTo(0))));
+        assertThat(history.getTransactions(), is(empty()));
     }
 
     @Test
@@ -468,7 +503,7 @@ class ElectrumDaemonClientContainerTest {
                 .year(LocalDate.now().getYear())
                 .build());
 
-        assertThat(history.getTransactions(), is(hasSize(greaterThanOrEqualTo(0))));
+        assertThat(history.getTransactions(), is(empty()));
     }
 
     @Test
@@ -573,35 +608,29 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testSetLabel() {
-        List<AddressWithBalance> addressesWithLabels0 = sut.wallet(defaultWalletParams).listAddressesWithBalance(ListAddressParams.all()).stream()
-                .filter(it -> it.getLabel().isPresent())
-                .toList();
-        assertThat(addressesWithLabels0, hasSize(0));
+        withRestoredWallet(wallet -> {
+            List<AddressWithBalance> labeled0 = wallet.listAddressesWithBalance(ListAddressParams.all()).stream()
+                    .filter(it -> it.getLabel().isPresent())
+                    .toList();
+            assertThat(labeled0, hasSize(0));
 
-        String label = "label0";
-        sut.wallet(defaultWalletParams).setLabel(firstAddress, label);
+            wallet.setLabel(firstAddress, "label0");
 
-        List<AddressWithBalance> addressesWithLabels1 = sut.wallet(defaultWalletParams).listAddressesWithBalance(ListAddressParams.all()).stream()
-                .filter(it -> it.getLabel().isPresent())
-                .toList();
-        assertThat(addressesWithLabels1, hasSize(1));
-
-        AddressWithBalance first = addressesWithLabels1.getFirst();
-        assertThat(first.getAddress(), is(firstAddress));
-        assertThat(first.getLabel().orElseThrow(), is(label));
+            List<AddressWithBalance> labeled1 = wallet.listAddressesWithBalance(ListAddressParams.all()).stream()
+                    .filter(it -> it.getLabel().isPresent())
+                    .toList();
+            assertThat(labeled1, hasSize(1));
+            assertThat(labeled1.getFirst().getAddress(), is(firstAddress));
+            assertThat(labeled1.getFirst().getLabel().orElseThrow(), is("label0"));
+        });
     }
 
     @Test
     void testGetBalance() {
         Balance balance = sut.wallet(defaultWalletParams).getBalance();
 
-        assertThat(balance, is(notNullValue()));
-        assertThat(balance.getTotal(), is(notNullValue()));
-        assertThat(balance.getTotalOnChain(), is(notNullValue()));
-        assertThat(balance.getUnconfirmed(), is(notNullValue()));
-        assertThat(balance.getConfirmed(), is(notNullValue()));
-        assertThat(balance.getSpendable(), is(notNullValue()));
-        assertThat(balance.getUnmatured(), is(notNullValue()));
+        // the wallet has never been funded - funded balances: see ElectrumDaemonClientContainerWithFundsTest
+        assertThat(balance, is(Balance.zero()));
     }
 
     @Test
@@ -617,22 +646,18 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testGetBalanceErrorWalletNotLoaded() {
-        Boolean closed = sut.wallet(defaultWalletParams).unload();
-        assertThat(closed, is(true));
+        String path = restoreDefaultSeed();
 
-        ElectrumRpcException e = Assertions.assertThrows(ElectrumRpcException.class, () -> {
-            Balance ignoredOnPurpose = sut.wallet(defaultWalletParams).getBalance();
-        });
+        ElectrumRpcException e = Assertions.assertThrows(ElectrumRpcException.class, () -> sut.wallet(path).getBalance());
 
-        ElectrumRpcException error = e;
-        assertThat(error.getMessage(), is("wallet not loaded"));
-        assertThat(error.getCode(), is(1));
+        assertThat(e.getMessage(), is("wallet not loaded"));
+        assertThat(e.getCode(), is(1));
     }
 
     @Test
     void testSignAndVerifyMessage() {
         String address = firstAddress;
-        String randomMessage = RandomStringUtils.randomAlphanumeric(127);
+        String randomMessage = RandomStringUtils.insecure().nextAlphanumeric(127);
 
         String signedMessage = sut.wallet(defaultWalletParams).signMessage(address, randomMessage);
 
@@ -664,7 +689,7 @@ class ElectrumDaemonClientContainerTest {
     @Test
     void testSignMessageWithNonDefaultWallet() {
         Wallet wallet = sut.createWallet(CreateParams.builder()
-                .walletPath("sign_message_" + RandomStringUtils.randomAlphanumeric(8))
+                .walletPath(uniqueName("sign_message"))
                 .build());
 
         try {
@@ -683,7 +708,7 @@ class ElectrumDaemonClientContainerTest {
     @Test
     void testSetLabelWithQuotesAndUnicode() {
         Wallet wallet = sut.createWallet(CreateParams.builder()
-                .walletPath("label_" + RandomStringUtils.randomAlphanumeric(8))
+                .walletPath(uniqueName("label"))
                 .build());
 
         try {
@@ -705,12 +730,32 @@ class ElectrumDaemonClientContainerTest {
     }
 
     @Test
+    void testWatchOnlyWalletCannotSign() {
+        String path = sut.restoreWallet(RestoreParams.builder()
+                .text(firstAddress)
+                .walletPath(uniqueName("watch_only"))
+                .build());
+        ElectrumWallet wallet = sut.wallet(path);
+        wallet.load();
+        try {
+            assertThat(wallet.isOwnerOfAddress(firstAddress), is(true));
+
+            ElectrumRpcException e = Assertions.assertThrows(ElectrumRpcException.class,
+                    () -> wallet.signMessage(firstAddress, "message"));
+            assertThat(e.getCode(), is(1));
+            assertThat(e.getMessage(), is("This is a watching-only wallet."));
+        } finally {
+            wallet.unload();
+        }
+    }
+
+    @Test
     void testEncryptAndDecryptMessage() {
         List<String> publicKeys = this.sut.wallet(defaultWalletParams).getPublicKeys(firstAddress);
         String firstPublicKey = publicKeys.stream()
                 .findFirst().orElseThrow(IllegalStateException::new);
 
-        String message = RandomStringUtils.randomAlphanumeric(255);
+        String message = RandomStringUtils.insecure().nextAlphanumeric(255);
         String encryptedMessage = this.sut.encryptMessage(firstPublicKey, message);
 
         assertThat(encryptedMessage, is(not(emptyOrNullString())));
@@ -723,14 +768,16 @@ class ElectrumDaemonClientContainerTest {
     void testDaemonVersion() {
         Version version = sut.daemonVersion();
 
-        assertThat(version.getVersion(), is(not(emptyOrNullString())));
+        assertThat(version.getVersion(), is(sut.getInfo().getVersion()));
+        assertThat(version.getVersion(), matchesPattern("\\d+\\.\\d+\\.\\d+"));
     }
 
     @Test
     void testDaemonVersionInfo() {
         Map<String, String> versionInfo = sut.daemonVersionInfo();
 
-        assertThat(versionInfo, is(notNullValue()));
+        assertThat(versionInfo, hasEntry("electrum.version", sut.daemonVersion().getVersion()));
+        assertThat(versionInfo, hasKey("python.version"));
     }
 
     @Test
@@ -742,50 +789,59 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testAddRequest0() {
-        PaymentRequest result = sut.wallet(defaultWalletParams).addRequest(AddRequestParams.builder()
-                .amount(TxoValue.of(21_000))
-                .build());
-        assertThat(result, is(notNullValue()));
-        assertThat(result.getAmount(), is(Optional.of(TxoValue.of(21_000))));
-        assertThat(result.getMessage(), is(""));
-        assertThat(result.getId(), is(not(emptyOrNullString())));
-        assertThat(result.getExpiry(), is(Duration.ofHours(1)));
-        assertThat(result.getTimestamp().isAfter(Instant.EPOCH), is(true));
-        assertThat(result.getStatus(), is(0));
-        assertThat(result.getStatusMessage(), is("Expires in about 1 hour"));
+        withRestoredWallet(wallet -> {
+            PaymentRequest result = wallet.addRequest(AddRequestParams.builder()
+                    .amount(TxoValue.of(21_000))
+                    .build());
+            assertThat(result, is(notNullValue()));
+            assertThat(result.getAmount(), is(Optional.of(TxoValue.of(21_000))));
+            assertThat(result.getMessage(), is(""));
+            assertThat(result.getId(), is(not(emptyOrNullString())));
+            assertThat(result.getExpiry(), is(Duration.ofHours(1)));
+            assertThat(result.getTimestamp().isAfter(Instant.EPOCH), is(true));
+            assertThat(result.getStatus(), is(0));
+            assertThat(result.getStatusMessage(), is("Expires in about 1 hour"));
+            assertThat(wallet.isOwnerOfAddress(result.getAddress()), is(true));
+        });
     }
 
     @Test
     void testAddRequest1ZeroAmount() {
-        PaymentRequest result = sut.wallet(defaultWalletParams).addRequest(AddRequestParams.builder()
-                .amount(TxoValue.of(0))
-                .build());
-        assertThat(result, is(notNullValue()));
-        assertThat(result.getAmount(), is(Optional.empty()));
+        withRestoredWallet(wallet -> {
+            PaymentRequest result = wallet.addRequest(AddRequestParams.builder()
+                    .amount(TxoValue.of(0))
+                    .build());
+            assertThat(result, is(notNullValue()));
+            assertThat(result.getAmount(), is(Optional.empty()));
+        });
     }
 
     @Test
     void testAddRequest2Expired() {
-        PaymentRequest result = sut.wallet(defaultWalletParams).addRequest(AddRequestParams.builder()
-                .amount(TxoValue.of(21_000))
-                .expiry(Duration.ofSeconds(1).negated())
-                .build());
-        assertThat(result, is(notNullValue()));
-        assertThat(result.getExpiry(), is(Duration.ofSeconds(-1)));
-        assertThat(result.getStatus(), is(1));
-        assertThat(result.getStatusMessage(), is("Expired"));
+        withRestoredWallet(wallet -> {
+            PaymentRequest result = wallet.addRequest(AddRequestParams.builder()
+                    .amount(TxoValue.of(21_000))
+                    .expiry(Duration.ofSeconds(1).negated())
+                    .build());
+            assertThat(result, is(notNullValue()));
+            assertThat(result.getExpiry(), is(Duration.ofSeconds(-1)));
+            assertThat(result.getStatus(), is(1));
+            assertThat(result.getStatusMessage(), is("Expired"));
+        });
     }
 
     @Test
     void testAddRequest3NeverExpire() {
-        PaymentRequest result = sut.wallet(defaultWalletParams).addRequest(AddRequestParams.builder()
-                .amount(TxoValue.of(21_000))
-                .expiry(Duration.ZERO)
-                .build());
-        assertThat(result, is(notNullValue()));
-        assertThat(result.getAmount(), is(Optional.of(TxoValue.of(21_000))));
-        assertThat(result.getExpiry(), is(Duration.ZERO));
-        assertThat(result.getStatusMessage(), is("Unpaid"));
+        withRestoredWallet(wallet -> {
+            PaymentRequest result = wallet.addRequest(AddRequestParams.builder()
+                    .amount(TxoValue.of(21_000))
+                    .expiry(Duration.ZERO)
+                    .build());
+            assertThat(result, is(notNullValue()));
+            assertThat(result.getAmount(), is(Optional.of(TxoValue.of(21_000))));
+            assertThat(result.getExpiry(), is(Duration.ZERO));
+            assertThat(result.getStatusMessage(), is("Unpaid"));
+        });
     }
 
     @Test
@@ -802,5 +858,29 @@ class ElectrumDaemonClientContainerTest {
         assertThat(error.getCode(), is(2));
         assertThat(error.getMessage(), is(equalToIgnoringCase("internal error while executing RPC")));
         assertThat(error.getDaemonException().orElseThrow(), startsWith("NotEnoughFunds"));
+    }
+
+    private static String uniqueName(String prefix) {
+        return prefix + "_" + RandomStringUtils.insecure().nextAlphanumeric(8);
+    }
+
+    /**
+     * Restore the seed of "default_wallet" at a new path, so tests can change it.
+     */
+    private String restoreDefaultSeed() {
+        return sut.restoreWallet(RestoreParams.builder()
+                .text(DEFAULT_SEED)
+                .walletPath(uniqueName("restored"))
+                .build());
+    }
+
+    private void withRestoredWallet(Consumer<ElectrumWallet> test) {
+        ElectrumWallet wallet = sut.wallet(restoreDefaultSeed());
+        wallet.load();
+        try {
+            test.accept(wallet);
+        } finally {
+            wallet.unload();
+        }
     }
 }
