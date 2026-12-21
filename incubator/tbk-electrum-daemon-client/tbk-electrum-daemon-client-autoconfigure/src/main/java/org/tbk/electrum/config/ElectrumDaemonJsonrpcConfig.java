@@ -5,6 +5,7 @@ import lombok.ToString;
 import lombok.Value;
 
 import java.net.URI;
+import java.time.Duration;
 
 @Value
 public class ElectrumDaemonJsonrpcConfig {
@@ -17,4 +18,10 @@ public class ElectrumDaemonJsonrpcConfig {
     @ToString.Exclude
     @NonNull
     String password;
+
+    @NonNull
+    Duration connectTimeout;
+
+    @NonNull
+    Duration requestTimeout;
 }

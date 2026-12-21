@@ -43,14 +43,12 @@ class ElectrumDaemonClientAuthTest {
     @Autowired(required = false)
     ElectrumDaemonJsonrpcConfig electrumDaemonJsonrpcConfig;
 
-    @Autowired(required = false)
-    ElectrumClientFactory electrumClientFactory;
+    private final ElectrumClientFactory electrumClientFactory = new ElectrumClientFactory();
 
     @Test
     @Order(1)
     void contextLoads() {
         assertThat(electrumDaemonJsonrpcConfig, is(notNullValue()));
-        assertThat(electrumClientFactory, is(notNullValue()));
         assertThat(electrumDaemonContainer, is(notNullValue()));
         assertThat("electrum daemon container is running", electrumDaemonContainer.isRunning(), is(true));
 

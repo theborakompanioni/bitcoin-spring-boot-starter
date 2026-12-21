@@ -14,12 +14,12 @@ public class ElectrumClientFactory {
     /**
      * Upper bound for establishing a TCP connection to the daemon.
      */
-    private static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(30);
+    public static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(30);
 
     /**
      * Upper bound for a single request, i.e. until the response has been received.
      */
-    private static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(60);
+    public static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(60);
 
     private final Duration connectTimeout;
 

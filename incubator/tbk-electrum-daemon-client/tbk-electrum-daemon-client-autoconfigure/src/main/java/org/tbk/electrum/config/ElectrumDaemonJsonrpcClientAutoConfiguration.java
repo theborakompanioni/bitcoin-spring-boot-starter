@@ -10,8 +10,6 @@ import org.springframework.context.annotation.Bean;
 import org.tbk.electrum.ElectrumDaemon;
 import org.tbk.electrum.ElectrumClientFactory;
 
-import java.net.URI;
-
 import static java.util.Objects.requireNonNull;
 
 @AutoConfiguration
@@ -28,17 +26,9 @@ public class ElectrumDaemonJsonrpcClientAutoConfiguration {
 
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
-    ElectrumDaemon electrumDaemon(ElectrumDaemonJsonrpcConfig electrumDaemonJsonrpcConfig,
-                                  ElectrumClientFactory factory) {
-        URI uri = electrumDaemonJsonrpcConfig.getUri();
-
-        return factory.create(uri, electrumDaemonJsonrpcConfig.getUsername(), electrumDaemonJsonrpcConfig.getPassword());
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
-    ElectrumClientFactory electrumClientFactory() {
-        return new ElectrumClientFactory();
+    ElectrumDaemon electrumDaemon(ElectrumDaemonJsonrpcConfig config) {
+        return new ElectrumClientFactory(config.getConnectTimeout(), config.getRequestTimeout())
+                .create(config.getUri(), config.getUsername(), config.getPassword());
     }
 
     @Bean
@@ -48,7 +38,9 @@ public class ElectrumDaemonJsonrpcClientAutoConfiguration {
                 .host(properties.getRpchost())
                 .port(properties.getRpcport())
                 .username(properties.getRpcuser())
-                .password(properties.getRpcpassword());
+                .password(properties.getRpcpassword())
+                .connectTimeout(properties.getConnectTimeout())
+                .requestTimeout(properties.getRequestTimeout());
 
         rpcConfigBuilderCustomizer.orderedStream().forEach(customizer -> customizer.customize(rpcConfigBuilder));
 
