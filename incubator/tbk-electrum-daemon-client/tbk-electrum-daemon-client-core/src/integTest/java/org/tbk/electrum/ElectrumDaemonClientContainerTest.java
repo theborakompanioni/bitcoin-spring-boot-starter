@@ -697,6 +697,30 @@ class ElectrumDaemonClientContainerTest {
     }
 
     @Test
+    void testSetLabelWithQuotesAndUnicode() {
+        Wallet wallet = sut.createWallet(CreateParams.builder()
+                .walletPath("label_" + RandomStringUtils.randomAlphanumeric(8))
+                .build());
+
+        try {
+            sut.loadWallet(wallet.getPath(), null);
+            String address = sut.createNewAddress(wallet.getPath());
+            // electrum replaces newlines with spaces
+            String label = "it's \"quoted\" \\ ünïcödé ₿";
+
+            sut.setLabel(address, label, wallet.getPath());
+
+            AddressWithBalance result = sut.listAddressesWithBalance(ListAddressParams.all(wallet.getPath())).stream()
+                    .filter(it -> address.equals(it.getAddress()))
+                    .findFirst()
+                    .orElseThrow();
+            assertThat(result.getLabel().orElseThrow(), is(label));
+        } finally {
+            sut.closeWallet(wallet.getPath());
+        }
+    }
+
+    @Test
     void testEncryptAndDecryptMessage() {
         List<String> publicKeys = this.sut.getPublicKeys(firstAddress, defaultWalletParams.getWalletPath());
         String firstPublicKey = publicKeys.stream()
