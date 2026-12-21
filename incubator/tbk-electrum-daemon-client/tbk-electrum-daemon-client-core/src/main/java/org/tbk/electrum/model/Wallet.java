@@ -2,6 +2,7 @@ package org.tbk.electrum.model;
 
 import lombok.Builder;
 import lombok.NonNull;
+import lombok.ToString;
 import lombok.Value;
 import org.tbk.electrum.rpc.command.CreateResponse;
 
@@ -15,6 +16,7 @@ public class Wallet {
                 .build();
     }
 
+    @ToString.Exclude
     @NonNull
     Seed seed;
 

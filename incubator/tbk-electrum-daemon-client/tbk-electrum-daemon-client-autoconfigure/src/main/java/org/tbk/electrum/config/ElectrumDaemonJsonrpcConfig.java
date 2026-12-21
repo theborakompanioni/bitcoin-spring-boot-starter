@@ -1,6 +1,7 @@
 package org.tbk.electrum.config;
 
 import lombok.NonNull;
+import lombok.ToString;
 import lombok.Value;
 
 import java.net.URI;
@@ -13,6 +14,7 @@ public class ElectrumDaemonJsonrpcConfig {
     @NonNull
     String username;
 
+    @ToString.Exclude
     @NonNull
     String password;
 }

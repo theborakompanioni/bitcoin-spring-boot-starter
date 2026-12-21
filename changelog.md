@@ -72,6 +72,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - lnd: share a single grpc channel between all lnd api beans and shut it down gracefully (`shutdown-timeout`, default: 10 seconds)
 - electrum: apply configured connect timeout to the http client and close it with the client
 - electrum: fee rate is no longer rounded up (e.g. 1234 sat/kvB was reported as 1240)
+- electrum: secrets (seed, passwords) are excluded from `toString()`
 - jsonrpc-cache: build each cache from its own specification and apply defaults when unset
 - testcontainer: electrum-daemon container respects `startup-timeout` (default: 5 minutes, previously fixed to 60 seconds)
 - regtest: use configured `server-timeout` for the regtest miner

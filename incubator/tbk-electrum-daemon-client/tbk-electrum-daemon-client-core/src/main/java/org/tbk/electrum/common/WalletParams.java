@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
 import lombok.NonNull;
+import lombok.ToString;
 import lombok.Value;
 import lombok.extern.jackson.Jacksonized;
 
@@ -17,6 +18,7 @@ public class WalletParams {
     @JsonProperty("wallet_path")
     String walletPath;
 
+    @ToString.Exclude
     @JsonIgnore
     String password;
 

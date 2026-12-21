@@ -2,6 +2,7 @@ package org.tbk.electrum.rpc.command;
 
 import lombok.Builder;
 import lombok.NonNull;
+import lombok.ToString;
 import lombok.Value;
 
 @Value
@@ -36,5 +37,6 @@ public class PaytoParams {
 
     String walletPath;
 
+    @ToString.Exclude
     String password;
 }

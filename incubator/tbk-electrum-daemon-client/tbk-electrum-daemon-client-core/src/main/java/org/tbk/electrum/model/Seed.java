@@ -2,6 +2,7 @@ package org.tbk.electrum.model;
 
 import lombok.Builder;
 import lombok.Singular;
+import lombok.ToString;
 import lombok.Value;
 
 import java.util.List;
@@ -16,6 +17,7 @@ public class Seed {
                 .build();
     }
 
+    @ToString.Exclude
     @Singular("addWord")
     List<String> words;
 
