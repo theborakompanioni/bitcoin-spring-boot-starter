@@ -28,7 +28,6 @@ import reactor.core.publisher.Mono;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
@@ -84,7 +83,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
 
     @BeforeEach
     void waitForWalletSynchronization() throws Exception {
-        sut.waitForWalletSynchronization(defaultWalletParams.getWalletPath()).get(30, TimeUnit.SECONDS);
+        assertThat(sut.awaitWalletSynchronization(defaultWalletParams.getWalletPath(), Duration.ofSeconds(30)), is(true));
     }
 
     @Test
@@ -100,7 +99,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
         ).block(Duration.ofSeconds(90));
         assertThat(txHash, is(notNullValue()));
 
-        sut.waitForWalletSynchronization(defaultWalletParams.getWalletPath()).get(30, TimeUnit.SECONDS);
+        assertThat(sut.awaitWalletSynchronization(defaultWalletParams.getWalletPath(), Duration.ofSeconds(30)), is(true));
 
         Utxos utxosAfter = sut.getUtxos(defaultWalletParams.getWalletPath());
         assertThat(utxosAfter.getUtxos(), hasSize(utxosBefore.getUtxos().size() + 1));
@@ -122,7 +121,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
                 Coin.valueOf(42_000)
         ).block(Duration.ofSeconds(90));
 
-        sut.waitForWalletSynchronization(defaultWalletParams.getWalletPath()).get(30, TimeUnit.SECONDS);
+        assertThat(sut.awaitWalletSynchronization(defaultWalletParams.getWalletPath(), Duration.ofSeconds(30)), is(true));
 
         String destinationAddress = sut.createNewAddress(defaultWalletParams.getWalletPath());
 
@@ -182,7 +181,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
                 .orElse(null);
         assertThat(changeTxout, is(notNullValue()));
 
-        sut.waitForWalletSynchronization(defaultWalletParams.getWalletPath()).get(30, TimeUnit.SECONDS);
+        assertThat(sut.awaitWalletSynchronization(defaultWalletParams.getWalletPath(), Duration.ofSeconds(30)), is(true));
 
         int heightAfterBroadcast = sut.getInfo().getServerHeight();
         regtestMiner.mineBlocks(1);
@@ -193,7 +192,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
         regtestMiner.mineBlocks(1);
         waitForBlockHeightIncrease(sut, heightAfterBroadcast2).block(Duration.ofSeconds(30));
 
-        sut.waitForWalletSynchronization(defaultWalletParams.getWalletPath()).get(30, TimeUnit.SECONDS);
+        assertThat(sut.awaitWalletSynchronization(defaultWalletParams.getWalletPath(), Duration.ofSeconds(30)), is(true));
 
         // Check that the **confirmed** transaction is in the onchain history
         OnchainHistory historyWithoutUnconfirmedTransactions = sut.getOnchainHistory(OnchainHistoryParams.builder()
@@ -262,7 +261,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
                 Coin.valueOf(42_000)
         ).block(Duration.ofSeconds(90));
 
-        sut.waitForWalletSynchronization(defaultWalletParams.getWalletPath()).get(30, TimeUnit.SECONDS);
+        assertThat(sut.awaitWalletSynchronization(defaultWalletParams.getWalletPath(), Duration.ofSeconds(30)), is(true));
 
         TxoValue fee = TxoValue.of(2_100L);
         RawTx rawTx = sut.createUnsignedTransaction(
@@ -342,7 +341,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
         assertThat(blocks, hasSize(1));
 
         Balance balanceAfter = Flux.interval(Duration.ofMillis(100))
-                .map(it -> sut.waitForWalletSynchronization(defaultWalletParams.getWalletPath()))
+                .map(it -> sut.isWalletSynchronized(defaultWalletParams.getWalletPath()))
                 .map(it -> sut.getBalance(defaultWalletParams.getWalletPath()))
                 .filter(it -> it.getTotal().getValue() > balanceBefore.getTotal().getValue())
                 .blockFirst(Duration.ofSeconds(60));

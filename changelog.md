@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - electrum: `SatPerVbyte` is removed - `Feerate#getSatPerVbyte()` returns the value directly
 - electrum: `Feerate` keeps the daemon's value in sat/kvB (`long getSatPerKvbyte()`), `getSatPerVbyte()` is derived without rounding
 - electrum: `signMessage` takes a wallet path
+- electrum: errors are thrown as `ElectrumException` (`ElectrumRpcException`, `ElectrumAuthenticationException`, `ElectrumTransportException`) instead of `JsonRpcException`
+- electrum: `waitForServerConnection()` and `waitForWalletSynchronization(..)` are replaced by blocking `awaitServerConnection(Duration)` and `awaitWalletSynchronization(.., Duration)`
+- electrum: `ElectrumDaemonRpcService` is removed
+- electrum: `ElectrumClientFactory` takes a connect and a request timeout (default: 30 and 60 seconds)
+- electrum: the client uses the JDK http client, dependencies `simple-json-rpc-client` and apache `httpclient` are removed
 - upgrade: update bitcoin testcontainer from v27 to v30 (no legacy wallets)
 - testcontainer: bitcoind container no longer passes `-upnp` (removed in Bitcoin Core v29)
 - upgrade: update cln testcontainer from v24.11.1 to v25.12

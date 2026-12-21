@@ -13,7 +13,6 @@ import org.tbk.spring.testcontainer.electrumd.ElectrumDaemonContainer;
 import org.tbk.spring.testcontainer.electrumx.ElectrumxContainer;
 import org.tbk.spring.testcontainer.test.MoreTestcontainerTestUtil;
 
-import java.lang.reflect.UndeclaredThrowableException;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
@@ -70,10 +69,9 @@ class ElectrumDaemonClientAuthTest {
                 "WRONG_PASSWORD"
         );
 
-        UndeclaredThrowableException e = Assertions.assertThrows(UndeclaredThrowableException.class, unauthenticatedClient::getInfo);
+        ElectrumAuthenticationException e = Assertions.assertThrows(ElectrumAuthenticationException.class, unauthenticatedClient::getInfo);
 
-        assertThat(e, is(instanceOf(UndeclaredThrowableException.class)));
-        assertThat(e.getUndeclaredThrowable().getMessage(), containsString("Forbidden"));
+        assertThat(e.getStatusCode(), is(403));
     }
 
     @Test

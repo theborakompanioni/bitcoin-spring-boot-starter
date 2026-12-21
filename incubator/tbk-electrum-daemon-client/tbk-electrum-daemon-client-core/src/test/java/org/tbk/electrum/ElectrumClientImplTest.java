@@ -1,67 +1,62 @@
 package org.tbk.electrum;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.tbk.electrum.common.ListAddressParams;
+import org.tbk.electrum.model.AddressWithBalance;
 import org.tbk.electrum.model.RawTx;
+import org.tbk.electrum.model.TxoValue;
 import org.tbk.electrum.model.Wallet;
-import org.tbk.electrum.rpc.ElectrumDaemonRpcService;
 import org.tbk.electrum.rpc.command.CreateParams;
-import org.tbk.electrum.rpc.command.CreateResponse;
+import tools.jackson.databind.JsonNode;
+
+import java.net.URI;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
 
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
 
 class ElectrumClientImplTest {
 
-    @Test
-    void itShouldCloseTransportResource() throws Exception {
-        AutoCloseable transportResource = mock(AutoCloseable.class);
+    private StubDaemon daemon;
 
-        ElectrumClientImpl sut = new ElectrumClientImpl(mock(ElectrumDaemonRpcService.class), transportResource);
-        sut.close();
+    private ElectrumClient sut;
 
-        verify(transportResource, times(1)).close();
+    @BeforeEach
+    void setUp() {
+        daemon = new StubDaemon();
+        sut = daemon.client();
     }
 
-    @Test
-    void itShouldNotFailIfClosingTransportResourceFails() throws Exception {
-        AutoCloseable transportResource = mock(AutoCloseable.class);
-        doThrow(new IllegalStateException("simulated")).when(transportResource).close();
-
-        ElectrumClientImpl sut = new ElectrumClientImpl(mock(ElectrumDaemonRpcService.class), transportResource);
+    @AfterEach
+    void tearDown() {
         sut.close();
-
-        verify(transportResource, times(1)).close();
-    }
-
-    @Test
-    void itShouldCloseWithoutTransportResource() {
-        ElectrumClientImpl sut = new ElectrumClientImpl(mock(ElectrumDaemonRpcService.class));
-        sut.close();
+        daemon.close();
     }
 
     @Test
     void itShouldReportFinalizedHexTransactionAsSigned() {
-        ElectrumDaemonRpcService rpc = mock(ElectrumDaemonRpcService.class);
         // a (truncated) hex serialized transaction
-        when(rpc.gettransaction("txid", "wallet")).thenReturn("0200000001");
+        daemon.result("\"0200000001\"");
 
-        ElectrumClientImpl sut = new ElectrumClientImpl(rpc);
         RawTx rawTx = sut.getRawTransaction("txid", "wallet");
 
         assertThat(rawTx.getHex(), is("0200000001"));
         assertThat(rawTx.isUnsigned(), is(false));
+        assertThat(daemon.lastRequest().method(), is("gettransaction"));
+        assertThat(param("txid"), is("txid"));
+        assertThat(param("wallet_path"), is("wallet"));
     }
 
     @Test
     void itShouldReportPsbtAsUnsigned() {
-        ElectrumDaemonRpcService rpc = mock(ElectrumDaemonRpcService.class);
         // base64 encoded psbt magic bytes ("psbt" + 0xff)
-        when(rpc.gettransaction("txid", null)).thenReturn("cHNidP8=");
+        daemon.result("\"cHNidP8=\"");
 
-        ElectrumClientImpl sut = new ElectrumClientImpl(rpc);
         RawTx rawTx = sut.getRawTransaction("txid", null);
 
         assertThat(rawTx.getHex(), is("70736274ff"));
@@ -70,23 +65,23 @@ class ElectrumClientImplTest {
 
     @Test
     void itShouldReportPartiallySignedPsbtAsUnsigned() {
-        ElectrumDaemonRpcService rpc = mock(ElectrumDaemonRpcService.class);
         // base64 encoded psbt magic bytes ("psbt" + 0xff) + one more byte
-        when(rpc.signtransaction("70736274", null, "wallet")).thenReturn("cHNidP8A");
+        daemon.result("\"cHNidP8A\"");
 
-        ElectrumClientImpl sut = new ElectrumClientImpl(rpc);
         RawTx rawTx = sut.signTransaction(RawTx.builder().hex("70736274").build(), "wallet", null);
 
         assertThat(rawTx.getHex(), is("70736274ff00"));
         assertThat(rawTx.isUnsigned(), is(true));
+        assertThat(daemon.lastRequest().method(), is("signtransaction"));
+        assertThat(param("tx"), is("70736274"));
+        assertThat(param("wallet_path"), is("wallet"));
+        assertThat(daemon.lastRequest().params().has("password"), is(false));
     }
 
     @Test
     void itShouldReportFinalizedTransactionAsSigned() {
-        ElectrumDaemonRpcService rpc = mock(ElectrumDaemonRpcService.class);
-        when(rpc.signtransaction("70736274ff00", null, "wallet")).thenReturn("0200000001");
+        daemon.result("\"0200000001\"");
 
-        ElectrumClientImpl sut = new ElectrumClientImpl(rpc);
         RawTx rawTx = sut.signTransaction(RawTx.builder().hex("70736274ff00").build(), "wallet", null);
 
         assertThat(rawTx.getHex(), is("0200000001"));
@@ -95,49 +90,147 @@ class ElectrumClientImplTest {
 
     @Test
     void itShouldRejectUnchangedTransaction() {
-        ElectrumDaemonRpcService rpc = mock(ElectrumDaemonRpcService.class);
-        when(rpc.signtransaction("70736274ff00", null, null)).thenReturn("cHNidP8A");
-
-        ElectrumClientImpl sut = new ElectrumClientImpl(rpc);
+        daemon.result("\"cHNidP8A\"");
 
         assertThrows(IllegalStateException.class, () -> sut.signTransaction(RawTx.builder().hex("70736274ff00").build(), null, null));
     }
 
     @Test
     void itShouldPassWalletPathWhenSigningMessages() {
-        ElectrumDaemonRpcService rpc = mock(ElectrumDaemonRpcService.class);
-        when(rpc.signmessage("address", "message", "password", "/wallet")).thenReturn("signature");
-
-        ElectrumClientImpl sut = new ElectrumClientImpl(rpc);
+        daemon.result("\"signature\"");
 
         assertThat(sut.signMessage("address", "message", "/wallet", "password"), is("signature"));
+
+        assertThat(daemon.lastRequest().method(), is("signmessage"));
+        assertThat(param("address"), is("address"));
+        assertThat(param("message"), is("message"));
+        assertThat(param("password"), is("password"));
+        assertThat(param("wallet_path"), is("/wallet"));
     }
 
     @Test
     void itShouldCreateUnencryptedWalletWithoutPassword() {
-        ElectrumDaemonRpcService rpc = mock(ElectrumDaemonRpcService.class);
-        when(rpc.create(any(), any(), any(), any(), any())).thenReturn(CreateResponse.builder()
-                .seed("abandon ability")
-                .path("/wallet")
-                .build());
+        daemon.result("""
+                {"seed": "abandon ability", "path": "/wallet", "msg": "Please keep your seed in a safe place"}
+                """);
 
-        ElectrumClientImpl sut = new ElectrumClientImpl(rpc);
         Wallet wallet = sut.createWallet(CreateParams.builder()
                 .walletPath("/wallet")
                 .encryptFile(false)
                 .build());
 
         assertThat(wallet.getPath(), is("/wallet"));
-        verify(rpc).create(null, false, null, null, "/wallet");
+        assertThat(wallet.getSeed().getPhrase(), is("abandon ability"));
+        assertThat(daemon.lastRequest().method(), is("create"));
+        assertThat(paramNames(), contains("encrypt_file", "wallet_path"));
+        assertThat(daemon.lastRequest().params().get("encrypt_file").asBoolean(), is(false));
     }
 
     @Test
     void itShouldRejectEncryptedWalletWithoutPassword() {
-        ElectrumClientImpl sut = new ElectrumClientImpl(mock(ElectrumDaemonRpcService.class));
-
         assertThrows(IllegalArgumentException.class, () -> sut.createWallet(CreateParams.builder()
                 .walletPath("/wallet")
                 .encryptFile(true)
                 .build()));
+
+        assertThat(daemon.requests(), is(empty()));
+    }
+
+    @Test
+    void itShouldListAddressesWithBalanceAndLabels() {
+        daemon.result("""
+                [["bcrt1qaddress0", "0.", "''"], ["bcrt1qaddress1", "0.00021", "'label'"]]
+                """);
+
+        List<AddressWithBalance> result = sut.listAddressesWithBalance(ListAddressParams.all("/wallet"));
+
+        assertThat(result, hasSize(2));
+        assertThat(result.get(1).getBalance(), is(TxoValue.of(21_000L)));
+        assertThat(result.get(1).getLabel(), is(Optional.of("label")));
+        assertThat(daemon.lastRequest().method(), is("listaddresses"));
+        assertThat(paramNames(), contains("wallet_path", "balance", "labels"));
+    }
+
+    @Test
+    void itShouldChangeGapLimit() {
+        daemon.result("true");
+
+        assertThat(sut.changeGapLimit(42, "/wallet"), is(true));
+
+        assertThat(daemon.lastRequest().method(), is("changegaplimit"));
+        assertThat(daemon.lastRequest().params().get("new_limit").asInt(), is(42));
+        assertThat(daemon.lastRequest().params().get("iknowwhatimdoing").asBoolean(), is(true));
+    }
+
+    @Test
+    void itShouldAddAndRemoveNotificationCallback() {
+        daemon.result("true").result("true");
+
+        sut.addAddressChangedNotificationCallback("address", URI.create("http://localhost/callback"));
+        assertThat(daemon.lastRequest().method(), is("notify"));
+        assertThat(param("URL"), is("http://localhost/callback"));
+
+        sut.removeAddressChangedNotificationCallback("address");
+        assertThat(param("URL"), is(""));
+    }
+
+    @Test
+    void itShouldReturnTrueOnceWalletIsSynchronized() {
+        daemon.result("false").result("false").result("true");
+
+        assertThat(sut.awaitWalletSynchronization("/wallet", Duration.ofSeconds(5)), is(true));
+
+        assertThat(daemon.requests(), hasSize(3));
+        assertThat(daemon.lastRequest().method(), is("is_synchronized"));
+        assertThat(param("wallet_path"), is("/wallet"));
+    }
+
+    @Test
+    void itShouldReturnFalseIfWalletIsNotSynchronizedInTime() {
+        for (int i = 0; i < 100; i++) {
+            daemon.result("false");
+        }
+
+        assertThat(sut.awaitWalletSynchronization("/wallet", Duration.ofMillis(300)), is(false));
+    }
+
+    @Test
+    void itShouldReturnTrueOnceServerIsConnected() {
+        daemon.result(getInfo(false)).result(getInfo(true));
+
+        assertThat(sut.awaitServerConnection(Duration.ofSeconds(5)), is(true));
+
+        assertThat(daemon.requests(), hasSize(2));
+        assertThat(daemon.lastRequest().method(), is("getinfo"));
+    }
+
+    @Test
+    void itShouldPropagateErrorsWhileWaiting() {
+        daemon.error(1, "wallet not loaded", "UserFacingException('wallet not loaded')");
+
+        assertThrows(ElectrumRpcException.class, () -> sut.awaitWalletSynchronization("/wallet", Duration.ofSeconds(5)));
+    }
+
+    @Test
+    void itShouldNotCallDaemonAfterClose() {
+        sut.close();
+
+        assertThrows(ElectrumException.class, () -> sut.isValidAddress("address"));
+        assertThat(daemon.requests(), is(empty()));
+    }
+
+    private String param(String name) {
+        return daemon.lastRequest().params().get(name).asString();
+    }
+
+    private List<String> paramNames() {
+        JsonNode params = daemon.lastRequest().params();
+        return params.propertyNames().stream().toList();
+    }
+
+    private static String getInfo(boolean connected) {
+        return """
+                {"connected": %s, "server_height": 101, "blockchain_height": 101, "path": "/home/electrum/.electrum/regtest"}
+                """.formatted(connected);
     }
 }

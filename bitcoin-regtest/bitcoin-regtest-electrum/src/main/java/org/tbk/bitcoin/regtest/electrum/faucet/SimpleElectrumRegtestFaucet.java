@@ -1,7 +1,5 @@
 package org.tbk.bitcoin.regtest.electrum.faucet;
 
-import com.github.arteam.simplejsonrpc.client.exception.JsonRpcException;
-import com.github.arteam.simplejsonrpc.core.domain.ErrorMessage;
 import com.google.common.base.Throwables;
 import lombok.extern.slf4j.Slf4j;
 import org.bitcoinj.base.Address;
@@ -11,6 +9,7 @@ import org.bitcoinj.params.RegTestParams;
 import org.tbk.bitcoin.regtest.common.AddressSupplier;
 import org.tbk.bitcoin.regtest.electrum.scenario.ElectrumRegtestActions;
 import org.tbk.bitcoin.regtest.scenario.BitcoinRegtestActions;
+import org.tbk.electrum.ElectrumRpcException;
 import org.tbk.electrum.bitcoinj.BitcoinjElectrumClient;
 import org.tbk.electrum.common.WalletParams;
 import org.tbk.electrum.model.OnchainHistory;
@@ -24,7 +23,6 @@ import reactor.util.retry.Retry;
 
 import java.time.Duration;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.function.Function;
 
 import static java.util.Objects.requireNonNull;
@@ -174,22 +172,18 @@ public class SimpleElectrumRegtestFaucet implements ElectrumRegtestFaucet {
     static boolean isRetryable(Throwable failure) {
         log.debug("An error occurred and the action might need to be retried.", failure);
 
-        if (!(Throwables.getRootCause(failure) instanceof JsonRpcException jsonRpcException)) {
+        if (!(Throwables.getRootCause(failure) instanceof ElectrumRpcException rpcException)) {
             return false;
         }
-        ErrorMessage errorMessage = jsonRpcException.getErrorMessage();
-        if (errorMessage == null || errorMessage.getCode() != 2) {
+        if (rpcException.getCode() != 2) {
             return false;
         }
-        String message = errorMessage.getMessage();
+        String message = rpcException.getMessage();
         if (message == null || !message.toLowerCase(Locale.ROOT).contains("internal error while executing rpc")) {
             return false;
         }
 
-        String exception = Optional.ofNullable(errorMessage.getData())
-                .map(it -> it.get("exception"))
-                .map(it -> it.asText("<empty>"))
-                .orElse("");
+        String exception = rpcException.getDaemonException().orElse("");
 
         return exception.startsWith("TxBroadcastServerReturnedError") || exception.startsWith("NotEnoughFunds");
     }

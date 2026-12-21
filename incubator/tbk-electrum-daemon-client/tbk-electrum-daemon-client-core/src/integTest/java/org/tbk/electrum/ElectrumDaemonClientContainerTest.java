@@ -1,8 +1,5 @@
 package org.tbk.electrum;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.github.arteam.simplejsonrpc.client.exception.JsonRpcException;
-import com.github.arteam.simplejsonrpc.core.domain.ErrorMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.bitcoinj.base.Coin;
@@ -29,7 +26,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -104,7 +100,7 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testGetInfo() throws Exception {
-        sut.waitForServerConnection().get(10, TimeUnit.SECONDS);
+        assertThat(sut.awaitServerConnection(Duration.ofSeconds(10)), is(true));
 
         GetInfoResponse infoResponse = sut.getInfo();
 
@@ -152,13 +148,13 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testGetConfigError() {
-        JsonRpcException e = Assertions.assertThrows(JsonRpcException.class, () -> {
+        ElectrumRpcException e = Assertions.assertThrows(ElectrumRpcException.class, () -> {
             Optional<Object> ignoredOnPurpose = sut.getConfig("non_existing_config_key");
         });
 
-        ErrorMessage error = e.getErrorMessage();
+        ElectrumRpcException error = e;
         assertThat(error.getMessage(), is("internal error while executing RPC"));
-        assertThat(error.getData().get("exception").asText(), is("KeyError(\"No ConfigVar with key='non_existing_config_key'\")"));
+        assertThat(error.getDaemonException().orElseThrow(), is("KeyError(\"No ConfigVar with key='non_existing_config_key'\")"));
         assertThat(error.getCode(), is(2));
     }
 
@@ -210,7 +206,7 @@ class ElectrumDaemonClientContainerTest {
     @Test
     void testGetMinAcceptableGap() throws Exception {
         // needs a synchronized wallet
-        sut.waitForWalletSynchronization(defaultWalletParams.getWalletPath()).get(30, TimeUnit.SECONDS);
+        assertThat(sut.awaitWalletSynchronization(defaultWalletParams.getWalletPath(), Duration.ofSeconds(30)), is(true));
 
         int value = sut.getMinAcceptableGap(null);
         assertThat(value, is(greaterThanOrEqualTo(1)));
@@ -304,14 +300,14 @@ class ElectrumDaemonClientContainerTest {
 
         assertThat(wallet.getPath(), is("/home/electrum/.electrum/regtest/wallets/new_wallet_encrypted_and_load"));
 
-        JsonRpcException e = Assertions.assertThrows(JsonRpcException.class, () -> {
+        ElectrumRpcException e = Assertions.assertThrows(ElectrumRpcException.class, () -> {
             sut.loadWallet(wallet.getPath(), "wrong_password");
         });
 
         // error might be provided more dev friendly in upcoming releases, so this test case fail with future versions
         // but better this than nothing to check against
-        assertThat(e.getErrorMessage().getMessage(), is("internal error while executing RPC"));
-        assertThat(e.getErrorMessage().getData().get("exception").asText(), is("InvalidPassword()"));
+        assertThat(e.getMessage(), is("internal error while executing RPC"));
+        assertThat(e.getDaemonException().orElseThrow(), is("InvalidPassword()"));
     }
 
     @Test
@@ -323,14 +319,14 @@ class ElectrumDaemonClientContainerTest {
         assertThat(ignoreOnPurpose.getPath(), is("/home/electrum/.electrum/regtest/wallets/new_wallet_error"));
 
         // try creating the wallet again should throw an error
-        JsonRpcException e = Assertions.assertThrows(JsonRpcException.class, () -> {
+        ElectrumRpcException e = Assertions.assertThrows(ElectrumRpcException.class, () -> {
             sut.createWallet(CreateParams.builder()
                     .walletPath("new_wallet_error")
                     .build());
         });
 
-        assertThat(e.getErrorMessage().getMessage(), is("Remove the existing wallet first!"));
-        assertThat(e.getErrorMessage().getCode(), is(1));
+        assertThat(e.getMessage(), is("Remove the existing wallet first!"));
+        assertThat(e.getCode(), is(1));
     }
 
     @Test
@@ -431,11 +427,11 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testLoadWalletError() {
-        JsonRpcException e = Assertions.assertThrows(JsonRpcException.class, () -> {
+        ElectrumRpcException e = Assertions.assertThrows(ElectrumRpcException.class, () -> {
             sut.loadWallet("/non/existing/wallet", null);
         });
 
-        ErrorMessage error = e.getErrorMessage();
+        ElectrumRpcException error = e;
         assertThat(error.getMessage(), is("internal error while executing RPC"));
         assertThat(error.getCode(), is(2));
     }
@@ -486,7 +482,7 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testOnchainHistoryWithParamsError() {
-        JsonRpcException e = Assertions.assertThrows(JsonRpcException.class, () -> {
+        ElectrumRpcException e = Assertions.assertThrows(ElectrumRpcException.class, () -> {
             sut.getOnchainHistory(OnchainHistoryParams.builder()
                     .year(LocalDate.now().getYear())
                     .fromHeight(0)
@@ -495,7 +491,7 @@ class ElectrumDaemonClientContainerTest {
                     .build());
         });
 
-        ErrorMessage error = e.getErrorMessage();
+        ElectrumRpcException error = e;
         assertThat(error.getMessage(), is("timestamp and block height based filtering cannot be used together"));
         assertThat(error.getCode(), is(1));
     }
@@ -517,7 +513,7 @@ class ElectrumDaemonClientContainerTest {
         boolean walletSynchronized0 = sut.isWalletSynchronized(defaultWalletParams.getWalletPath());
         assertThat(walletSynchronized0, either(is(true)).or(is(false)));
 
-        sut.waitForWalletSynchronization(defaultWalletParams.getWalletPath()).get(30, TimeUnit.SECONDS);
+        assertThat(sut.awaitWalletSynchronization(defaultWalletParams.getWalletPath(), Duration.ofSeconds(30)), is(true));
 
         boolean walletSynchronized1 = sut.isWalletSynchronized(defaultWalletParams.getWalletPath());
         assertThat("wallet is synchronized", walletSynchronized1, is(true));
@@ -525,11 +521,11 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testWalletSynchronizedError() {
-        JsonRpcException e = Assertions.assertThrows(JsonRpcException.class, () -> {
+        ElectrumRpcException e = Assertions.assertThrows(ElectrumRpcException.class, () -> {
             sut.isWalletSynchronized("/non/existing/wallet");
         });
 
-        ErrorMessage error = e.getErrorMessage();
+        ElectrumRpcException error = e;
         assertThat(error.getMessage(), is("wallet not loaded"));
         assertThat(error.getCode(), is(1));
     }
@@ -622,11 +618,11 @@ class ElectrumDaemonClientContainerTest {
 
     @Test
     void testGetBalanceError() {
-        JsonRpcException e = Assertions.assertThrows(JsonRpcException.class, () -> {
+        ElectrumRpcException e = Assertions.assertThrows(ElectrumRpcException.class, () -> {
             sut.getBalance("/non/existing/wallet");
         });
 
-        ErrorMessage error = e.getErrorMessage();
+        ElectrumRpcException error = e;
         assertThat(error.getMessage(), is("wallet not loaded"));
         assertThat(error.getCode(), is(1));
     }
@@ -636,11 +632,11 @@ class ElectrumDaemonClientContainerTest {
         Boolean closed = sut.closeWallet(null);
         assertThat(closed, is(true));
 
-        JsonRpcException e = Assertions.assertThrows(JsonRpcException.class, () -> {
+        ElectrumRpcException e = Assertions.assertThrows(ElectrumRpcException.class, () -> {
             Balance ignoredOnPurpose = sut.getBalance(null);
         });
 
-        ErrorMessage error = e.getErrorMessage();
+        ElectrumRpcException error = e;
         assertThat(error.getMessage(), is("wallet not loaded"));
         assertThat(error.getCode(), is(1));
     }
@@ -808,7 +804,7 @@ class ElectrumDaemonClientContainerTest {
     void testPaytoErrorNotEnoughFunds() {
         String address = sut.createNewAddress(defaultWalletParams.getWalletPath());
 
-        JsonRpcException exception = Assertions.assertThrows(JsonRpcException.class, () -> {
+        ElectrumRpcException exception = Assertions.assertThrows(ElectrumRpcException.class, () -> {
             RawTx ignoredOnPurpose = sut.createTransaction(PaytoParams.builder()
                     .destination(address)
                     .changeAddress(address)
@@ -820,13 +816,9 @@ class ElectrumDaemonClientContainerTest {
                     .addTransaction(true)
                     .build());
         });
-        ErrorMessage error = exception.getErrorMessage();
+        ElectrumRpcException error = exception;
         assertThat(error.getCode(), is(2));
         assertThat(error.getMessage(), is(equalToIgnoringCase("internal error while executing RPC")));
-        assertThat(error.getData(), is(notNullValue()));
-
-        JsonNode errorData = error.getData();
-        assertThat(errorData.get("exception"), is(notNullValue()));
-        assertThat(errorData.get("exception").asText(""), startsWith("NotEnoughFunds"));
+        assertThat(error.getDaemonException().orElseThrow(), startsWith("NotEnoughFunds"));
     }
 }

@@ -31,7 +31,6 @@ import org.tbk.spring.testcontainer.test.MoreTestcontainerTestUtil;
 import reactor.core.publisher.Flux;
 
 import java.time.Duration;
-import java.util.concurrent.TimeUnit;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
@@ -99,7 +98,7 @@ class ElectrumGatewayExampleApplicationTest {
 
         assertThat("primary electrumd container ran for the minimum amount of time to be considered healthy", ranForMinimumDuration, is(true));
 
-        primaryElectrumClient.waitForServerConnection().get(30, TimeUnit.SECONDS);
+        assertThat(primaryElectrumClient.awaitServerConnection(Duration.ofSeconds(30)), is(true));
 
         GetInfoResponse daemonStatusResponse = primaryElectrumClient.getInfo();
         assertThat(daemonStatusResponse.isConnected(), is(true));
@@ -115,7 +114,7 @@ class ElectrumGatewayExampleApplicationTest {
 
         assertThat("secondary electrumd container ran for the minimum amount of time to be considered healthy", ranForMinimumDuration, is(true));
 
-        secondaryElectrumClient.waitForServerConnection().get(30, TimeUnit.SECONDS);
+        assertThat(secondaryElectrumClient.awaitServerConnection(Duration.ofSeconds(30)), is(true));
 
         GetInfoResponse daemonStatusResponse = secondaryElectrumClient.getInfo();
         assertThat(daemonStatusResponse.isConnected(), is(true));

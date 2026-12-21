@@ -6,13 +6,15 @@ import org.tbk.electrum.rpc.command.*;
 
 import javax.annotation.Nullable;
 import java.net.URI;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.Future;
 
 /**
  * A client for the electrum daemon.
+ *
+ * <p>Implementations are thread-safe. Errors are reported as {@link ElectrumException}.
  *
  * <p>A {@code walletPath} of {@code null} refers to the wallet loaded last that is still open
  * (or {@code default_wallet} if there is none). Pass the path explicitly if multiple wallets are open.
@@ -27,7 +29,12 @@ public interface ElectrumClient extends AutoCloseable {
         return this.getInfo().isConnected();
     }
 
-    Future<?> waitForServerConnection();
+    /**
+     * Wait until the daemon is connected to an electrum server.
+     *
+     * @return {@code false} if the timeout elapsed before
+     */
+    boolean awaitServerConnection(Duration timeout);
 
     Version daemonVersion();
 
@@ -86,7 +93,12 @@ public interface ElectrumClient extends AutoCloseable {
 
     boolean isWalletSynchronized(@Nullable String walletPath);
 
-    Future<?> waitForWalletSynchronization(@Nullable String walletPath);
+    /**
+     * Wait until the wallet is synchronized.
+     *
+     * @return {@code false} if the timeout elapsed before
+     */
+    boolean awaitWalletSynchronization(@Nullable String walletPath, Duration timeout);
 
     // ----------- addresses
 
@@ -178,4 +190,7 @@ public interface ElectrumClient extends AutoCloseable {
     String signMessage(String address, String message, @Nullable String walletPath, @Nullable String password);
 
     boolean verifyMessage(String address, String signature, String message);
+
+    @Override
+    void close();
 }

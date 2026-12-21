@@ -1,10 +1,7 @@
 package org.tbk.bitcoin.regtest.electrum.faucet;
 
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.github.arteam.simplejsonrpc.client.exception.JsonRpcException;
-import com.github.arteam.simplejsonrpc.core.domain.ErrorMessage;
 import org.junit.jupiter.api.Test;
+import org.tbk.electrum.ElectrumRpcException;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
@@ -17,12 +14,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class SimpleElectrumRegtestFaucetRetryTest {
 
-    private static JsonRpcException electrumError(int code, String message, String exception) {
-        ObjectNode data = JsonNodeFactory.instance.objectNode().put("exception", exception);
-        return new JsonRpcException(new ErrorMessage(code, message, data));
+    private static ElectrumRpcException electrumError(int code, String message, String exception) {
+        return new ElectrumRpcException(code, message, exception);
     }
 
-    private static JsonRpcException retryableError() {
+    private static ElectrumRpcException retryableError() {
         return electrumError(2, "internal error while executing RPC", "NotEnoughFunds()");
     }
 
@@ -37,7 +33,7 @@ class SimpleElectrumRegtestFaucetRetryTest {
         assertThat(SimpleElectrumRegtestFaucet.isRetryable(electrumError(1, "internal error while executing RPC", "NotEnoughFunds()")), is(false));
         assertThat(SimpleElectrumRegtestFaucet.isRetryable(electrumError(2, "other", "NotEnoughFunds()")), is(false));
         assertThat(SimpleElectrumRegtestFaucet.isRetryable(electrumError(2, "internal error while executing RPC", "Other()")), is(false));
-        assertThat(SimpleElectrumRegtestFaucet.isRetryable(new JsonRpcException(new ErrorMessage(2, "internal error while executing RPC", null))), is(false));
+        assertThat(SimpleElectrumRegtestFaucet.isRetryable(new ElectrumRpcException(2, "internal error while executing RPC", null)), is(false));
     }
 
     @Test
@@ -59,7 +55,7 @@ class SimpleElectrumRegtestFaucetRetryTest {
 
     @Test
     void itShouldRetryRetryableErrorsAndPropagateOriginalErrorWhenExhausted() {
-        JsonRpcException error = retryableError();
+        ElectrumRpcException error = retryableError();
         AtomicInteger subscriptions = new AtomicInteger();
 
         Mono<Object> mono = Mono.defer(() -> {
@@ -68,7 +64,7 @@ class SimpleElectrumRegtestFaucetRetryTest {
                 })
                 .retryWhen(SimpleElectrumRegtestFaucet.requestBitcoinRetryHandler(Duration.ofMillis(1)));
 
-        JsonRpcException e = assertThrows(JsonRpcException.class, () -> mono.block(Duration.ofSeconds(5)));
+        ElectrumRpcException e = assertThrows(ElectrumRpcException.class, () -> mono.block(Duration.ofSeconds(5)));
         assertThat(e, is(sameInstance(error)));
         assertThat(subscriptions.get(), is(4));
     }

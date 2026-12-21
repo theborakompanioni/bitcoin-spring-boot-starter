@@ -25,7 +25,6 @@ import reactor.core.publisher.Flux;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
@@ -74,7 +73,7 @@ class SimpleBitcoinjElectrumClientContainerTest {
 
     @Test
     void testGetInfo() throws Exception {
-        sut.delegate().waitForServerConnection().get(10, TimeUnit.SECONDS);
+        assertThat(sut.delegate().awaitServerConnection(Duration.ofSeconds(10)), is(true));
         GetInfoResponse infoResponse = sut.delegate().getInfo();
 
         assertThat(infoResponse.getNetwork(), is("regtest"));

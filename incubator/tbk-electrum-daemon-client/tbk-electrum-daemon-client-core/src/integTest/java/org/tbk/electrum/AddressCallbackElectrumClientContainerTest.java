@@ -32,7 +32,6 @@ import javax.annotation.Nullable;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -119,7 +118,7 @@ class AddressCallbackElectrumClientContainerTest {
 
     @BeforeEach
     void waitForWalletSynchronization() throws Exception {
-        sut.waitForWalletSynchronization(defaultWalletParams.getWalletPath()).get(30, TimeUnit.SECONDS);
+        assertThat(sut.awaitWalletSynchronization(defaultWalletParams.getWalletPath(), Duration.ofSeconds(30)), is(true));
     }
 
     @Test

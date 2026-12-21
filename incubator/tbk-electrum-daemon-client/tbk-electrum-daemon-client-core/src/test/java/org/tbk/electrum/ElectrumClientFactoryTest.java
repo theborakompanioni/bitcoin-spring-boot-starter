@@ -16,9 +16,13 @@ class ElectrumClientFactoryTest {
     private static final URI NON_ROUTABLE_URI = URI.create("http://10.255.255.1:7000");
 
     @Test
-    void itShouldConfigureConnectTimeout() {
-        assertThat(new ElectrumClientFactory().requestConfig().getConnectTimeout(), is(30_000));
-        assertThat(new ElectrumClientFactory(Duration.ofMillis(1500)).requestConfig().getConnectTimeout(), is(1500));
+    void itShouldConfigureTimeouts() {
+        assertThat(new ElectrumClientFactory().connectTimeout(), is(Duration.ofSeconds(30)));
+        assertThat(new ElectrumClientFactory().requestTimeout(), is(Duration.ofSeconds(60)));
+
+        ElectrumClientFactory sut = new ElectrumClientFactory(Duration.ofMillis(1500), Duration.ofMillis(2500));
+        assertThat(sut.connectTimeout(), is(Duration.ofMillis(1500)));
+        assertThat(sut.requestTimeout(), is(Duration.ofMillis(2500)));
     }
 
     /**
@@ -28,27 +32,24 @@ class ElectrumClientFactoryTest {
      */
     @Test
     void itShouldFailFastIfDaemonIsUnreachable() {
-        ElectrumClientFactory sut = new ElectrumClientFactory(Duration.ofMillis(500));
+        ElectrumClientFactory sut = new ElectrumClientFactory(Duration.ofMillis(500), Duration.ofSeconds(60));
 
         assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
             try (ElectrumClient client = sut.create(NON_ROUTABLE_URI, "user", "password")) {
-                assertThrows(Exception.class, client::getInfo);
+                assertThrows(ElectrumTransportException.class, client::getInfo);
             }
         });
     }
 
     @Test
-    void itShouldRejectConnectTimeoutBelowOneMillisecond() {
-        assertThrows(IllegalArgumentException.class, () -> new ElectrumClientFactory(Duration.ZERO));
-        assertThrows(IllegalArgumentException.class, () -> new ElectrumClientFactory(Duration.ofNanos(999_999)));
-        assertThrows(IllegalArgumentException.class, () -> new ElectrumClientFactory(Duration.ofSeconds(-1)));
-    }
+    void itShouldRejectNonPositiveTimeouts() {
+        Duration valid = Duration.ofSeconds(1);
 
-    @Test
-    void itShouldRejectConnectTimeoutExceedingIntegerMillis() {
-        assertThrows(IllegalArgumentException.class, () -> new ElectrumClientFactory(Duration.ofMillis(Integer.MAX_VALUE + 1L)));
-
-        ElectrumClientFactory sut = new ElectrumClientFactory(Duration.ofMillis(Integer.MAX_VALUE));
-        assertThat(sut.requestConfig().getConnectTimeout(), is(Integer.MAX_VALUE));
+        assertThrows(IllegalArgumentException.class, () -> new ElectrumClientFactory(Duration.ZERO, valid));
+        assertThrows(IllegalArgumentException.class, () -> new ElectrumClientFactory(Duration.ofSeconds(-1), valid));
+        assertThrows(IllegalArgumentException.class, () -> new ElectrumClientFactory(valid, Duration.ZERO));
+        assertThrows(IllegalArgumentException.class, () -> new ElectrumClientFactory(valid, Duration.ofSeconds(-1)));
+        assertThrows(NullPointerException.class, () -> new ElectrumClientFactory(null, valid));
+        assertThrows(NullPointerException.class, () -> new ElectrumClientFactory(valid, null));
     }
 }

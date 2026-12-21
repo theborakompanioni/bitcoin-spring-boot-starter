@@ -12,7 +12,7 @@ import org.tbk.electrum.model.Balance;
 import org.tbk.spring.testcontainer.electrumd.ElectrumDaemonContainer;
 import org.tbk.spring.testcontainer.test.MoreTestcontainerTestUtil;
 
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
@@ -42,7 +42,7 @@ class ElectrumDaemonExampleApplicationTest {
 
     @Test
     void clientIsConnected() throws Exception {
-        electrumClient.waitForServerConnection().get(10, TimeUnit.SECONDS);
+        assertThat(electrumClient.awaitServerConnection(Duration.ofSeconds(10)), is(true));
 
         assertThat(electrumClient.isConnected(), is(true));
 

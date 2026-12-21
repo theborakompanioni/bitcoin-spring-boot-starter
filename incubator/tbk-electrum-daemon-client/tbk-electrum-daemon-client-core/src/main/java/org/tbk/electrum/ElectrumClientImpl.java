@@ -1,127 +1,90 @@
 package org.tbk.electrum;
 
-import com.google.common.util.concurrent.ThreadFactoryBuilder;
-import lombok.extern.slf4j.Slf4j;
 import org.tbk.electrum.common.ListAddressParams;
 import org.tbk.electrum.model.*;
-import org.tbk.electrum.rpc.ElectrumDaemonRpcService;
 import org.tbk.electrum.rpc.command.*;
+import tools.jackson.core.type.TypeReference;
 
 import javax.annotation.Nullable;
 import java.net.URI;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.function.BooleanSupplier;
 
-import static com.google.common.base.Preconditions.checkArgument;
-import static com.google.common.util.concurrent.MoreExecutors.shutdownAndAwaitTermination;
 import static java.util.Objects.requireNonNull;
 
-@Slf4j
-public class ElectrumClientImpl implements ElectrumClient {
-    private final String serviceId = Integer.toHexString(System.identityHashCode(this));
+class ElectrumClientImpl implements ElectrumClient {
+    private static final Duration POLL_INTERVAL = Duration.ofMillis(100);
 
-    private final ExecutorService taskExecutor = Executors.newSingleThreadExecutor(new ThreadFactoryBuilder()
-            .setNameFormat("electrum-task-" + serviceId + "-%d")
-            .setDaemon(true)
-            .build());
+    private final JsonRpcClient rpc;
 
-    private final ElectrumDaemonRpcService delegate;
-
-    @Nullable
-    private final AutoCloseable transportResource;
-
-    public ElectrumClientImpl(ElectrumDaemonRpcService delegate) {
-        this(delegate, null);
-    }
-
-    /**
-     * Create a client.
-     *
-     * @param delegate          the rpc service
-     * @param transportResource a resource used by the rpc service (e.g. an http client) that will be closed with this client
-     */
-    public ElectrumClientImpl(ElectrumDaemonRpcService delegate, @Nullable AutoCloseable transportResource) {
-        this.delegate = requireNonNull(delegate);
-        this.transportResource = transportResource;
+    ElectrumClientImpl(JsonRpcClient rpc) {
+        this.rpc = requireNonNull(rpc);
     }
 
     // ----------- daemon
 
     @Override
     public GetInfoResponse getInfo() {
-        return delegate.getinfo();
+        return callNonNull("getinfo", params(), GetInfoResponse.class);
     }
 
     @Override
-    public Future<?> waitForServerConnection() {
-        return taskExecutor.submit(() -> {
-            while (!this.isConnected()) {
-                if (Thread.currentThread().isInterrupted()) {
-                    return false;
-                }
-                try {
-                    Thread.sleep(100L);
-                } catch (InterruptedException e) {
-                    return false;
-                }
-            }
-            return true;
-        });
+    public boolean awaitServerConnection(Duration timeout) {
+        return poll(this::isConnected, timeout);
     }
 
     @Override
     public Version daemonVersion() {
-        return Version.from(delegate.version());
+        return Version.from(callNonNull("version", params(), String.class));
     }
 
     @Override
     public Map<String, String> daemonVersionInfo() {
-        return delegate.versioninfo();
+        return callNonNull("version_info", params(), new TypeReference<>() {
+        });
     }
 
     @Override
     public Feerate getFeerate() {
-        return Feerate.from(delegate.getfeerate());
+        return Feerate.from(callNonNull("getfeerate", params(), GetFeerateResponse.class));
     }
 
     // ----------- config
 
     @Override
     public List<String> listConfigKeys() {
-        return delegate.listconfig();
+        return callNonNull("listconfig", params(), new TypeReference<>() {
+        });
     }
 
     @Override
     public Optional<Object> getConfig(String key) {
-        return Optional.ofNullable(delegate.getconfig(key));
+        return Optional.ofNullable(rpc.call("getconfig", params("key", key), Object.class));
     }
 
     @Override
     public void setConfig(String key, String value) {
-        delegate.setconfig(key, value);
+        rpc.call("setconfig", params("key", key, "value", value));
     }
 
     @Override
     public void unsetConfig(String key) {
-        delegate.unsetconfig(key);
+        rpc.call("unsetconfig", params("key", key));
     }
 
     // ----------- wallets
 
     @Override
     public Seed createMnemonicSeed(MakeSeedParams params) {
-        String result = delegate.makeseed(
-                params.getSeedType(),
-                params.getLanguage(),
-                params.getNbits()
-        );
-
-        return Seed.fromPhrase(result);
+        return Seed.fromPhrase(callNonNull("make_seed", params(
+                "seed_type", params.getSeedType(),
+                "language", params.getLanguage(),
+                "nbits", params.getNbits()
+        ), String.class));
     }
 
     @Override
@@ -130,49 +93,50 @@ public class ElectrumClientImpl implements ElectrumClient {
             throw new IllegalArgumentException("'password' must not be empty if encryption is enabled");
         }
 
-        return Wallet.from(delegate.create(
-                params.getPassphrase(),
-                params.getEncryptFile(),
-                params.getSeedType(),
-                params.getPassword(),
-                params.getWalletPath()
-        ));
+        return Wallet.from(callNonNull("create", params(
+                "passphrase", params.getPassphrase(),
+                "encrypt_file", params.getEncryptFile(),
+                "seed_type", params.getSeedType(),
+                "password", params.getPassword(),
+                "wallet_path", params.getWalletPath()
+        ), CreateResponse.class));
     }
 
     @Override
     public RestoreResponse restoreWallet(RestoreParams params) {
-        return delegate.restore(
-                params.getText(),
-                params.getPassphrase(),
-                params.getEncryptFile(),
-                params.getPassword(),
-                params.getWalletPath()
-        );
+        return callNonNull("restore", params(
+                "text", params.getText(),
+                "passphrase", params.getPassphrase(),
+                "encrypt_file", params.getEncryptFile(),
+                "password", params.getPassword(),
+                "wallet_path", params.getWalletPath()
+        ), RestoreResponse.class);
     }
 
     @Override
     public List<ListWalletEntry> listOpenWallets() {
-        return delegate.listwallets();
+        return callNonNull("list_wallets", params(), new TypeReference<>() {
+        });
     }
 
     @Override
     public void loadWallet(@Nullable String walletPath, @Nullable String password) {
-        delegate.loadwallet(walletPath, password);
+        rpc.call("load_wallet", params("wallet_path", walletPath, "password", password));
     }
 
     @Override
     public void unlockWallet(@Nullable String walletPath, @Nullable String password) {
-        delegate.unlock(walletPath, password);
+        rpc.call("unlock", params("wallet_path", walletPath, "password", password));
     }
 
     @Override
     public boolean closeWallet(@Nullable String walletPath) {
-        return delegate.closewallet(walletPath);
+        return callNonNull("close_wallet", params("wallet_path", walletPath), Boolean.class);
     }
 
     @Override
     public Seed getMnemonicSeed(@Nullable String walletPath, @Nullable String password) {
-        String result = delegate.getseed(password, walletPath);
+        String result = rpc.call("getseed", params("password", password, "wallet_path", walletPath), String.class);
 
         boolean seedIsAbsent = result == null || result.isEmpty();
         if (seedIsAbsent) {
@@ -185,40 +149,26 @@ public class ElectrumClientImpl implements ElectrumClient {
 
     @Override
     public boolean isWalletSynchronized(@Nullable String walletPath) {
-        return delegate.issynchronized(walletPath);
+        return callNonNull("is_synchronized", params("wallet_path", walletPath), Boolean.class);
     }
 
     @Override
-    public Future<?> waitForWalletSynchronization(@Nullable String walletPath) {
-        return taskExecutor.submit(() -> delegate.waitforsync(walletPath));
+    public boolean awaitWalletSynchronization(@Nullable String walletPath, Duration timeout) {
+        return poll(() -> isWalletSynchronized(walletPath), timeout);
     }
 
     // ----------- addresses
 
     @Override
     public List<String> listAddresses(ListAddressParams params) {
-        return delegate.listaddresses(
-                params.getReceiving(),
-                params.getChange(),
-                params.getFrozen(),
-                params.getUnused(),
-                params.getFunded(),
-                params.getWalletPath()
-        );
+        return callNonNull("listaddresses", listAddressParams(params, false), new TypeReference<>() {
+        });
     }
 
     @Override
     public List<AddressWithBalance> listAddressesWithBalance(ListAddressParams params) {
-        List<List<String>> result = delegate.listaddresseswithbalance(
-                params.getReceiving(),
-                params.getChange(),
-                params.getFrozen(),
-                params.getUnused(),
-                params.getFunded(),
-                true,
-                true,
-                params.getWalletPath()
-        );
+        List<List<String>> result = callNonNull("listaddresses", listAddressParams(params, true), new TypeReference<>() {
+        });
 
         return result.stream()
                 .filter(it -> it.size() >= 2)
@@ -226,152 +176,173 @@ public class ElectrumClientImpl implements ElectrumClient {
                 .toList();
     }
 
+    private static Map<String, Object> listAddressParams(ListAddressParams params, boolean withBalanceAndLabels) {
+        Map<String, Object> result = params(
+                "receiving", params.getReceiving(),
+                "change", params.getChange(),
+                "frozen", params.getFrozen(),
+                "unused", params.getUnused(),
+                "funded", params.getFunded(),
+                "wallet_path", params.getWalletPath()
+        );
+        if (withBalanceAndLabels) {
+            result.put("balance", true);
+            result.put("labels", true);
+        }
+        return result;
+    }
+
     @Override
     public Optional<String> getUnusedAddress(@Nullable String walletPath) {
-        return Optional.ofNullable(delegate.getunusedaddress(walletPath));
+        return Optional.ofNullable(rpc.call("getunusedaddress", params("wallet_path", walletPath), String.class));
     }
 
     @Override
     public String createNewAddress(@Nullable String walletPath) {
-        return delegate.createnewaddress(walletPath);
+        return callNonNull("createnewaddress", params("wallet_path", walletPath), String.class);
     }
 
     @Override
     public boolean isOwnerOfAddress(String address, @Nullable String walletPath) {
-        return delegate.ismine(address, walletPath);
+        return callNonNull("ismine", params("address", address, "wallet_path", walletPath), Boolean.class);
     }
 
     @Override
     public boolean isValidAddress(String address) {
-        return delegate.validateaddress(address);
+        return callNonNull("validateaddress", params("address", address), Boolean.class);
     }
 
     @Override
     public List<String> getPublicKeys(String address, @Nullable String walletPath) {
-        return delegate.getpubkeys(address, walletPath);
+        return callNonNull("getpubkeys", params("address", address, "wallet_path", walletPath), new TypeReference<>() {
+        });
     }
 
     @Override
     public void setLabel(String key, String label, @Nullable String walletPath) {
-        delegate.setlabel(key, label, walletPath);
+        rpc.call("setlabel", params("key", key, "label", label, "wallet_path", walletPath));
     }
 
     @Override
     public boolean changeGapLimit(int gapLimit, @Nullable String walletPath) {
-        return delegate.changegaplimit(gapLimit, true, walletPath);
+        return callNonNull("changegaplimit", params(
+                "new_limit", gapLimit,
+                "iknowwhatimdoing", true,
+                "wallet_path", walletPath
+        ), Boolean.class);
     }
 
     @Override
     public int getMinAcceptableGap(@Nullable String walletPath) {
-        return delegate.getminacceptablegap(walletPath);
+        return callNonNull("getminacceptablegap", params("wallet_path", walletPath), Integer.class);
     }
 
     @Override
     public boolean addAddressChangedNotificationCallback(String address, URI url) {
-        return delegate.notify(address, url.toString());
+        return callNonNull("notify", params("address", address, "URL", url.toString()), Boolean.class);
     }
 
     @Override
     public boolean removeAddressChangedNotificationCallback(String address) {
         String emptyUrlToRemoveAddressCallback = "";
-        return delegate.notify(address, emptyUrlToRemoveAddressCallback);
+        return callNonNull("notify", params("address", address, "URL", emptyUrlToRemoveAddressCallback), Boolean.class);
     }
 
     // ----------- balances and history
 
     @Override
     public Balance getBalance(@Nullable String walletPath) {
-        return Balance.from(delegate.getbalance(walletPath));
+        return Balance.from(callNonNull("getbalance", params("wallet_path", walletPath), BalanceResponse.class));
     }
 
     @Override
     public Balance getAddressBalance(String address) {
-        return Balance.from(delegate.getaddressbalance(address));
+        return Balance.from(callNonNull("getaddressbalance", params("address", address), AddressBalanceResponse.class));
     }
 
     @Override
     public Utxos getUtxos(@Nullable String walletPath) {
-        return Utxos.fromUnspent(delegate.listunspent(walletPath));
+        return Utxos.fromUnspent(callNonNull("listunspent", params("wallet_path", walletPath), new TypeReference<>() {
+        }));
     }
 
     @Override
     public Utxos getUtxosByAddress(String address) {
-        return Utxos.fromAddressUnspent(address, delegate.getaddressunspent(address));
+        return Utxos.fromAddressUnspent(address, callNonNull("getaddressunspent", params("address", address), new TypeReference<>() {
+        }));
     }
 
     @Override
     public List<TxHashAndBlockHeight> getAddressHistory(String address) {
-        return delegate.getaddresshistory(address).stream()
+        List<AddressHistoryResponse.Entry> result = callNonNull("getaddresshistory", params("address", address), new TypeReference<>() {
+        });
+        return result.stream()
                 .map(TxHashAndBlockHeight::from)
                 .toList();
     }
 
     @Override
     public OnchainHistory getOnchainHistory(OnchainHistoryParams params) {
-        List<OnchainHistoryResponse.HistoricTransaction> result = delegate.onchainhistory(
-                true,
-                params.getYear(),
-                false,
-                params.getFromHeight(),
-                params.getToHeight(),
-                params.getWalletPath()
-        );
-
-        return OnchainHistory.from(result);
+        return OnchainHistory.from(callNonNull("onchain_history", params(
+                "show_addresses", true,
+                "year", params.getYear(),
+                "show_fiat", false,
+                "from_height", params.getFromHeight(),
+                "to_height", params.getToHeight(),
+                "wallet_path", params.getWalletPath()
+        ), new TypeReference<>() {
+        }));
     }
 
     @Override
     public OnchainSummary getOnchainCapitalGains(OnchainCapitalGainsParams params) {
-        return OnchainSummary.from(delegate.onchaincapitalgains(params.getYear(), params.getWalletPath()));
+        return OnchainSummary.from(callNonNull("onchain_capital_gains", params(
+                "year", params.getYear(),
+                "wallet_path", params.getWalletPath()
+        ), OnchainCapitalGainsResponse.class));
     }
 
     @Override
     public AddRequestResponse addRequest(AddRequestParams params) {
-        return delegate.addrequest(
-                params.getAmount().toBtc().toPlainString(),
-                params.getMemo(),
-                Optional.ofNullable(params.getExpiry()).map(Duration::toSeconds).orElse(null),
-                params.getForce(),
-                params.getWalletPath()
-        );
+        return callNonNull("add_request", params(
+                "amount", params.getAmount().toBtc().toPlainString(),
+                "memo", params.getMemo(),
+                "expiry", Optional.ofNullable(params.getExpiry()).map(Duration::toSeconds).orElse(null),
+                "force", params.getForce(),
+                "wallet_path", params.getWalletPath()
+        ), AddRequestResponse.class);
     }
 
     // ----------- transactions
 
     @Override
     public RawTx getRawTransaction(String txid, @Nullable String walletPath) {
-        return RawTx.fromHexOrBase64(delegate.gettransaction(txid, walletPath));
+        return RawTx.fromHexOrBase64(callNonNull("gettransaction", params("txid", txid, "wallet_path", walletPath), String.class));
     }
 
     @Override
     public Tx getDeserializedTransaction(RawTx rawTx) {
-        return Tx.from(delegate.deserialize(rawTx.getHex()));
+        return Tx.from(callNonNull("deserialize", params("tx", rawTx.getHex()), DeserializeResponse.class));
     }
 
     @Override
     public RawTx createTransaction(PaytoParams params) {
-        String payto = delegate.payto(
-                params.getDestination(),
-                params.getAmount(),
-                params.getFee(),
-                params.getFeeRate(),
-                params.getFromAddress(),
-                params.getFromCoins(),
-                params.getChangeAddress(),
-                params.getNoCheck(),
-                params.getUnsigned(),
-                params.getReplaceByFee(),
-                params.getLocktime(),
-                params.getAddTransaction(),
-                params.getPassword(),
-                params.getWalletPath()
-        );
-
-        try {
-            return RawTx.fromHexOrBase64(payto);
-        } catch (Exception e) {
-            throw new IllegalStateException("Could not deserialize request", e);
-        }
+        return RawTx.fromHexOrBase64(callNonNull("payto", params(
+                "destination", params.getDestination(),
+                "amount", params.getAmount(),
+                "fee", params.getFee(),
+                "feerate", params.getFeeRate(),
+                "from_addr", params.getFromAddress(),
+                "from_coins", params.getFromCoins(),
+                "change_addr", params.getChangeAddress(),
+                "nocheck", params.getNoCheck(),
+                "unsigned", params.getUnsigned(),
+                "rbf", params.getReplaceByFee(),
+                "locktime", params.getLocktime(),
+                "addtransaction", params.getAddTransaction(),
+                "password", params.getPassword(),
+                "wallet_path", params.getWalletPath()
+        ), String.class));
     }
 
     @Override
@@ -381,7 +352,7 @@ public class ElectrumClientImpl implements ElectrumClient {
                                            TxoValue fee,
                                            @Nullable String walletPath,
                                            @Nullable String password) {
-        checkArgument(fee != null, "`fee` must not be null");
+        requireNonNull(fee, "`fee` must not be null");
 
         return this.createTransaction(PaytoParams.builder()
                 .destination(destinationAddress)
@@ -396,7 +367,11 @@ public class ElectrumClientImpl implements ElectrumClient {
 
     @Override
     public RawTx signTransaction(RawTx tx, @Nullable String walletPath, @Nullable String password) {
-        RawTx result = RawTx.fromHexOrBase64(delegate.signtransaction(tx.getHex(), password, walletPath));
+        RawTx result = RawTx.fromHexOrBase64(callNonNull("signtransaction", params(
+                "tx", tx.getHex(),
+                "password", password,
+                "wallet_path", walletPath
+        ), String.class));
         boolean rawTxHasNotChanged = tx.getHex().equals(result.getHex());
         if (rawTxHasNotChanged) {
             throw new IllegalStateException("Transaction has not been signed by electrum - "
@@ -408,44 +383,91 @@ public class ElectrumClientImpl implements ElectrumClient {
 
     @Override
     public String broadcast(RawTx rawTx) {
-        return this.delegate.broadcast(rawTx.getHex());
+        return callNonNull("broadcast", params("tx", rawTx.getHex()), String.class);
     }
 
     // ----------- messages
 
     @Override
     public String encryptMessage(String publicKeyHex, String plaintext) {
-        return delegate.encrypt(publicKeyHex, plaintext);
+        return callNonNull("encrypt", params("pubkey", publicKeyHex, "message", plaintext), String.class);
     }
 
     @Override
     public String decryptMessage(String publicKeyHex, String encryptedMessage, @Nullable String walletPath, @Nullable String password) {
-        return delegate.decrypt(publicKeyHex, encryptedMessage, password, walletPath);
+        return callNonNull("decrypt", params(
+                "pubkey", publicKeyHex,
+                "encrypted", encryptedMessage,
+                "password", password,
+                "wallet_path", walletPath
+        ), String.class);
     }
 
     @Override
     public String signMessage(String address, String message, @Nullable String walletPath, @Nullable String password) {
-        return delegate.signmessage(address, message, password, walletPath);
+        return callNonNull("signmessage", params(
+                "address", address,
+                "message", message,
+                "password", password,
+                "wallet_path", walletPath
+        ), String.class);
     }
 
     @Override
     public boolean verifyMessage(String address, String signature, String message) {
-        return delegate.verifymessage(address, signature, message);
+        return callNonNull("verifymessage", params(
+                "address", address,
+                "signature", signature,
+                "message", message
+        ), Boolean.class);
     }
 
     @Override
     public void close() {
-        boolean executorShutdownSuccessful = shutdownAndAwaitTermination(taskExecutor, Duration.ofSeconds(10));
-        if (!executorShutdownSuccessful) {
-            log.warn("unclean shutdown of executor service");
-        }
+        rpc.close();
+    }
 
-        if (transportResource != null) {
-            try {
-                transportResource.close();
-            } catch (Exception e) {
-                log.warn("Error while closing transport resource", e);
+    private <T> T callNonNull(String method, Map<String, ?> params, Class<T> resultType) {
+        return requireResult(method, rpc.call(method, params, resultType));
+    }
+
+    private <T> T callNonNull(String method, Map<String, ?> params, TypeReference<T> resultType) {
+        return requireResult(method, rpc.call(method, params, resultType));
+    }
+
+    private static <T> T requireResult(String method, @Nullable T result) {
+        if (result == null) {
+            throw new ElectrumException("Missing result for '%s'".formatted(method));
+        }
+        return result;
+    }
+
+    /**
+     * Named params without {@code null} values, so that the daemon applies its defaults.
+     */
+    private static Map<String, Object> params(Object... keyValues) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        for (int i = 0; i < keyValues.length; i += 2) {
+            if (keyValues[i + 1] != null) {
+                params.put((String) keyValues[i], keyValues[i + 1]);
             }
         }
+        return params;
+    }
+
+    private static boolean poll(BooleanSupplier condition, Duration timeout) {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        while (!condition.getAsBoolean()) {
+            if (System.nanoTime() - deadline >= 0) {
+                return false;
+            }
+            try {
+                Thread.sleep(POLL_INTERVAL);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new ElectrumException("Interrupted while waiting", e);
+            }
+        }
+        return true;
     }
 }
