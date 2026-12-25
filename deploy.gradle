@@ -50,7 +50,6 @@ jreleaser {
                     // upload and validate only: the deployment must be published manually in the Central Portal
                     stage = 'UPLOAD'
                     sign = false // done with gradle's signing plugin
-                    checksums = false // done by gradle, see gradle.properties
                     stagingRepository(stagingDeployDir.path)
                 }
             }
@@ -62,7 +61,6 @@ jreleaser {
                     snapshotSupported = true
                     applyMavenCentralRules = true
                     sign = false // snapshots are not required to be signed
-                    checksums = false // done by gradle, see gradle.properties
                     closeRepository = true
                     releaseRepository = true
                     stagingRepository(stagingDeployDir.path)
