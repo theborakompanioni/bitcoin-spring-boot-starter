@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.tbk.spring.testcontainer.bitcoind.BitcoindContainer;
 import org.tbk.spring.testcontainer.core.CustomHostPortWaitStrategy;
 import org.tbk.spring.testcontainer.core.MoreTestcontainers;
+import org.testcontainers.containers.wait.strategy.WaitStrategy;
 import org.testcontainers.utility.DockerImageName;
 
 import java.util.List;
@@ -61,11 +62,15 @@ public class BitcoindContainerAutoConfiguration {
                 .build();
 
         // only wait for rpc ports - p2p ports might be disabled (networkactive=0); zeromq ports won't work (we can live with that for now)
-        CustomHostPortWaitStrategy waitStrategy = CustomHostPortWaitStrategy.builder()
+        CustomHostPortWaitStrategy portWaitStrategy = CustomHostPortWaitStrategy.builder()
                 .ports(ImmutableList.<Integer>builder()
                         .add(this.properties.getRpcport())
                         .build())
                 .build();
+
+        WaitStrategy waitStrategy = this.properties.getStartupTimeout()
+                .map(portWaitStrategy::withStartupTimeout)
+                .orElse(portWaitStrategy);
 
         DockerImageName dockerImageName = this.properties.getImage()
                 .orElseThrow(() -> new RuntimeException("Container image must not be empty"));
@@ -73,6 +78,7 @@ public class BitcoindContainerAutoConfiguration {
         String dockerContainerName = MoreTestcontainers.buildContainerName(dockerImageName, this);
 
         BitcoindContainer<?> bitcoindContainer = new BitcoindContainer<>(dockerImageName)
+                .withEnv(this.properties.getEnvironmentWithDefaults())
                 .withCreateContainerCmdModifier(MoreTestcontainers.cmdModifiers().withName(dockerContainerName))
                 .withExposedPorts(exposedPorts.toArray(new Integer[]{}))
                 .withCommand(commands.toArray(new String[]{}))

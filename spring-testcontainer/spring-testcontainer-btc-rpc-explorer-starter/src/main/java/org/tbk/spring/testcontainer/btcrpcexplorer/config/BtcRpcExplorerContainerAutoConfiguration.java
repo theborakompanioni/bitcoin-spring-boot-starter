@@ -59,9 +59,13 @@ public class BtcRpcExplorerContainerAutoConfiguration {
     @Bean("btcRpcExplorerContainerWaitStrategy")
     @ConditionalOnMissingBean(name = "btcRpcExplorerContainerWaitStrategy")
     WaitStrategy btcRpcExplorerContainerWaitStrategy() {
-        return CustomHostPortWaitStrategy.builder()
+        WaitStrategy portWaitStrategy = CustomHostPortWaitStrategy.builder()
                 .ports(hardcodedStandardPorts)
                 .build();
+
+        return this.properties.getStartupTimeout()
+                .map(portWaitStrategy::withStartupTimeout)
+                .orElse(portWaitStrategy);
     }
 
     @Bean

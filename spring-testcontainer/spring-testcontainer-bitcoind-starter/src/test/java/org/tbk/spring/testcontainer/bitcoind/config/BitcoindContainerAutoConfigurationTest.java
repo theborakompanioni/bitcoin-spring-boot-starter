@@ -5,8 +5,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.context.properties.bind.validation.BindValidationException;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.validation.FieldError;
 import org.tbk.spring.testcontainer.bitcoind.BitcoindContainer;
+
+import java.time.Duration;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
@@ -289,6 +292,33 @@ class BitcoindContainerAutoConfigurationTest {
                     assertThat(properties.getNetwork(), is(BitcoindContainerProperties.Network.testnet));
                     assertThat(properties.getRpcport(), is(18332));
                     assertThat(properties.getPort(), is(18333));
+                });
+    }
+
+    @Test
+    void environmentIsConfigurable() {
+        this.contextRunner.withUserConfiguration(BitcoindContainerAutoConfiguration.class)
+                .withPropertyValues(
+                        "org.tbk.spring.testcontainer.bitcoind.enabled=true",
+                        "org.tbk.spring.testcontainer.bitcoind.environment.TEST_ENV=test"
+                )
+                .run(context -> {
+                    BitcoindContainer<?> container = context.getBean(BitcoindContainer.class);
+                    assertThat(container.getEnvMap(), hasEntry("TEST_ENV", "test"));
+                });
+    }
+
+    @Test
+    void startupTimeoutIsConfigurable() {
+        this.contextRunner.withUserConfiguration(BitcoindContainerAutoConfiguration.class)
+                .withPropertyValues(
+                        "org.tbk.spring.testcontainer.bitcoind.enabled=true",
+                        "org.tbk.spring.testcontainer.bitcoind.startup-timeout=42s"
+                )
+                .run(context -> {
+                    BitcoindContainer<?> container = context.getBean(BitcoindContainer.class);
+                    Object waitStrategy = ReflectionTestUtils.getField(container, "waitStrategy");
+                    assertThat(ReflectionTestUtils.getField(waitStrategy, "startupTimeout"), is(Duration.ofSeconds(42)));
                 });
     }
 }

@@ -7,6 +7,7 @@ import org.tbk.spring.testcontainer.bitcoind.config.BitcoindContainerAutoConfigu
 import org.tbk.spring.testcontainer.lnd.LndContainer;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.hasEntry;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -79,6 +80,31 @@ class LndContainerAutoConfigurationTest {
                 "org.tbk.spring.testcontainer.lnd.image=" + image
         ).run(context -> {
             assertThat(context.getBean(LndContainer.class).getDockerImageName(), is(image));
+        });
+    }
+
+    @Test
+    void environmentIsConfigurable() {
+        this.contextRunner.withUserConfiguration(
+                BitcoindContainerAutoConfiguration.class,
+                LndContainerAutoConfiguration.class
+        ).withPropertyValues(
+                "org.tbk.spring.testcontainer.bitcoind.enabled=true",
+                "org.tbk.spring.testcontainer.bitcoind.rpcuser=myrpcuser",
+                "org.tbk.spring.testcontainer.bitcoind.rpcpassword=correcthorsebatterystaple",
+                "org.tbk.spring.testcontainer.bitcoind.exposed-ports=28332, 28333",
+                "org.tbk.spring.testcontainer.bitcoind.commands="
+                        + "-zmqpubrawblock=tcp://0.0.0.0:28332, "
+                        + "-zmqpubrawtx=tcp://0.0.0.0:28333",
+                // ----------------------------------------------
+                "org.tbk.spring.testcontainer.lnd.enabled=true",
+                "org.tbk.spring.testcontainer.lnd.commands="
+                        + "--bitcoind.rpcuser=myrpcuser, "
+                        + "--bitcoind.rpcpass=correcthorsebatterystaple",
+                "org.tbk.spring.testcontainer.lnd.environment.TEST_ENV=test"
+        ).run(context -> {
+            LndContainer<?> container = context.getBean(LndContainer.class);
+            assertThat(container.getEnvMap(), hasEntry("TEST_ENV", "test"));
         });
     }
 }

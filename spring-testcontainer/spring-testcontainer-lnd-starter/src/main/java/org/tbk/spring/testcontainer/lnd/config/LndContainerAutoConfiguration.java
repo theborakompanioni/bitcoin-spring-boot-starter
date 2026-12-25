@@ -67,6 +67,7 @@ public class LndContainerAutoConfiguration {
 
         return new LndContainer<>(dockerImageName)
                 .dependsOn(bitcoindContainer)
+                .withEnv(this.properties.getEnvironmentWithDefaults())
                 .withCreateContainerCmdModifier(MoreTestcontainers.cmdModifiers().withName(dockerContainerName))
                 .withExposedPorts(exposedPorts.toArray(new Integer[]{}))
                 .withCommand(commands.toArray(new String[]{}))

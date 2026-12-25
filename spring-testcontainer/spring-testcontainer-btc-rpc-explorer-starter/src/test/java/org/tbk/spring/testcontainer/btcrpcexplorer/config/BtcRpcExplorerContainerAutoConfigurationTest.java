@@ -5,7 +5,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.context.properties.bind.validation.BindValidationException;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.tbk.spring.testcontainer.btcrpcexplorer.BtcRpcExplorerContainer;
+import org.testcontainers.containers.wait.strategy.WaitStrategy;
+
+import java.time.Duration;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
@@ -88,5 +92,15 @@ class BtcRpcExplorerContainerAutoConfigurationTest {
         ).run(context -> {
             assertThat(context.getBean(BtcRpcExplorerContainer.class).getDockerImageName(), is(image));
         });
+    }
+
+    @Test
+    void startupTimeoutIsConfigurable() {
+        BtcRpcExplorerContainerProperties properties = new BtcRpcExplorerContainerProperties();
+        properties.setStartupTimeout(Duration.ofSeconds(42));
+
+        WaitStrategy waitStrategy = new BtcRpcExplorerContainerAutoConfiguration(properties).btcRpcExplorerContainerWaitStrategy();
+
+        assertThat(ReflectionTestUtils.getField(waitStrategy, "startupTimeout"), is(Duration.ofSeconds(42)));
     }
 }

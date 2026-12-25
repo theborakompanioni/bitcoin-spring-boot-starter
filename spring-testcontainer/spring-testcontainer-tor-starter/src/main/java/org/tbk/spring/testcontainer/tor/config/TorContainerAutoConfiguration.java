@@ -114,7 +114,7 @@ public class TorContainerAutoConfiguration {
 
         TorContainer<?> torContainer = new TorContainer<>(dockerImageName())
                 .withCreateContainerCmdModifier(cmdModifier())
-                .withExposedPorts(hardcodedStandardPorts.toArray(new Integer[]{}))
+                .withExposedPorts(exposedPorts().toArray(new Integer[]{}))
                 .withEnv(env)
                 .waitingFor(waitStrategy);
 
@@ -127,6 +127,13 @@ public class TorContainerAutoConfiguration {
 
     private String dockerContainerName() {
         return MoreTestcontainers.buildContainerName(dockerImageName(), this);
+    }
+
+    private List<Integer> exposedPorts() {
+        return ImmutableList.<Integer>builder()
+                .addAll(hardcodedStandardPorts)
+                .addAll(this.properties.getExposedPorts())
+                .build();
     }
 
     private DockerImageName dockerImageName() {

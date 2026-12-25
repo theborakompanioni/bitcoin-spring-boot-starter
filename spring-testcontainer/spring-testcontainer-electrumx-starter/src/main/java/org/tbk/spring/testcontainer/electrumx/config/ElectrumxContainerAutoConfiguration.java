@@ -86,9 +86,13 @@ public class ElectrumxContainerAutoConfiguration {
         // from the docs (https://electrumx-spesmilo.readthedocs.io/en/latest/HOWTO.html#sync-progress):
         // > ElectrumX will not serve normal client connections until it has fully synchronized and caught up with
         // > your daemon. However, LocalRPC connections are served at all times.
-        return CustomHostPortWaitStrategy.builder()
+        WaitStrategy portWaitStrategy = CustomHostPortWaitStrategy.builder()
                 .addPort(hardcodedRpcPort)
                 .build();
+
+        return this.properties.getStartupTimeout()
+                .map(portWaitStrategy::withStartupTimeout)
+                .orElse(portWaitStrategy);
     }
 
     private ElectrumxContainer<?> createStartedElectrumxContainer(String bitcoindDaemonUrl, WaitStrategy waitStrategy) {
@@ -108,7 +112,7 @@ public class ElectrumxContainerAutoConfiguration {
 
         ElectrumxContainer<?> electrumxContainer = new ElectrumxContainer<>(dockerImageName())
                 .withCreateContainerCmdModifier(cmdModifier())
-                .withExposedPorts(hardcodedStandardPorts.toArray(new Integer[]{}))
+                .withExposedPorts(exposedPorts().toArray(new Integer[]{}))
                 .withEnv(env)
                 .waitingFor(waitStrategy);
 
@@ -121,6 +125,13 @@ public class ElectrumxContainerAutoConfiguration {
 
     private String dockerContainerName() {
         return MoreTestcontainers.buildContainerName(dockerImageName(), this);
+    }
+
+    private List<Integer> exposedPorts() {
+        return ImmutableList.<Integer>builder()
+                .addAll(hardcodedStandardPorts)
+                .addAll(this.properties.getExposedPorts())
+                .build();
     }
 
     private DockerImageName dockerImageName() {

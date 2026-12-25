@@ -80,4 +80,17 @@ class TorContainerAutoConfigurationTest {
             assertThat(context.getBean(TorContainer.class).getDockerImageName(), is(image));
         });
     }
+
+    @Test
+    void exposedPortsAreConfigurable() {
+        this.contextRunner.withUserConfiguration(
+                TorContainerAutoConfiguration.class
+        ).withPropertyValues(
+                "org.tbk.spring.testcontainer.tor.enabled=true",
+                "org.tbk.spring.testcontainer.tor.exposed-ports=9999"
+        ).run(context -> {
+            TorContainer<?> container = context.getBean(TorContainer.class);
+            assertThat(container.getExposedPorts(), hasItem(9999));
+        });
+    }
 }
