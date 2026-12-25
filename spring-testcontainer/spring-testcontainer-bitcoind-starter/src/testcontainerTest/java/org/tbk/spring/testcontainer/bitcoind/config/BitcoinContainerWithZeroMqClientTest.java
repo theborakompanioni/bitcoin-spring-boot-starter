@@ -59,22 +59,21 @@ class BitcoinContainerWithZeroMqClientTest {
 
     @Test
     void testPubzmqrawblock() throws IOException, InterruptedException, ExecutionException {
-        awaitBlockSubscriptionEstablished(Duration.ofSeconds(30));
-
-        int amountOfBlocksToGenerate = RandomUtils.secure().randomInt(1, 10);
-
-        // subscribe before generating blocks: the publish service only delivers messages to current subscribers.
-        // blocks mined while awaiting the subscription might still arrive, hence received blocks are filtered.
+        // subscribe before mining: the publish service only delivers messages to current subscribers
         ConnectableFlux<Sha256Hash> receivedBlockHashesFlux = Flux.from(bitcoinBlockPublishService)
                 .map(Block::getHash)
                 .replay();
         Disposable connection = receivedBlockHashesFlux.connect();
 
         try {
+            awaitAnyBlockReceived(receivedBlockHashesFlux, Duration.ofSeconds(30));
+
+            int amountOfBlocksToGenerate = RandomUtils.secure().randomInt(1, 10);
             List<Sha256Hash> generatedBlockHashes = bitcoinClient.generateToAddress(amountOfBlocksToGenerate, bitcoinClient.getNewAddress());
             log.info("mined blocks {}", generatedBlockHashes);
             assertThat(generatedBlockHashes, hasSize(amountOfBlocksToGenerate));
 
+            // blocks mined while awaiting the subscription are received as well, hence filtered
             List<Sha256Hash> receivedBlockHashes = receivedBlockHashesFlux
                     .filter(generatedBlockHashes::contains)
                     .take(generatedBlockHashes.size())
@@ -89,28 +88,22 @@ class BitcoinContainerWithZeroMqClientTest {
     }
 
     /**
-     * Messages published via zeromq before the subscription is established are dropped ("slow joiner").
-     * The application context might be ready before the subscription is established, hence
-     * blocks are mined until any block is received. Delivery might be delayed, so the received
-     * block is not necessarily the one mined last.
+     * Messages published via zeromq before the subscription is established are dropped ("slow joiner"),
+     * hence blocks are mined until any block is received - not necessarily the one mined last, as delivery might be delayed.
      */
-    private void awaitBlockSubscriptionEstablished(Duration timeout) throws IOException, InterruptedException, ExecutionException {
+    private void awaitAnyBlockReceived(Flux<Sha256Hash> receivedBlockHashesFlux, Duration timeout) throws IOException, InterruptedException, ExecutionException {
+        CompletableFuture<Sha256Hash> anyBlockReceived = receivedBlockHashesFlux.next().toFuture();
         Address address = bitcoinClient.getNewAddress();
-        CompletableFuture<Block> anyBlockFuture = Flux.from(bitcoinBlockPublishService).next().toFuture();
 
-        try {
-            long deadline = System.nanoTime() + timeout.toNanos();
-            while (System.nanoTime() < deadline) {
-                Sha256Hash minedBlockHash = bitcoinClient.generateToAddress(1, address).getFirst();
-                try {
-                    anyBlockFuture.get(1, TimeUnit.SECONDS);
-                    return;
-                } catch (TimeoutException e) {
-                    log.debug("no block received yet after mining {} - zeromq subscription is not established", minedBlockHash);
-                }
+        long deadline = System.nanoTime() + timeout.toNanos();
+        while (System.nanoTime() < deadline) {
+            bitcoinClient.generateToAddress(1, address);
+            try {
+                anyBlockReceived.get(1, TimeUnit.SECONDS);
+                return;
+            } catch (TimeoutException e) {
+                log.debug("no block received yet - zeromq subscription is not established");
             }
-        } finally {
-            anyBlockFuture.cancel(true);
         }
         throw new IllegalStateException("zeromq block subscription not established within " + timeout);
     }
