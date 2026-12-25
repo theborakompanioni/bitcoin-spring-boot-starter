@@ -101,15 +101,10 @@ public class LndClientAutoConfiguration {
         if (StringUtils.hasText(properties.getMacaroonFilePath())) {
             return readAllBytes(properties.getMacaroonFilePath(), "macaroonFile");
         } else if (StringUtils.hasText(properties.getMacaroonBase64())) {
-            return lndRpcMacaroonFromBase64();
+            return readFromBase64(properties.getMacaroonBase64(), "macaroonBase64");
         } else {
             throw new IllegalStateException("Could not find LND macaroon");
         }
-    }
-
-    private byte[] lndRpcMacaroonFromBase64() {
-        requireNonNull(properties.getMacaroonBase64(), "'macaroonBase64' must not be null");
-        return Base64.getDecoder().decode(properties.getMacaroonBase64());
     }
 
     static class OnCertSpecified extends AnyNestedCondition {

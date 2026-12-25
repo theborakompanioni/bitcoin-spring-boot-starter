@@ -282,4 +282,26 @@ class LndClientAutoConfigurationTest {
                     assertThat(rootCause.getMessage(), is("Illegal base64 character 24"));
                 });
     }
+
+    @Test
+    void errorIfMacaroonBase64Invalid() {
+        this.contextRunner.withUserConfiguration(LndClientAutoConfiguration.class)
+                .withPropertyValues(
+                        "org.tbk.lightning.lnd.grpc.host=localhost",
+                        "org.tbk.lightning.lnd.grpc.port=10001",
+                        "org.tbk.lightning.lnd.grpc.macaroon-base64=$invalid$",
+                        "org.tbk.lightning.lnd.grpc.cert-file-path=src/test/resources/lnd/tls-test.cert"
+                ).run(context -> {
+                    Throwable startupFailure = context.getStartupFailure();
+                    assertThat(startupFailure, is(notNullValue()));
+
+                    Throwables.getCausalChain(startupFailure).stream()
+                            .filter(it -> "Error while decoding 'macaroonBase64'".equals(it.getMessage()))
+                            .findFirst()
+                            .orElseThrow(() -> new IllegalStateException("Expected exception not found"));
+
+                    Throwable rootCause = Throwables.getRootCause(startupFailure);
+                    assertThat(rootCause.getMessage(), is("Illegal base64 character 24"));
+                });
+    }
 }
