@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - upgrade: update cln testcontainer from v24.11.1 to v25.12
 - regtest: `BitcoindRegtestTestHelper.createLegacyDefaultWalletIfNecessary` is removed - use `createDescriptorWallet`
 - upgrade: update spring-boot from v3.4.4 to v4.2.1
+- upgrade: update springdoc-openapi from v2.3.0 to v3.3.1
 - upgrade: update xchange from v5.1.0 to v6.0.0
 - upgrade: update protobuf from v3.25.9 to v4 (version managed by spring-boot)
 - upgrade: update cln-grpc-client from v24.11.1 to v25.2.0
