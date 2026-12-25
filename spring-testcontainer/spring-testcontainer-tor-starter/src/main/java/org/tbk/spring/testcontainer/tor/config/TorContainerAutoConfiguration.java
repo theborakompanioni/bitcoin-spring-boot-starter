@@ -38,11 +38,6 @@ import static java.util.Objects.requireNonNull;
 @ConditionalOnProperty(value = "org.tbk.spring.testcontainer.tor.enabled", havingValue = "true")
 public class TorContainerAutoConfiguration {
 
-    // currently only the image from "btcpayserver" is supported
-    private static final String DOCKER_IMAGE_NAME = "btcpayserver/tor:0.4.9.18@sha256:d087983bade053ab3d98b7451e0851c17d5b7c568168691728200330ddb9bb6c";
-
-    private static final DockerImageName dockerImageName = DockerImageName.parse(DOCKER_IMAGE_NAME);
-
     private static final int hardcodedSocksPort = 9050;
 
     private static final List<Integer> hardcodedStandardPorts = ImmutableList.<Integer>builder()
@@ -117,7 +112,7 @@ public class TorContainerAutoConfiguration {
     private TorContainer<?> createTorContainer(WaitStrategy waitStrategy) {
         Map<String, String> env = buildEnvMap();
 
-        TorContainer<?> torContainer = new TorContainer<>(dockerImageName)
+        TorContainer<?> torContainer = new TorContainer<>(dockerImageName())
                 .withCreateContainerCmdModifier(cmdModifier())
                 .withExposedPorts(hardcodedStandardPorts.toArray(new Integer[]{}))
                 .withEnv(env)
@@ -131,7 +126,12 @@ public class TorContainerAutoConfiguration {
     }
 
     private String dockerContainerName() {
-        return MoreTestcontainers.buildContainerName(dockerImageName, this);
+        return MoreTestcontainers.buildContainerName(dockerImageName(), this);
+    }
+
+    private DockerImageName dockerImageName() {
+        return this.properties.getImage()
+                .orElseThrow(() -> new IllegalStateException("Container image must not be empty"));
     }
 
     private Map<String, String> buildEnvMap() {

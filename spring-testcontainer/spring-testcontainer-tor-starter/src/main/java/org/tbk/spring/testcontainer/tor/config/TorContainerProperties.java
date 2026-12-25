@@ -8,6 +8,7 @@ import org.springframework.validation.Errors;
 import org.springframework.validation.ValidationUtils;
 import org.springframework.validation.Validator;
 import org.tbk.spring.testcontainer.core.AbstractContainerProperties;
+import org.testcontainers.utility.DockerImageName;
 
 import java.time.Duration;
 import java.util.Collections;
@@ -22,6 +23,10 @@ import java.util.Map;
 )
 public class TorContainerProperties extends AbstractContainerProperties implements Validator {
 
+    // currently only the image from "btcpayserver" is supported
+    private static final String DEFAULT_DOCKER_IMAGE_NAME = "btcpayserver/tor:0.4.9.18@sha256:d087983bade053ab3d98b7451e0851c17d5b7c568168691728200330ddb9bb6c";
+    private static final DockerImageName defaultDockerImageName = DockerImageName.parse(DEFAULT_DOCKER_IMAGE_NAME);
+
     private static final Map<String, String> defaultEnvironment = ImmutableMap.<String, String>builder()
             .put("TOR_EXTRA_ARGS", "")
             .build();
@@ -31,7 +36,7 @@ public class TorContainerProperties extends AbstractContainerProperties implemen
     private Map<String, HiddenServiceDefinition> hiddenServices;
 
     public TorContainerProperties() {
-        super(null, Collections.emptyList(), defaultEnvironment, DEFAULT_STARTUP_TIMEOUT);
+        super(defaultDockerImageName, Collections.emptyList(), defaultEnvironment, DEFAULT_STARTUP_TIMEOUT);
     }
 
     public Map<String, HiddenServiceDefinition> getHiddenServices() {

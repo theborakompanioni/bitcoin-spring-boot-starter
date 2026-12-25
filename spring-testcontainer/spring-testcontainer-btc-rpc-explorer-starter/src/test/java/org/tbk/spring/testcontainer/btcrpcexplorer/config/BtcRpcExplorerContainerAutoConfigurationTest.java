@@ -67,4 +67,26 @@ class BtcRpcExplorerContainerAutoConfigurationTest {
                 });
     }
 
+    @Test
+    void imageIsConfigurable() {
+        // the default image with an explicit registry: same image, but a distinct name
+        String image = "docker.io/" + new BtcRpcExplorerContainerProperties().getImage()
+                .orElseThrow()
+                .asCanonicalNameString();
+
+        this.contextRunner.withUserConfiguration(
+                BtcRpcExplorerContainerAutoConfiguration.class
+        ).withPropertyValues(
+                "org.tbk.spring.testcontainer.btcrpcexplorer.enabled=true",
+                "org.tbk.spring.testcontainer.btcrpcexplorer.bitcoind.rpcuser=myrpcuser",
+                "org.tbk.spring.testcontainer.btcrpcexplorer.bitcoind.rpcpass=password",
+                "org.tbk.spring.testcontainer.btcrpcexplorer.bitcoind.rpchost=localhost",
+                "org.tbk.spring.testcontainer.btcrpcexplorer.bitcoind.rpcport=1234",
+                "org.tbk.spring.testcontainer.btcrpcexplorer.electrumx.rpchost=localhost",
+                "org.tbk.spring.testcontainer.btcrpcexplorer.electrumx.tcpport=1235",
+                "org.tbk.spring.testcontainer.btcrpcexplorer.image=" + image
+        ).run(context -> {
+            assertThat(context.getBean(BtcRpcExplorerContainer.class).getDockerImageName(), is(image));
+        });
+    }
 }

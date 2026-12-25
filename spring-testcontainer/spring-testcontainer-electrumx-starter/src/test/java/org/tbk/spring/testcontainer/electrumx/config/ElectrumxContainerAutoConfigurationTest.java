@@ -49,4 +49,29 @@ class ElectrumxContainerAutoConfigurationTest {
         });
     }
 
+    @Test
+    void imageIsConfigurable() {
+        // the default image with an explicit registry: same image, but a distinct name
+        String image = "docker.io/" + new ElectrumxContainerProperties().getImage()
+                .orElseThrow()
+                .asCanonicalNameString();
+
+        this.contextRunner.withUserConfiguration(
+                BitcoindContainerAutoConfiguration.class,
+                ElectrumxContainerAutoConfiguration.class
+        ).withPropertyValues(
+                "org.tbk.spring.testcontainer.bitcoind.enabled=true",
+                "org.tbk.spring.testcontainer.bitcoind.rpcuser=myrpcuser",
+                "org.tbk.spring.testcontainer.bitcoind.rpcpassword=correcthorsebatterystaple",
+                // ----------------------------------------------
+                "org.tbk.spring.testcontainer.electrumx.enabled=true",
+                "org.tbk.spring.testcontainer.electrumx.rpcuser=myrpcuser",
+                "org.tbk.spring.testcontainer.electrumx.rpcpass=correcthorsebatterystaple",
+                "org.tbk.spring.testcontainer.electrumx.rpchost=localhost",
+                "org.tbk.spring.testcontainer.electrumx.rpcport=18443",
+                "org.tbk.spring.testcontainer.electrumx.image=" + image
+        ).run(context -> {
+            assertThat(context.getBean(ElectrumxContainer.class).getDockerImageName(), is(image));
+        });
+    }
 }

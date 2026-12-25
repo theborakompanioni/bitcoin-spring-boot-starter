@@ -63,4 +63,21 @@ class TorContainerAutoConfigurationTest {
             assertThat("onion address can be found", onionAddress, endsWith(".onion"));
         });
     }
+
+    @Test
+    void imageIsConfigurable() {
+        // the default image with an explicit registry: same image, but a distinct name
+        String image = "docker.io/" + new TorContainerProperties().getImage()
+                .orElseThrow()
+                .asCanonicalNameString();
+
+        this.contextRunner.withUserConfiguration(
+                TorContainerAutoConfiguration.class
+        ).withPropertyValues(
+                "org.tbk.spring.testcontainer.tor.enabled=true",
+                "org.tbk.spring.testcontainer.tor.image=" + image
+        ).run(context -> {
+            assertThat(context.getBean(TorContainer.class).getDockerImageName(), is(image));
+        });
+    }
 }

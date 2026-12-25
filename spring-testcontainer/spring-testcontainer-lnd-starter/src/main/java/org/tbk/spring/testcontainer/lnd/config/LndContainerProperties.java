@@ -9,6 +9,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 import org.tbk.spring.testcontainer.core.AbstractContainerProperties;
+import org.testcontainers.utility.DockerImageName;
 
 import java.time.Duration;
 import java.util.Collections;
@@ -23,6 +24,10 @@ import java.util.Optional;
         ignoreUnknownFields = false
 )
 public class LndContainerProperties extends AbstractContainerProperties implements Validator {
+
+    private static final String DEFAULT_DOCKER_IMAGE_NAME = "lightninglabs/lnd:v0.21.8-beta@sha256:f17b2944b1b76396cccbe58feac469b6cefb5f407557ac77f0880f136fb935f9";
+    private static final DockerImageName defaultDockerImageName = DockerImageName.parse(DEFAULT_DOCKER_IMAGE_NAME);
+
     private static final int DEFAULT_REST_PORT = 8080;
     private static final int DEFAULT_RPC_PORT = 10009;
 
@@ -43,7 +48,7 @@ public class LndContainerProperties extends AbstractContainerProperties implemen
             .build();
 
     public LndContainerProperties() {
-        super(null, reservedCommands, Collections.emptyMap(), DEFAULT_STARTUP_TIMEOUT);
+        super(defaultDockerImageName, reservedCommands, Collections.emptyMap(), DEFAULT_STARTUP_TIMEOUT);
     }
 
     /**

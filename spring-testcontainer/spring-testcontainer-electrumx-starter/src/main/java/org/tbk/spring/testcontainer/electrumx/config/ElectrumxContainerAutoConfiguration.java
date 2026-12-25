@@ -36,11 +36,6 @@ import static org.tbk.spring.testcontainer.core.MoreTestcontainers.buildInternal
 @AutoConfigureAfter(BitcoindContainerAutoConfiguration.class)
 public class ElectrumxContainerAutoConfiguration {
 
-    // currently only the image from "lukechilds" is supported
-    private static final String DOCKER_IMAGE_NAME = "lukechilds/electrumx:v1.18.0@sha256:c7e630b2ab68545a43907724d9e8b80b105c253ee9794bfa0658ada031a0d22d";
-
-    private static final DockerImageName dockerImageName = DockerImageName.parse(DOCKER_IMAGE_NAME);
-
     private static final int hardcodedRpcPort = 8000;
 
     private static final List<Integer> hardcodedStandardPorts = ImmutableList.<Integer>builder()
@@ -111,7 +106,7 @@ public class ElectrumxContainerAutoConfiguration {
     private ElectrumxContainer<?> createElectrumxContainer(String bitcoindDaemonUrl, WaitStrategy waitStrategy) {
         Map<String, String> env = buildEnvMap(bitcoindDaemonUrl);
 
-        ElectrumxContainer<?> electrumxContainer = new ElectrumxContainer<>(dockerImageName)
+        ElectrumxContainer<?> electrumxContainer = new ElectrumxContainer<>(dockerImageName())
                 .withCreateContainerCmdModifier(cmdModifier())
                 .withExposedPorts(hardcodedStandardPorts.toArray(new Integer[]{}))
                 .withEnv(env)
@@ -125,7 +120,12 @@ public class ElectrumxContainerAutoConfiguration {
     }
 
     private String dockerContainerName() {
-        return MoreTestcontainers.buildContainerName(dockerImageName, this);
+        return MoreTestcontainers.buildContainerName(dockerImageName(), this);
+    }
+
+    private DockerImageName dockerImageName() {
+        return this.properties.getImage()
+                .orElseThrow(() -> new IllegalStateException("Container image must not be empty"));
     }
 
     private Map<String, String> buildEnvMap(String bitcoindDaemonUrl) {

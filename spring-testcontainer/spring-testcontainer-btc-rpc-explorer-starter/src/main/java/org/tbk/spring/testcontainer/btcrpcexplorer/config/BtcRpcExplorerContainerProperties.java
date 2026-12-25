@@ -10,6 +10,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 import org.tbk.spring.testcontainer.core.AbstractContainerProperties;
+import org.testcontainers.utility.DockerImageName;
 
 import java.util.Collections;
 import java.util.List;
@@ -22,6 +23,10 @@ import java.util.Map;
         ignoreUnknownFields = false
 )
 public class BtcRpcExplorerContainerProperties extends AbstractContainerProperties implements Validator {
+
+    // currently only the image from "getumbrel" is supported
+    private static final String DEFAULT_DOCKER_IMAGE_NAME = "getumbrel/btc-rpc-explorer:v3.5.1@sha256:ebf4cdafc189761b909bb3e211b01a6b50d2f08097f3493543ed9c3174d83d89";
+    private static final DockerImageName defaultDockerImageName = DockerImageName.parse(DEFAULT_DOCKER_IMAGE_NAME);
 
     private static final Map<String, String> defaultEnvironment = ImmutableMap.<String, String>builder()
             .put("BTCEXP_PRIVACY_MODE", "true")
@@ -50,7 +55,7 @@ public class BtcRpcExplorerContainerProperties extends AbstractContainerProperti
     private ElectrumxProperties electrumx;
 
     public BtcRpcExplorerContainerProperties() {
-        super(null, Collections.emptyList(), defaultEnvironment);
+        super(defaultDockerImageName, Collections.emptyList(), defaultEnvironment);
     }
 
     @Override

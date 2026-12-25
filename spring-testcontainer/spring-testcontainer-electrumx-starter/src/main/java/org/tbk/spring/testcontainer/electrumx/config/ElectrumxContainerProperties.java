@@ -7,6 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 import org.tbk.spring.testcontainer.core.AbstractContainerProperties;
+import org.testcontainers.utility.DockerImageName;
 
 import java.util.Collections;
 import java.util.Map;
@@ -18,6 +19,10 @@ import java.util.Map;
         ignoreUnknownFields = false
 )
 public class ElectrumxContainerProperties extends AbstractContainerProperties implements Validator {
+
+    // currently only the image from "lukechilds" is supported
+    private static final String DEFAULT_DOCKER_IMAGE_NAME = "lukechilds/electrumx:v1.18.0@sha256:c7e630b2ab68545a43907724d9e8b80b105c253ee9794bfa0658ada031a0d22d";
+    private static final DockerImageName defaultDockerImageName = DockerImageName.parse(DEFAULT_DOCKER_IMAGE_NAME);
 
     private static final Map<String, String> defaultEnvironment = ImmutableMap.<String, String>builder()
             .put("COIN", "Bitcoin")
@@ -57,7 +62,7 @@ public class ElectrumxContainerProperties extends AbstractContainerProperties im
     private Integer rpcport;
 
     public ElectrumxContainerProperties() {
-        super(null, Collections.emptyList(), defaultEnvironment);
+        super(defaultDockerImageName, Collections.emptyList(), defaultEnvironment);
     }
 
     @Override
