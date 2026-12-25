@@ -6,13 +6,12 @@ import fr.acinq.bitcoin.PrivateKey;
 import fr.acinq.bitcoin.crypto.Pack;
 import fr.acinq.bitcoin.io.ByteArrayInput;
 import fr.acinq.bitcoin.io.Input;
-import org.apache.commons.codec.digest.HmacAlgorithms;
-import org.apache.commons.codec.digest.HmacUtils;
 
 import javax.crypto.Mac;
-import javax.crypto.ShortBufferException;
+import javax.crypto.spec.SecretKeySpec;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.util.Arrays;
 
 import static fr.acinq.bitcoin.DeterministicWallet.hardened;
@@ -68,14 +67,15 @@ final class LnurlAuthWalletUtils {
     }
 
     private static byte[] hmac256(final byte[] key, final byte[] data) {
-        Mac mac = HmacUtils.getInitializedMac(HmacAlgorithms.HMAC_SHA_256, key);
-        mac.update(data, 0, data.length);
-
         try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(key, "HmacSHA256"));
+            mac.update(data, 0, data.length);
+
             byte[] out = new byte[64];
             mac.doFinal(out, 0);
             return out;
-        } catch (ShortBufferException e) {
+        } catch (GeneralSecurityException e) {
             throw new IllegalStateException("Error while performing hmac256", e);
         }
     }

@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - electrum: `ElectrumDaemonRpcService` is removed
 - electrum: `ElectrumClientFactory` takes a connect and a request timeout (default: 30 and 60 seconds)
 - electrum: the client uses the JDK http client, dependencies `simple-json-rpc-client` and apache `httpclient` are removed
+- lnurl: `lnurl-simple` and `lnurl-test` no longer depend on apache `httpclient` (and its transitive `commons-codec`)
 - electrum: `createTransaction` and `createUnsignedTransaction` take a `Payment` - `PaytoParams` is removed, `nocheck` is no longer supported
 - electrum: `ListAddressParams`, `OnchainHistoryParams`, `OnchainCapitalGainsParams` and `AddRequestParams` have no wallet path
 - electrum: `BitcoinjElectrumClient` wraps an `ElectrumDaemon`, wallet methods moved to `BitcoinjElectrumWallet` - `getTransaction` rejects incomplete transactions
@@ -104,6 +105,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - lnurl: respond with 401 (instead of 500) to wallet requests with signatures that cannot be parsed for verification
 - lnurl: a k1 can only be used in one of multiple concurrent wallet authentication attempts (also across application instances sharing a k1 cache)
 - lnurl: parse lnurl-auth actions case-insensitive for ASCII letters only (e.g. `lin\u212A` is no longer parsed as `link`)
+- lnurl: reject a `tag` query parameter without value with `IllegalArgumentException` (instead of `NullPointerException`)
 
 ## [0.16.0] - 2025-04-13
 

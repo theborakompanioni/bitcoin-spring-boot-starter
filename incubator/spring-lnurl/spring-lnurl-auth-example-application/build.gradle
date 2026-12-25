@@ -18,7 +18,6 @@ dependencies {
     implementation rootProject.libs.spring.boot.starter.tor
     implementation rootProject.libs.bundles.acinq.bitcoin
     implementation rootProject.libs.bundles.zxing
-    implementation rootProject.libs.bundles.apache.httpclient
 
     implementation 'io.projectreactor:reactor-core'
 

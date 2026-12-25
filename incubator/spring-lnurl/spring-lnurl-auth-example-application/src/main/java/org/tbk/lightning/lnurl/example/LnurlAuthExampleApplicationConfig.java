@@ -1,9 +1,7 @@
 package org.tbk.lightning.lnurl.example;
 
 import jakarta.servlet.ServletContext;
-import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.http.client.utils.URIBuilder;
 import org.berndpruenster.netlayer.tor.Tor;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -11,6 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.web.util.UriComponentsBuilder;
 import org.tbk.lightning.lnurl.example.domain.WalletUserService;
 import org.tbk.lightning.lnurl.example.security.LnurlAuthUserPairingServiceImpl;
 import org.tbk.lnurl.auth.K1Manager;
@@ -21,7 +20,6 @@ import org.tbk.spring.lnurl.security.userdetails.LnurlAuthUserPairingService;
 import org.tbk.tor.hs.HiddenServiceDefinition;
 
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.Optional;
 
 import static java.util.Objects.requireNonNull;
@@ -41,7 +39,6 @@ class LnurlAuthExampleApplicationConfig {
     }
 
     @Bean
-    @SneakyThrows(URISyntaxException.class)
     LnurlAuthFactory lnurlAuthFactory(K1Manager k1Manager,
                                       ServletContext servletContext,
                                       Optional<Tor> tor, // injects only after tor is running!
@@ -53,9 +50,10 @@ class LnurlAuthExampleApplicationConfig {
                     return new IllegalStateException(errorMessage);
                 });
 
-        URI callbackUrl = new URIBuilder(callbackBaseUrl)
-                .setPath(servletContext.getContextPath() + lnurlAuthWalletLoginPath())
-                .build();
+        URI callbackUrl = UriComponentsBuilder.fromUriString(callbackBaseUrl)
+                .replacePath(servletContext.getContextPath() + lnurlAuthWalletLoginPath())
+                .build()
+                .toUri();
 
         return new SimpleLnurlAuthFactory(callbackUrl, k1Manager);
     }

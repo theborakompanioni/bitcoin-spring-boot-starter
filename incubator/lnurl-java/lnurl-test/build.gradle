@@ -9,6 +9,4 @@ dependencies {
 
     api rootProject.libs.acinq.bitcoin.kmp
     implementation rootProject.libs.acinq.secp256k1.kmp
-
-    implementation rootProject.libs.bundles.apache.httpclient
 }

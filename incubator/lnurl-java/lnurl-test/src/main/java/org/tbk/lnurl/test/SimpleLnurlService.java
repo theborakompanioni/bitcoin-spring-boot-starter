@@ -8,8 +8,6 @@ import fr.acinq.bitcoin.PublicKey;
 import fr.acinq.secp256k1.Secp256k1;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.http.NameValuePair;
-import org.apache.http.client.utils.URLEncodedUtils;
 import org.tbk.lnurl.auth.K1;
 import org.tbk.lnurl.auth.LnurlAuth;
 import org.tbk.lnurl.auth.SignedLnurlAuth;
@@ -17,11 +15,8 @@ import org.tbk.lnurl.simple.auth.SimpleK1;
 import org.tbk.lnurl.simple.auth.SimpleLnurlAuth;
 
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HexFormat;
-import java.util.List;
-import java.util.Optional;
 
 import static java.util.Objects.requireNonNull;
 
@@ -52,21 +47,11 @@ public final class SimpleLnurlService implements LnurlService {
 
     @Override
     public boolean verify(SignedLnurlAuth auth) {
-        return verify(auth.toLnurl().toUri());
-    }
-
-    private boolean verify(URI loginUri) {
-        List<NameValuePair> params = URLEncodedUtils.parse(loginUri, StandardCharsets.UTF_8);
-
-        NameValuePair k1Param = findFirstQueryParamOrThrow(params, "k1");
-        NameValuePair keyParam = findFirstQueryParamOrThrow(params, "key");
-        NameValuePair sigParam = findFirstQueryParamOrThrow(params, "sig");
-
-        K1 k1 = SimpleK1.fromHex(k1Param.getValue());
+        K1 k1 = SimpleK1.fromHex(auth.getK1().toHex());
         invalidateK1ValueOrThrow(k1);
 
-        PublicKey rawKey = PublicKey.fromHex(keyParam.getValue());
-        byte[] rawSig = Secp256k1.get().der2compact(HexFormat.of().parseHex(sigParam.getValue()));
+        PublicKey rawKey = PublicKey.fromHex(auth.getLinkingKey().toHex());
+        byte[] rawSig = Secp256k1.get().der2compact(HexFormat.of().parseHex(auth.getSignature().toHex()));
         ByteVector64 rawSigVector = ByteVector64.fromValidHex(HexFormat.of().formatHex(rawSig));
 
         return Crypto.verifySignature(k1.toArray(), rawSigVector, rawKey);
@@ -80,18 +65,5 @@ public final class SimpleLnurlService implements LnurlService {
             k1Cache.invalidate(k1);
             k1Cache.cleanUp();
         }
-    }
-
-    private NameValuePair findFirstQueryParamOrThrow(List<NameValuePair> params, String name) {
-        return findFirstQueryParam(params, name).orElseThrow(() -> {
-            String message = String.format("Cannot find param '%s' in query", name);
-            return new IllegalStateException(message);
-        });
-    }
-
-    private Optional<NameValuePair> findFirstQueryParam(List<NameValuePair> params, String name) {
-        return params.stream()
-                .filter(it -> it.getName().equals(name))
-                .findFirst();
     }
 }

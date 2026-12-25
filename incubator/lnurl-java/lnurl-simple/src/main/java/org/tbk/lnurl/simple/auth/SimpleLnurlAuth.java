@@ -1,24 +1,17 @@
 package org.tbk.lnurl.simple.auth;
 
-import lombok.SneakyThrows;
 import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.http.NameValuePair;
-import org.apache.http.client.utils.URIBuilder;
-import org.apache.http.client.utils.URLEncodedUtils;
 import org.tbk.lnurl.Lnurl;
 import org.tbk.lnurl.auth.K1;
 import org.tbk.lnurl.auth.LnurlAuth;
 import org.tbk.lnurl.simple.SimpleLnurl;
+import org.tbk.lnurl.simple.auth.QueryParameters.Parameter;
 
 import java.net.URI;
-import java.net.URISyntaxException;
-import java.nio.charset.StandardCharsets;
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import static com.google.common.base.Preconditions.checkArgument;
 import static java.util.Objects.requireNonNull;
@@ -68,32 +61,23 @@ public final class SimpleLnurlAuth implements LnurlAuth {
         return Optional.ofNullable(action);
     }
 
-    @SneakyThrows(URISyntaxException.class)
     private URI toUri() {
-        URIBuilder uriBuilder = new URIBuilder(baseUrl)
-                .setParameter(LNURL_AUTH_TAG_KEY, LNURL_AUTH_TAG_PARAM_VALUE)
-                .setParameter(LNURL_AUTH_K1_KEY, k1.toHex());
+        List<Parameter> parameters = new ArrayList<>();
+        parameters.add(new Parameter(LNURL_AUTH_TAG_KEY, LNURL_AUTH_TAG_PARAM_VALUE));
+        parameters.add(new Parameter(LNURL_AUTH_K1_KEY, k1.toHex()));
+        this.getAction().ifPresent(it -> parameters.add(new Parameter(LNURL_AUTH_ACTION_KEY, it.getValue())));
 
-        this.getAction().ifPresent(it -> uriBuilder.setParameter(LNURL_AUTH_ACTION_KEY, it.getValue()));
-
-        return uriBuilder.build();
+        return QueryParameters.set(baseUrl, parameters);
     }
 
     // https://example.com?tag=login&k1=hex(32 bytes of random data)&action=login
     private static SimpleLnurlAuth createInternal(URI url, K1 k1, Action action) {
-        List<NameValuePair> queryParams = URLEncodedUtils.parse(url, StandardCharsets.UTF_8);
+        List<Parameter> queryParams = QueryParameters.parse(url);
 
-        Map<String, List<NameValuePair>> queryParamsMap = queryParams.stream()
-                .collect(Collectors.groupingBy(NameValuePair::getName));
-
-        List<NameValuePair> tagQueryParams = queryParamsMap.getOrDefault(LNURL_AUTH_TAG_KEY, Collections.emptyList());
-        checkArgument(tagQueryParams.isEmpty(), "Url must not include '%s' query parameter".formatted(LNURL_AUTH_TAG_KEY));
-
-        List<NameValuePair> k1QueryParams = queryParamsMap.getOrDefault(LNURL_AUTH_K1_KEY, Collections.emptyList());
-        checkArgument(k1QueryParams.isEmpty(), "Url must not include '%s' query parameter".formatted(LNURL_AUTH_K1_KEY));
-
-        List<NameValuePair> actionQueryParams = queryParamsMap.getOrDefault(LNURL_AUTH_ACTION_KEY, Collections.emptyList());
-        checkArgument(actionQueryParams.isEmpty(), "Url must not include '%s' query parameter".formatted(LNURL_AUTH_ACTION_KEY));
+        for (String key : List.of(LNURL_AUTH_TAG_KEY, LNURL_AUTH_K1_KEY, LNURL_AUTH_ACTION_KEY)) {
+            checkArgument(QueryParameters.values(queryParams, key).isEmpty(),
+                    "Url must not include '%s' query parameter".formatted(key));
+        }
 
         return new SimpleLnurlAuth(url, k1, action);
     }
@@ -105,32 +89,20 @@ public final class SimpleLnurlAuth implements LnurlAuth {
             throw new IllegalArgumentException("Unsupported url: Only 'https' or 'onion' urls allowed");
         }
 
-        Map<String, List<NameValuePair>> queryParamsMap = parseQueryParamsMap(uri);
+        List<Parameter> queryParams = QueryParameters.parse(uri);
 
-        List<NameValuePair> tagQueryParams = queryParamsMap.getOrDefault(LNURL_AUTH_TAG_KEY, Collections.emptyList());
-        checkArgument(tagQueryParams.size() == 1, "Url must include exactly one '%s' query parameter".formatted(LNURL_AUTH_TAG_KEY));
-        String tag = tagQueryParams.stream().map(NameValuePair::getValue).findFirst().orElseThrow();
-        checkArgument(LNURL_AUTH_TAG_PARAM_VALUE.equals(tag), "Invalid '%s' query parameter: Must have value '%s'"
+        List<String> tags = QueryParameters.values(queryParams, LNURL_AUTH_TAG_KEY);
+        checkArgument(tags.size() == 1, "Url must include exactly one '%s' query parameter".formatted(LNURL_AUTH_TAG_KEY));
+        checkArgument(LNURL_AUTH_TAG_PARAM_VALUE.equals(tags.getFirst()), "Invalid '%s' query parameter: Must have value '%s'"
                 .formatted(LNURL_AUTH_TAG_KEY, LNURL_AUTH_TAG_PARAM_VALUE));
 
-        List<NameValuePair> k1QueryParams = queryParamsMap.getOrDefault(LNURL_AUTH_K1_KEY, Collections.emptyList());
-        checkArgument(k1QueryParams.size() == 1, "Url must include exactly one '%s' query parameter".formatted(LNURL_AUTH_K1_KEY));
-        String k1 = k1QueryParams.stream().map(NameValuePair::getValue).findFirst().orElseThrow();
+        List<String> k1s = QueryParameters.values(queryParams, LNURL_AUTH_K1_KEY);
+        checkArgument(k1s.size() == 1, "Url must include exactly one '%s' query parameter".formatted(LNURL_AUTH_K1_KEY));
 
-        List<NameValuePair> actionQueryParams = queryParamsMap.getOrDefault(LNURL_AUTH_ACTION_KEY, Collections.emptyList());
-        checkArgument(actionQueryParams.size() <= 1, "Url must not include more than one '%s' query parameter".formatted(LNURL_AUTH_ACTION_KEY));
-        Optional<Action> action = actionQueryParams.stream()
-                .map(NameValuePair::getValue)
-                .map(Action::parse)
-                .findFirst();
+        List<String> actions = QueryParameters.values(queryParams, LNURL_AUTH_ACTION_KEY);
+        checkArgument(actions.size() <= 1, "Url must not include more than one '%s' query parameter".formatted(LNURL_AUTH_ACTION_KEY));
+        Action action = actions.isEmpty() ? null : Action.parse(actions.getFirst());
 
-        return new SimpleLnurlAuth(uri, SimpleK1.fromHex(k1), action.orElse(null));
-    }
-
-    private static Map<String, List<NameValuePair>> parseQueryParamsMap(URI uri) {
-        List<NameValuePair> queryParams = URLEncodedUtils.parse(uri, StandardCharsets.UTF_8);
-
-        return queryParams.stream()
-                .collect(Collectors.groupingBy(NameValuePair::getName));
+        return new SimpleLnurlAuth(uri, SimpleK1.fromHex(k1s.getFirst()), action);
     }
 }

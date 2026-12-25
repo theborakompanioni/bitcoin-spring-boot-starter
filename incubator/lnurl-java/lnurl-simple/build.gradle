@@ -8,7 +8,6 @@ dependencies {
     api project(':incubator:lnurl-java:lnurl-core')
 
     implementation rootProject.libs.bundles.acinq.bitcoin
-    implementation rootProject.libs.bundles.apache.httpclient
 
     testImplementation project(':incubator:lnurl-java:lnurl-test')
 }
