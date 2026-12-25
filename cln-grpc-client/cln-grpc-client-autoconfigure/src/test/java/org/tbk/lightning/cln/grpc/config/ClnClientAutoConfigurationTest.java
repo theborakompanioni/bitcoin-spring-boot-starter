@@ -181,6 +181,44 @@ class ClnClientAutoConfigurationTest {
                 });
     }
 
+    @Test
+    void errorIfClientCertBase64Invalid() {
+        this.contextRunner.withUserConfiguration(ClnClientAutoConfiguration.class)
+                .withPropertyValues(
+                        "org.tbk.lightning.cln.grpc.host=localhost",
+                        "org.tbk.lightning.cln.grpc.port=10001",
+                        "org.tbk.lightning.cln.grpc.ca-cert-base64=yv66vg==",
+                        "org.tbk.lightning.cln.grpc.client-cert-base64=$invalid$",
+                        "org.tbk.lightning.cln.grpc.client-key-base64=yv66vg=="
+                ).run(context -> {
+                    Throwable startupFailure = context.getStartupFailure();
+                    assertThat(startupFailure, is(notNullValue()));
+
+                    Throwables.getCausalChain(startupFailure).stream()
+                            .filter(it -> "Error while decoding 'clientCertBase64'".equals(it.getMessage()))
+                            .findFirst()
+                            .orElseThrow(() -> new IllegalStateException("Expected exception not found"));
+                });
+    }
+
+    @Test
+    void errorIfClientKeyFileIsMissing() {
+        this.contextRunner.withUserConfiguration(ClnClientAutoConfiguration.class)
+                .withPropertyValues(
+                        "org.tbk.lightning.cln.grpc.host=localhost",
+                        "org.tbk.lightning.cln.grpc.port=10001",
+                        "org.tbk.lightning.cln.grpc.ca-cert-file-path=src/test/resources/cln/test-ca.pem",
+                        "org.tbk.lightning.cln.grpc.client-cert-file-path=src/test/resources/cln/test-client.pem",
+                        "org.tbk.lightning.cln.grpc.client-key-file-path=src/test/resources/cln/test-client-key-missing.pem"
+                ).run(context -> {
+                    Throwable startupFailure = context.getStartupFailure();
+                    assertThat(startupFailure, is(notNullValue()));
+
+                    Throwable rootCause = Throwables.getRootCause(startupFailure);
+                    assertThat(rootCause.getMessage(), is("'clientKeyFile' must exist"));
+                });
+    }
+
     private static final String[] VALID_PROPERTIES = {
             "org.tbk.lightning.cln.grpc.host=localhost",
             "org.tbk.lightning.cln.grpc.port=10001",

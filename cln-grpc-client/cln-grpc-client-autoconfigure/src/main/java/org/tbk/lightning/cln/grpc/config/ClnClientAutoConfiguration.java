@@ -10,6 +10,7 @@ import io.grpc.netty.shaded.io.netty.handler.ssl.SslContextBuilder;
 import io.grpc.netty.shaded.io.netty.handler.ssl.SslProvider;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -112,33 +113,18 @@ public class ClnClientAutoConfiguration {
     }
 
     private byte[] clnRpcCaCert() {
-        if (StringUtils.hasText(properties.getCaCertFilePath())) {
-            return readAllBytes(properties.getCaCertFilePath(), "caCertFile");
-        } else if (StringUtils.hasText(properties.getCaCertBase64())) {
-            return readFromBase64(properties.getCaCertBase64(), "caCertBase64");
-        } else {
-            throw new IllegalStateException("Could not find CLN CA certificate");
-        }
+        return readFileOrBase64(properties.getCaCertFilePath(), properties.getCaCertBase64(),
+                "caCert", "CLN CA certificate");
     }
 
     private byte[] clnRpcClientCert() {
-        if (StringUtils.hasText(properties.getClientCertFilePath())) {
-            return readAllBytes(properties.getClientCertFilePath(), "clientCertFile");
-        } else if (StringUtils.hasText(properties.getClientCertBase64())) {
-            return readFromBase64(properties.getClientCertBase64(), "clientCertBase64");
-        } else {
-            throw new IllegalStateException("Could not find CLN client certificate");
-        }
+        return readFileOrBase64(properties.getClientCertFilePath(), properties.getClientCertBase64(),
+                "clientCert", "CLN client certificate");
     }
 
     private byte[] clnRpcClientKey() {
-        if (StringUtils.hasText(properties.getClientKeyFilePath())) {
-            return readAllBytes(properties.getClientKeyFilePath(), "clientKeyFile");
-        } else if (StringUtils.hasText(properties.getClientKeyBase64())) {
-            return readFromBase64(properties.getClientKeyBase64(), "clientKeyBase64");
-        } else {
-            throw new IllegalStateException("Could not find CLN client key");
-        }
+        return readFileOrBase64(properties.getClientKeyFilePath(), properties.getClientKeyBase64(),
+                "clientKey", "CLN client key");
     }
 
     @Bean
@@ -246,6 +232,20 @@ public class ClnClientAutoConfiguration {
     @ConditionalOnBean(name = "clnChannel")
     NodeGrpc.NodeFutureStub clnNodeFutureStub(@Qualifier("clnChannel") ManagedChannel clnChannel) {
         return NodeGrpc.newFutureStub(clnChannel);
+    }
+
+    /**
+     * Reads the file if a path is given, otherwise decodes the base64 value.
+     */
+    private static byte[] readFileOrBase64(@Nullable String filePath, @Nullable String base64,
+                                           String name, String description) {
+        if (StringUtils.hasText(filePath)) {
+            return readAllBytes(filePath, name + "File");
+        } else if (StringUtils.hasText(base64)) {
+            return readFromBase64(base64, name + "Base64");
+        } else {
+            throw new IllegalStateException("Could not find " + description);
+        }
     }
 
     private static byte[] readFromBase64(String val, String displayName) {
