@@ -26,7 +26,7 @@ springdocOpenApi = "3.2.1"
 checkstyle = "14.5.0"
 findsecbugsPlugin = "1.14.0"
 torSpringBootStarter = "0.12.0"
-springBootPlugin = "4.2.0"
+springBootPlugin = "4.2.1"
 springShell = "4.0.4"
 
 [libraries]
