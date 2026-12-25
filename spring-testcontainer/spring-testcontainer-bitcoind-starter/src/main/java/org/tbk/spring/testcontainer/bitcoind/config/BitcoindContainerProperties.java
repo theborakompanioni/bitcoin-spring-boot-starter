@@ -1,7 +1,6 @@
 package org.tbk.spring.testcontainer.bitcoind.config;
 
 import com.google.common.annotations.Beta;
-import com.google.common.base.Strings;
 import com.google.common.collect.ImmutableList;
 import lombok.*;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -150,27 +149,8 @@ public class BitcoindContainerProperties extends AbstractContainerProperties imp
     public void validate(Object target, Errors errors) {
         BitcoindContainerProperties properties = (BitcoindContainerProperties) target;
 
-        String rpcuserValue = properties.getRpcuser().orElse(null);
-        if (rpcuserValue != null) {
-            if (rpcuserValue.isBlank()) {
-                String errorMessage = "'rpcuser' must not be empty";
-                errors.rejectValue("rpcuser", "rpcuser.invalid", errorMessage);
-            } else if (containsWhitespaces(rpcuserValue)) {
-                String errorMessage = String.format("'rpcuser' must not contain whitespaces - unsupported value: '%s'", rpcuserValue);
-                errors.rejectValue("rpcuser", "rpcuser.unsupported", errorMessage);
-            }
-        }
-
-        String rpcpasswordValue = properties.getRpcpassword().orElse(null);
-        if (rpcpasswordValue != null) {
-            if (rpcpasswordValue.isBlank()) {
-                String errorMessage = "'rpcpassword' must not be empty";
-                errors.rejectValue("rpcpassword", "rpcpassword.invalid", errorMessage);
-            } else if (containsWhitespaces(rpcpasswordValue)) {
-                String errorMessage = "'rpcpassword' must not contain whitespaces - unsupported value";
-                errors.rejectValue("rpcpassword", "rpcpassword.unsupported", errorMessage);
-            }
-        }
+        validateRpcUser(errors, "rpcuser", properties.getRpcuser().orElse(null));
+        validateRpcPassword(errors, "rpcpassword", properties.getRpcpassword().orElse(null));
 
         int rpcportValue = properties.getRpcport();
         if (!isValidPort(rpcportValue)) {
@@ -184,36 +164,7 @@ public class BitcoindContainerProperties extends AbstractContainerProperties imp
             errors.rejectValue("port", "port.invalid", errorMessage);
         }
 
-        reservedCommands.stream()
-                .filter(val -> properties.getCommandValueByKey(val).isPresent())
-                .forEach(reservedKey -> {
-                    String errorMessage = String.format("'commands' entry must not contain key '%s'", reservedKey);
-                    errors.rejectValue("commands", "commands.reserved", errorMessage);
-                });
-
-        for (String command : properties.getCommands()) {
-            if (Strings.isNullOrEmpty(command)) {
-                String errorMessage = "'commands' entry must not be empty";
-                errors.rejectValue("commands", "commands.invalid", errorMessage);
-            } else {
-                boolean startsWithHyphen = command.startsWith("-");
-                if (!startsWithHyphen) {
-                    String errorMessage = String.format(
-                            "'commands' entry must start with '-': invalid value: %s",
-                            command
-                    );
-                    errors.rejectValue("commands", "commands.invalid", errorMessage);
-                }
-
-                if (containsWhitespaces(command)) {
-                    String errorMessage = String.format(
-                            "'commands' entry must not contain whitespaces: unsupported value: %s",
-                            command
-                    );
-                    errors.rejectValue("commands", "commands.unsupported", errorMessage);
-                }
-            }
-        }
+        properties.validateCommands(errors, "-");
     }
 
     private static boolean isValidPort(int port) {

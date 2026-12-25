@@ -1,7 +1,6 @@
 package org.tbk.spring.testcontainer.lnd.config;
 
 import com.google.common.annotations.Beta;
-import com.google.common.base.Strings;
 import com.google.common.collect.ImmutableList;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -98,27 +97,8 @@ public class LndContainerProperties extends AbstractContainerProperties implemen
     public void validate(Object target, Errors errors) {
         LndContainerProperties properties = (LndContainerProperties) target;
 
-        String rpcuserValue = properties.getBitcoinRpcUser().orElse(null);
-        if (rpcuserValue != null) {
-            if (rpcuserValue.isBlank()) {
-                String errorMessage = "'rpcuser' must not be empty";
-                errors.rejectValue("rpcuser", "rpcuser.invalid", errorMessage);
-            } else if (containsWhitespaces(rpcuserValue)) {
-                String errorMessage = String.format("'rpcuser' must not contain whitespaces - unsupported value: '%s'", rpcuserValue);
-                errors.rejectValue("rpcuser", "rpcuser.unsupported", errorMessage);
-            }
-        }
-
-        String rpcpasswordValue = properties.getBitcoinRpcPassword().orElse(null);
-        if (rpcpasswordValue != null) {
-            if (rpcpasswordValue.isBlank()) {
-                String errorMessage = "'rpcpass' must not be empty";
-                errors.rejectValue("rpcpass", "rpcpassword.invalid", errorMessage);
-            } else if (containsWhitespaces(rpcpasswordValue)) {
-                String errorMessage = "'rpcpass' must not contain whitespaces - unsupported value";
-                errors.rejectValue("rpcpass", "rpcpassword.unsupported", errorMessage);
-            }
-        }
+        validateRpcUser(errors, "rpcuser", properties.getBitcoinRpcUser().orElse(null));
+        validateRpcPassword(errors, "rpcpass", properties.getBitcoinRpcPassword().orElse(null));
 
         // alias must not be longer than 32, otherwise lnd errors with e.g. "max is 32, got 41"
         properties.getCommandValueByKey("alias").ifPresent(it -> {
@@ -128,36 +108,7 @@ public class LndContainerProperties extends AbstractContainerProperties implemen
             }
         });
 
-        reservedCommands.stream()
-                .filter(val -> properties.getCommandValueByKey(val).isPresent())
-                .forEach(reservedKey -> {
-                    String errorMessage = String.format("'commands' entry must not contain key '%s'", reservedKey);
-                    errors.rejectValue("commands", "commands.reserved", errorMessage);
-                });
-
-        for (String command : properties.getCommands()) {
-            if (Strings.isNullOrEmpty(command)) {
-                String errorMessage = "'commands' entry must not be empty";
-                errors.rejectValue("commands", "commands.invalid", errorMessage);
-            } else {
-                boolean startsWithHyphen = command.startsWith("--");
-                if (!startsWithHyphen) {
-                    String errorMessage = String.format(
-                            "'commands' entry must start with '--': invalid value: '%s'",
-                            command
-                    );
-                    errors.rejectValue("commands", "commands.invalid", errorMessage);
-                }
-
-                if (containsWhitespaces(command)) {
-                    String errorMessage = String.format(
-                            "'commands' entry must not contain whitespaces: unsupported value: '%s'",
-                            command
-                    );
-                    errors.rejectValue("commands", "commands.unsupported", errorMessage);
-                }
-            }
-        }
+        properties.validateCommands(errors, "--");
     }
 }
 

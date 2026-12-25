@@ -1,8 +1,10 @@
 package org.tbk.spring.testcontainer.core;
 
 import com.google.common.base.CharMatcher;
+import com.google.common.base.Strings;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
+import org.springframework.validation.Errors;
 import org.testcontainers.utility.DockerImageName;
 
 import org.jspecify.annotations.Nullable;
@@ -132,6 +134,63 @@ public abstract class AbstractContainerProperties implements ContainerProperties
      */
     protected static boolean containsWhitespaces(String value) {
         return CharMatcher.whitespace().matchesAnyOf(value);
+    }
+
+    /**
+     * Rejects reserved, empty and malformed commands (without option prefix or with whitespaces).
+     *
+     * @param optionPrefix the prefix of options, e.g. "-" or "--"
+     */
+    protected final void validateCommands(Errors errors, String optionPrefix) {
+        this.getReservedCommands().stream()
+                .filter(key -> findCommandValueByKey(optionPrefix, key).isPresent())
+                .forEach(key -> errors.rejectValue("commands", "commands.reserved",
+                        String.format("'commands' entry must not contain key '%s'", key)));
+
+        for (String command : this.getCommands()) {
+            if (Strings.isNullOrEmpty(command)) {
+                errors.rejectValue("commands", "commands.invalid", "'commands' entry must not be empty");
+                continue;
+            }
+            if (!command.startsWith(optionPrefix)) {
+                errors.rejectValue("commands", "commands.invalid", String.format(
+                        "'commands' entry must start with '%s': invalid value: '%s'", optionPrefix, command));
+            }
+            if (containsWhitespaces(command)) {
+                errors.rejectValue("commands", "commands.unsupported", String.format(
+                        "'commands' entry must not contain whitespaces: unsupported value: '%s'", command));
+            }
+        }
+    }
+
+    /**
+     * Rejects a blank rpc user or one with whitespaces.
+     */
+    protected static void validateRpcUser(Errors errors, String field, @Nullable String value) {
+        if (value == null) {
+            return;
+        }
+        if (value.isBlank()) {
+            errors.rejectValue(field, "rpcuser.invalid", String.format("'%s' must not be empty", field));
+        } else if (containsWhitespaces(value)) {
+            errors.rejectValue(field, "rpcuser.unsupported", String.format(
+                    "'%s' must not contain whitespaces - unsupported value: '%s'", field, value));
+        }
+    }
+
+    /**
+     * Rejects a blank rpc password or one with whitespaces - without revealing the value.
+     */
+    protected static void validateRpcPassword(Errors errors, String field, @Nullable String value) {
+        if (value == null) {
+            return;
+        }
+        if (value.isBlank()) {
+            errors.rejectValue(field, "rpcpassword.invalid", String.format("'%s' must not be empty", field));
+        } else if (containsWhitespaces(value)) {
+            errors.rejectValue(field, "rpcpassword.unsupported", String.format(
+                    "'%s' must not contain whitespaces - unsupported value", field));
+        }
     }
 
     public Map<String, String> getEnvironmentWithDefaults() {

@@ -5,4 +5,6 @@ description = 'spring testcontainer core package'
 
 dependencies {
     api rootProject.libs.testcontainers
+
+    compileOnly 'org.springframework:spring-context'
 }
