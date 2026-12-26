@@ -27,6 +27,7 @@ import org.tbk.electrum.model.TxoValue;
 import org.tbk.spring.testcontainer.core.MoreTestcontainers;
 import org.testcontainers.Testcontainers;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import org.jspecify.annotations.Nullable;
 import java.net.URI;
@@ -151,9 +152,10 @@ class AddressCallbackElectrumClientContainerTest {
                 .flatMap(lastBlockHash -> bitcoinRegtestActions.fundAddress(() -> Address.fromString(RegTestParams.get(), address1)))
                 .blockFirst(Duration.ofSeconds(90));
 
+        // a late initial callback might still arrive - wait for the one reporting the funded status
         TestCtrl.CallbackPayload callbackPayload1 = Flux.interval(Duration.ofMillis(100))
-                .filter(it -> TestCtrl.getLastBody().isPresent())
-                .map(it -> TestCtrl.getAndResetLastBody().orElseThrow())
+                .flatMap(it -> Mono.justOrEmpty(TestCtrl.getAndResetLastBody()))
+                .filter(it -> it.getStatus().isPresent())
                 .blockFirst(Duration.ofSeconds(90));
 
         assertThat(callbackPayload1, is(notNullValue()));
