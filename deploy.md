@@ -31,6 +31,8 @@ The deploy job waits for approval in the environment `maven-central`.
    - `MAVEN_CENTRAL_USERNAME`: username of the Portal user token
    - `MAVEN_CENTRAL_TOKEN`: password of the Portal user token
    - `SIGNING_KEY`: the ascii-armored private signing key (`gpg --armor --export-secret-subkeys <KEYID>!`)
+   - `SIGNING_KEY_ID`: the last 8 hex characters of the signing subkey id (e.g. `075F03FA`); required for a
+     subkey, as gradle otherwise cannot find its secret key. Not needed if `SIGNING_KEY` is a full key that can sign.
    - `SIGNING_PASSWORD`: the passphrase of the signing key
 
 
@@ -52,7 +54,7 @@ Deploy a release (notice param `signing.password`):
     jreleaserDeploy
 ```
 
-Add `--dryrun` to `jreleaserDeploy` to verify everything without uploading anything.
+Add `--dryrun` to `jreleaserDeploy` to check a deployment without uploading anything (missing signatures are not detected).
 
 In your local `~/.jreleaser/config.properties` you need
 ```properties

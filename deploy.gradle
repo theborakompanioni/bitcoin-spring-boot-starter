@@ -1,18 +1,32 @@
+def projectDescription = 'Write enterprise Bitcoin applications with Spring Boot.'
+def projectHomepage = 'https://github.com/theborakompanioni/bitcoin-spring-boot-starter'
+def projectInceptionYear = '2020'
+
 // Deploys all published modules with JReleaser, see deploy.md
 //
-// All modules publish to a single staging repository in the root project's build directory
-// (task 'publishNebulaPublicationToStagingDeployRepository'), which is deployed in one go:
+// Applied to the root project only: all modules publish to a single staging repository in the root project's build
+// directory (task 'publishNebulaPublicationToStagingDeployRepository', see publish.gradle), which is deployed in one go:
 // - release versions: one deployment to the Central Portal, which must be published manually in the Portal
 // - snapshot versions: uploaded to the Central Portal snapshot repository
+apply plugin: 'org.jreleaser'
+
 def stagingDeployDir = layout.buildDirectory.dir('staging-deploy').get().asFile
 
-// the root project has no 'base' plugin: make 'clean' remove staged artifacts and jreleaser output of previous runs,
+// make 'clean' remove staged artifacts and jreleaser output of previous runs,
 // otherwise they would be deployed again (e.g. snapshots along with a release)
+def cleanStagingDeploy = tasks.register('cleanStagingDeploy', Delete) {
+    delete stagingDeployDir
+    delete layout.buildDirectory.dir('jreleaser')
+}
 tasks.named('clean').configure {
-    doLast {
-        delete stagingDeployDir
-        delete layout.buildDirectory.dir('jreleaser')
-    }
+    dependsOn cleanStagingDeploy
+}
+
+// deploy only after all modules are staged: the order of tasks on the command line is not enforced in parallel builds
+tasks.named('jreleaserDeploy').configure {
+    mustRunAfter(subprojects.collect { module ->
+        module.tasks.matching { it.name.endsWith('PublicationToStagingDeployRepository') }
+    })
 }
 
 jreleaser {
@@ -20,12 +34,12 @@ jreleaser {
     strict = true
 
     project {
-        description = 'Write enterprise Bitcoin applications with Spring Boot.'
+        description = projectDescription
         links {
-            homepage = 'https://github.com/theborakompanioni/bitcoin-spring-boot-starter'
+            homepage = projectHomepage
         }
         license = 'Apache-2.0'
-        inceptionYear = '2020'
+        inceptionYear = projectInceptionYear
         authors = ['theborakompanioni']
     }
 
