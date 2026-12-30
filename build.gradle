@@ -121,13 +121,11 @@ allprojects {
 configure(rootProject) {
     defaultTasks 'clean', 'build', 'integrationTest'
 
-    tasks.register('clean').configure {
-        doLast {
-            delete fileTree("${rootProject.projectDir}") {
-                include '**/*.log'
-                include '**/*.log.*.gz'
-                include '**/*.log.*.tmp'
-            }
+    tasks.register('clean', Delete) {
+        delete fileTree("${rootProject.projectDir}") {
+            include '**/*.log'
+            include '**/*.log.*.gz'
+            include '**/*.log.*.tmp'
         }
     }
 }
