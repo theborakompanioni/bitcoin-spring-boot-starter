@@ -54,6 +54,18 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      - name: Require signing key for releases
+        # without a key, gradle skips signing (see publish.gradle) and an unsigned release would only be
+        # rejected by the Central Portal after the upload
+        if: github.event_name == 'push'
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          if [ -z "$(printf '%s' "$SIGNING_KEY" | tr -d '[:space:]')" ]; then
+            echo "::error::Releases must be signed: secret SIGNING_KEY is missing in environment 'maven-central'"
+            exit 1
+          fi
+
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
