@@ -216,6 +216,11 @@ subprojects {
         dependsOn(testJar)
     }
 
+    tasks.withType(GenerateMavenPom).configureEach {
+        // also for modules without 'publish.gradle' (e.g. example applications): 'publishToMavenLocal' includes them
+        notCompatibleWithConfigurationCache('nebula maven-publish plugin is not compatible with the configuration cache')
+    }
+
     pluginManager.withPlugin('org.springframework.boot') {
         // 'bootJar' captures the project version: resolve nebula's lazy version object (which holds a reference
         // to the project and a build service) to a string, so that the task can be stored in the configuration cache
