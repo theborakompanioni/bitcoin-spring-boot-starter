@@ -3,7 +3,7 @@
 
 Signing artifacts
 ```sh
-./gradlew clean sign -Psigning.password=secret
+./gradlew --no-configuration-cache clean sign -Psigning.password=secret
 ```
 
 In your local `~/.gradle/gradle.properties` you need
@@ -24,10 +24,10 @@ Hence, `-Prelease.useLastTag=true` fails on release tags: pass the version expli
 ### Local Maven Repository
 e.g. to publish to your local maven repository:
 ```sh
-./gradlew publishNebulaPublicationToMavenLocal -Prelease.stage=SNAPSHOT -Prelease.scope=patch
+./gradlew --no-configuration-cache publishNebulaPublicationToMavenLocal -Prelease.stage=SNAPSHOT -Prelease.scope=patch
 ```
 ```sh
-./gradlew publishNebulaPublicationToMavenLocal -Prelease.version=0.16.0
+./gradlew --no-configuration-cache publishNebulaPublicationToMavenLocal -Prelease.version=0.16.0
 ```
 
 

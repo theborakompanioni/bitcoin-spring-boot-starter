@@ -96,7 +96,7 @@ jobs:
           JRELEASER_NEXUS2_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           JRELEASER_NEXUS2_PASSWORD: ${{ secrets.MAVEN_CENTRAL_TOKEN }}
         run: |
-          ./gradlew --no-parallel -Prelease.version="$RELEASE_VERSION" \
+          ./gradlew --no-parallel --no-configuration-cache -Prelease.version="$RELEASE_VERSION" \
             assemble -PjavadocEnabled \
             sign \
             publishNebulaPublicationToStagingDeployRepository \
