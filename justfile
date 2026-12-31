@@ -77,10 +77,15 @@ test-all:
 javadoc:
     @./gradlew javadoc -PjavadocEnabled
 
-# update dependency locks and metadata for dependency verification (keeps only referenced keys in the keyring)
+# update metadata for dependency verification
 [group("development")]
 update-verification *args='':
-    @./gradle/update-dependency-metadata.sh {{args}}
+    @./gradlew \
+     -Dorg.gradle.caching=false \
+     -Dorg.gradle.configureondemand=false \
+     -Dorg.gradle.parallel=false \
+     dependencies dependencyTree \
+     --write-verification-metadata pgp,sha256 --export-keys --write-locks {{args}}
 
 # update metadata for dependency verification and refresh keys
 [group("development")]
