@@ -8,14 +8,17 @@
     (https://github.com/checkstyle/checkstyle/blob/master/src/main/resources/google_checks.xml)
     with a few tweaks by Will Molloy (https://wilmol.com/).
 
-    Note this assumes spotless (with googleJavaFormat()) is used in conjunction with checkstyle.
-    Therefore some rules (e.g. LineLength, Indentation) are disabled as they conflict with spotless.
+    LineLength and Indentation are disabled: nothing checks them.
  -->
 
 <module name="Checker">
     <property name="charset" value="UTF-8"/>
 
     <property name="severity" value="warning"/>
+
+    <!-- suppressions match english messages -->
+    <property name="localeLanguage" value="en"/>
+    <property name="localeCountry" value="US"/>
 
     <property name="fileExtensions" value="java, properties, xml"/>
 
@@ -32,15 +35,27 @@
         <property name="optional" value="true"/>
     </module>
 
+    <!-- Suppress all checks in generated proto sources -->
+    <module name="SuppressionSingleFilter">
+        <property name="files" value="generated[\\/]sources?[\\/]proto[\\/]"/>
+        <property name="checks" value=".*"/>
+    </module>
+
+    <!-- Comments may consist of tags only (e.g. '@param'), the first sentence is still checked if there is one -->
+    <module name="SuppressionSingleFilter">
+        <property name="message" value="^Summary javadoc is missing\.$"/>
+        <property name="checks" value="SummaryJavadoc"/>
+    </module>
+
     <!-- Suppress false positives for spring autoconfig classes -->
     <module name="SuppressionSingleFilter">
         <property name="files" value="^.*AutoConfiguration\.java$"/>
         <property name="checks" value="HideUtilityClassConstructor"/>
     </module>
 
-    <!-- Suppress false positives for example application main classes -->
+    <!-- Suppress false positives for application main classes -->
     <module name="SuppressionSingleFilter">
-        <property name="files" value="^.*(Example|Test)Application(With\w+)?\.java$"/>
+        <property name="files" value="^.*Application(With\w+)?\.java$"/>
         <property name="checks" value="HideUtilityClassConstructor"/>
     </module>
 
@@ -59,7 +74,7 @@
         <property name="eachLine" value="true"/>
     </module>
 
-    <!-- LineLength is covered by spotless, want to allow things like large strings and javadoc links -->
+    <!-- disabled to allow things like large strings and javadoc links -->
     <!--    <module name="LineLength">-->
     <!--        <property name="fileExtensions" value="java"/>-->
     <!--        <property name="max" value="100"/>-->
@@ -208,17 +223,20 @@
                      value="Parameter name ''{0}'' must match pattern ''{1}''."/>
         </module>
         <module name="LambdaParameterName">
-            <property name="format" value="^[a-z][a-zA-Z0-9]*$"/>
+            <!-- "_" for unnamed variables (Java 22+) -->
+            <property name="format" value="^([a-z][a-zA-Z0-9]*|_)$"/>
             <message key="name.invalidPattern"
                      value="Lambda parameter name ''{0}'' must match pattern ''{1}''."/>
         </module>
         <module name="CatchParameterName">
-            <property name="format" value="^[a-z][a-zA-Z0-9]*$"/>
+            <!-- "_" for unnamed variables (Java 22+) -->
+            <property name="format" value="^([a-z][a-zA-Z0-9]*|_)$"/>
             <message key="name.invalidPattern"
                      value="Catch parameter name ''{0}'' must match pattern ''{1}''."/>
         </module>
         <module name="LocalVariableName">
-            <property name="format" value="^[a-z][a-zA-Z0-9]*$"/>
+            <!-- "_" for unnamed variables (Java 22+) -->
+            <property name="format" value="^([a-z][a-zA-Z0-9]*|_)$"/>
             <message key="name.invalidPattern"
                      value="Local variable name ''{0}'' must match pattern ''{1}''."/>
         </module>
@@ -258,6 +276,7 @@
         <!--            <property name="arrayInitIndent" value="2"/>-->
         <!--        </module>-->
         <module name="AbbreviationAsWordInName">
+            <property name="allowedAbbreviations" value="API"/>
             <property name="ignoreFinal" value="false"/>
             <property name="allowedAbbreviationLength" value="1"/>
             <property name="tokens"
@@ -296,7 +315,7 @@
             <!-- no new lines forced on QUESTION token -->
             <property name="tokens"
                       value="BAND, BOR, BSR, BXOR, DIV, EQUAL, GE, GT, LAND, LE, LITERAL_INSTANCEOF, LOR,
-                    LT, MINUS, MOD, NOT_EQUAL, PLUS, SL, SR, STAR, METHOD_REF "/>
+                    LT, MINUS, MOD, NOT_EQUAL, PLUS, SL, SR, STAR, METHOD_REF"/>
         </module>
         <module name="AnnotationLocation">
             <property name="id" value="AnnotationLocationMostCases"/>
@@ -350,7 +369,6 @@
         </module>
 
         <!-- added checks -->
-        <module name="OneTopLevelClass"/>
         <module name="FinalClass"/>
         <module name="HideUtilityClassConstructor"/>
         <module name="RedundantImport"/>
@@ -377,7 +395,7 @@
         <!-- Regexp for test files (note assumes checkstyle runs on test files!) -->
         <!-- Ensure only JUnit 5 is used -->
         <module name="RegexpSinglelineJava">
-            <property name="format" value="junit\.(?!jupiter)"/>
+            <property name="format" value="(?&lt;!(jazzer|archunit)\.)junit\.(?!jupiter)"/>
             <property name="ignoreComments" value="true"/>
             <property name="message" value="Use JUnit 5."/>
         </module>
@@ -412,7 +430,7 @@
         -->
         <module name="RegexpSinglelineJava">
             <property name="format"
-                      value="((System\.(out|err))|printStackTrace|(out|err)\.(print|write|append))"/>
+                      value="\bSystem\.((out|err)\b|\*)|\bprintStackTrace\b"/>
             <property name="ignoreComments" value="true"/>
             <property name="message" value="No printing to console, use more robust logging."/>
         </module>

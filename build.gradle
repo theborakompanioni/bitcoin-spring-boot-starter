@@ -379,6 +379,8 @@ subprojects {
         toolVersion = rootProject.libs.versions.checkstyle.get()
         configFile = rootProject.file('./checkstyle.xml')
         maxErrors = 0
+        // checkstyle.xml reports violations with severity 'warning': fail the build on any of them
+        maxWarnings = 0
         ignoreFailures = false
         reportsDir = layout.buildDirectory.dir("./reports/checkstyle").get().asFile
     }
