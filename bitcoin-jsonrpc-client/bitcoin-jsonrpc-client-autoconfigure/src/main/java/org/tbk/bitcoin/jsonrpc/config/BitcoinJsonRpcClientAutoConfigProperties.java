@@ -11,6 +11,7 @@ import org.springframework.validation.Validator;
 import java.util.Objects;
 
 /**
+ * Example configuration.
  * {
  * "enabled": true,
  * "network": "mainnet",

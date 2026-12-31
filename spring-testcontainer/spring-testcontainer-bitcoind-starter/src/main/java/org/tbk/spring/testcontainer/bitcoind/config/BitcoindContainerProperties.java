@@ -82,12 +82,12 @@ public class BitcoindContainerProperties extends AbstractContainerProperties imp
     private Network network;
 
     /**
-     * RPC port
+     * RPC port.
      */
     private Integer rpcport;
 
     /**
-     * P2P Port
+     * P2P port.
      */
     private Integer port;
 

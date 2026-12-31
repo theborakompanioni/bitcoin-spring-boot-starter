@@ -12,6 +12,7 @@ import si.mazi.rescu.LongValueFactory;
 import si.mazi.rescu.SynchronizedValueFactory;
 
 import java.math.BigDecimal;
+// CHECKSTYLE IGNORE RegexpSinglelineJava FOR NEXT 1 LINES
 import java.util.Date;
 
 public class DummyExchange extends BaseExchange {

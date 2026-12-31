@@ -35,7 +35,7 @@ class ElectrumGatewayExampleApplicationConfig {
 
     private final ElectrumGatewayExampleApplicationProperties properties;
 
-    public ElectrumGatewayExampleApplicationConfig(ElectrumGatewayExampleApplicationProperties properties) {
+    ElectrumGatewayExampleApplicationConfig(ElectrumGatewayExampleApplicationProperties properties) {
         this.properties = requireNonNull(properties);
     }
 

@@ -16,7 +16,7 @@ import static java.util.Objects.requireNonNull;
  * <p>Without fee or fee rate, the daemon applies its configured fee policy.
  */
 @Value
-public class Payment {
+public final class Payment {
 
     public static Payment to(String address, TxoValue amount) {
         return new Payment(address, amount, null, null, null, null, List.of(), null, true, false);

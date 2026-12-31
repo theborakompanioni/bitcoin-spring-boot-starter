@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 /**
+ * Example response.
  * {
  * "inputs": [
  * {

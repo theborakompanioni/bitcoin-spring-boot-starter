@@ -7,6 +7,7 @@ import lombok.Value;
 import lombok.extern.jackson.Jacksonized;
 
 /**
+ * Example response.
  * {
  * "address": "bcrt1qyxgzvy4k99fnpzhxmljtp65n8852dls48lujka",
  * "bip32_paths": {},

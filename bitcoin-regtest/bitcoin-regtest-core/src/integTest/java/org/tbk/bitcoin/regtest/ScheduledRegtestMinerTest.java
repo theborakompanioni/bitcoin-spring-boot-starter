@@ -61,7 +61,7 @@ class ScheduledRegtestMinerTest {
             return new RegtestMinerScheduler();
         }
 
-        private static class RegtestMinerScheduler extends AbstractScheduledService.CustomScheduler {
+        private static final class RegtestMinerScheduler extends AbstractScheduledService.CustomScheduler {
             private static final Duration MIN_BLOCK_DURATION = Duration.ofMillis(1000);
             private static final Duration MAX_BLOCK_DURATION = Duration.ofMillis(3000);
 

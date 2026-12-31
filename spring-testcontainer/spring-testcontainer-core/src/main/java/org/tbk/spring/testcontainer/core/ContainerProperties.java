@@ -12,7 +12,7 @@ import java.util.Optional;
 public interface ContainerProperties {
 
     /**
-     * a list of reserved commands
+     * A list of reserved commands.
      *
      * <p>some commands must have predefined values during the bootstrapping of the container.
      *

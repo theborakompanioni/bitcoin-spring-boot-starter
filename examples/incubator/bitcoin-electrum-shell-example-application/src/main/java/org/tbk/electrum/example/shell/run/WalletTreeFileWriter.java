@@ -9,12 +9,16 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.Optional;
 
-public class WalletTreeFileWriter {
+public final class WalletTreeFileWriter {
     private static final String DEFAULT_MNEMONIC = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 
     private static final String DEFAULT_PASSPHRASE = "";
 
     private static final int DEFAULT_AMOUNT = 21;
+
+    private WalletTreeFileWriter() {
+        throw new UnsupportedOperationException();
+    }
 
     public static void main(String[] args) throws IOException {
         String mnemonic = args.length == 0 ? DEFAULT_MNEMONIC : Optional.ofNullable(args[0])
@@ -40,6 +44,7 @@ public class WalletTreeFileWriter {
 
             WalletTree.tree(wallet, amount).subscribe(it -> {
                 String line = "%s;%s".formatted(it.getAddress(), it.getKeyPath());
+                // CHECKSTYLE IGNORE RegexpSinglelineJava FOR NEXT 1 LINES
                 System.out.printf("%s%n", line);
                 printWriter.printf("%s%n", line);
             });

@@ -22,8 +22,6 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import java.util.Optional;
-
 @Slf4j
 @RestController
 @RequestMapping(value = "/api/v1/lnd", produces = "application/json")

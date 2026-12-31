@@ -10,15 +10,19 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * e.g. connect to your node:
  * ssh my_node.local -vvv -N -L 28332:localhost:28332 -L 28333:localhost:28333
- * <p>
- * Example Bitcoin Core settings:
+ *
+ * <p>Example Bitcoin Core settings:
  * # Enable publishing of raw block hex to <address>.
  * zmqpubrawblock=tcp://127.0.0.1:28332
  * # Enable publishing of raw transaction hex to <address>.
  * zmqpubrawtx=tcp://127.0.0.1:28333
  */
 @Slf4j
-public class MessagePublisherFactoryManualTest {
+public final class MessagePublisherFactoryManualTest {
+    private MessagePublisherFactoryManualTest() {
+        throw new UnsupportedOperationException();
+    }
+
     public static void main(String[] args) {
         Flux<byte[]> rawtx = ZeroMqMessagePublisherFactory.builder()
                 .topic(BitcoinZeroMqTopics.rawtx())

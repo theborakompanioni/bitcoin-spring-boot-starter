@@ -63,6 +63,7 @@ public class DecodeInvoiceResponseDto {
     }
 
     /**
+     * Example routing hint.
      * {
      * "pubkey": "03c8abaf1466af2ed3e4f57eb413c47c4fa177d4685933620dfdc717749795dfe0",
      * "short_channel_id": "0bac220000c80000",

@@ -9,7 +9,7 @@ import static java.util.Objects.requireNonNull;
  * A reference to a transaction output, e.g. a coin of a wallet.
  */
 @Value
-public class Outpoint {
+public final class Outpoint {
     public static Outpoint of(String txid, int index) {
         return new Outpoint(txid, index);
     }

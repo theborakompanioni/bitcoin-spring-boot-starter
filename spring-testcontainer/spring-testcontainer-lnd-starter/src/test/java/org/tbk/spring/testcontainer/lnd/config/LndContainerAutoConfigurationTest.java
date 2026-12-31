@@ -41,8 +41,7 @@ class LndContainerAutoConfigurationTest {
                 "org.tbk.spring.testcontainer.bitcoind.exposed-ports=28332, 28333",
                 "org.tbk.spring.testcontainer.bitcoind.commands="
                         + "-zmqpubrawblock=tcp://0.0.0.0:28332, "
-                        + "-zmqpubrawtx=tcp://0.0.0.0:28333"
-                ,
+                        + "-zmqpubrawtx=tcp://0.0.0.0:28333",
                 // ----------------------------------------------
                 "org.tbk.spring.testcontainer.lnd.enabled=true",
                 "org.tbk.spring.testcontainer.lnd.commands="

@@ -13,6 +13,7 @@ import java.util.List;
  * Represents a history call which includes onchain transactions.
  *
  * <p>Example response with data from electrum:
+ *
  * <p>~ $ electrum --regtest onchain_history --show_addresses
  * [
  *     {
@@ -106,6 +107,7 @@ class OnchainHistoryResponse {
     List<HistoricTransaction> transactions;
 
     /**
+     * Example transaction.
      * {
      *         "amount_sat": 5000000000,
      *         "bc_balance": "50.",
@@ -203,6 +205,7 @@ class OnchainHistoryResponse {
         Integer txPosInBlock;
 
         /**
+         * Example input.
          * {
          *      "coinbase": false,
          *      "nsequence": 4294967295,
@@ -242,6 +245,7 @@ class OnchainHistoryResponse {
         }
 
         /**
+         * Example output.
          *  {
          *      "address": "bcrt1q0xtrupsjmqr7u7xz4meufd3a8pt6v553m8nmvz",
          *      "value_sat": 5000000000

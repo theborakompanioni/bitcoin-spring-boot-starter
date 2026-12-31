@@ -7,6 +7,8 @@ import lombok.Value;
 import lombok.extern.jackson.Jacksonized;
 
 /**
+ * Example response.
+ *
  * <pre>
  * ~ $ electrum --regtest list_wallets
  * [

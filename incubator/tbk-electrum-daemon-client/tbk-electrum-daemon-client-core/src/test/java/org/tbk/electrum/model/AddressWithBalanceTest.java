@@ -32,6 +32,7 @@ class AddressWithBalanceTest {
         assertThat(AddressWithBalance.toLabel("'both \\' and \"'"), is(Optional.of("both ' and \"")));
         assertThat(AddressWithBalance.toLabel("'back\\\\slash'"), is(Optional.of("back\\slash")));
         assertThat(AddressWithBalance.toLabel("'line\\nbreak\\ttab'"), is(Optional.of("line\nbreak\ttab")));
+        // CHECKSTYLE IGNORE AvoidEscapedUnicodeCharacters FOR NEXT 1 LINES
         assertThat(AddressWithBalance.toLabel("'\\x00\\u200b\\U0001f600'"), is(Optional.of("\u0000\u200b\uD83D\uDE00")));
         assertThat(AddressWithBalance.toLabel("'ünïcödé ₿'"), is(Optional.of("ünïcödé ₿")));
     }

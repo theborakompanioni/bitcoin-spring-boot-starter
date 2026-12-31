@@ -64,7 +64,7 @@ class AddressCallbackElectrumClientContainerTest {
 
         @RestController
         public static class TestCtrl {
-            private final static AtomicReference<CallbackPayload> lastBody = new AtomicReference<>();
+            private static final AtomicReference<CallbackPayload> lastBody = new AtomicReference<>();
 
             public static Optional<CallbackPayload> getLastBody() {
                 return Optional.ofNullable(lastBody.get());

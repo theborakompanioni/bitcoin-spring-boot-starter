@@ -326,7 +326,7 @@ class ElectrumDaemonClientContainerWithFundsTest {
                 .blockFirst(Duration.ofSeconds(60));
         assertThat(balanceAfter, is(notNullValue()));
 
-        assertThat("unmatured or total increased",balanceAfter.getUnmatured().getValue() > balanceBefore.getUnmatured().getValue()
+        assertThat("unmatured or total increased", balanceAfter.getUnmatured().getValue() > balanceBefore.getUnmatured().getValue()
                 || balanceAfter.getTotal().getValue() > balanceBefore.getTotal().getValue(), is(true));
 
         List<TxHashAndBlockHeight> addressHistory = sut.getAddressHistory(address0);
@@ -363,13 +363,13 @@ class ElectrumDaemonClientContainerWithFundsTest {
 
         Tx rbf = createUnsigned(Payment.to(newAddress(), TxoValue.of(2_100L))
                 .withFromCoins(List.of(coin)));
-        Tx final_ = createUnsigned(Payment.to(newAddress(), TxoValue.of(2_100L))
+        Tx notReplaceable = createUnsigned(Payment.to(newAddress(), TxoValue.of(2_100L))
                 .withFromCoins(List.of(coin))
                 .withReplaceByFee(false));
 
         // BIP125: a sequence below 0xfffffffe signals replaceability
         assertThat(rbf.getInputs().getFirst().getSequenceNumber(), is(lessThan(0xfffffffeL)));
-        assertThat(final_.getInputs().getFirst().getSequenceNumber(), is(greaterThanOrEqualTo(0xfffffffeL)));
+        assertThat(notReplaceable.getInputs().getFirst().getSequenceNumber(), is(greaterThanOrEqualTo(0xfffffffeL)));
     }
 
     @Test

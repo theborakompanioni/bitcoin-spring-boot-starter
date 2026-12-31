@@ -18,7 +18,11 @@ import java.util.concurrent.atomic.AtomicLong;
  * zmqpubrawtx=tcp://127.0.0.1:28333
  */
 @Slf4j
-public class MessagePublishServiceManualTest {
+public final class MessagePublishServiceManualTest {
+    private MessagePublishServiceManualTest() {
+        throw new UnsupportedOperationException();
+    }
+
     public static void main(String[] args) throws TimeoutException {
         MessagePublishService<byte[]> rawTxPublisher = new MessagePublishService<>(ZeroMqMessagePublisherFactory.builder()
                 .topic(BitcoinZeroMqTopics.rawtx())

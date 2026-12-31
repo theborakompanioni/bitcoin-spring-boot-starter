@@ -7,7 +7,7 @@ import lombok.Value;
 import lombok.extern.jackson.Jacksonized;
 
 /**
- * getinfo: <a href="https://github.com/spesmilo/electrum/blob/4.5.8/electrum/commands.py#L217">electrum/commands.py#L217</a>
+ * getinfo: <a href="https://github.com/spesmilo/electrum/blob/4.5.8/electrum/commands.py#L217">electrum/commands.py#L217</a>.
  *
  * <pre>
  * ~ $ electrum --regtest getinfo

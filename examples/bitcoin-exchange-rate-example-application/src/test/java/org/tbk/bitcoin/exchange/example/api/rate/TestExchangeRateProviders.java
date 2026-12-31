@@ -22,6 +22,8 @@ final class TestExchangeRateProviders {
      * A provider that fails on every request, e.g. during an outage.
      */
     public static final class Failing extends AbstractRateProvider {
+        // public: required by the ServiceLoader
+        // CHECKSTYLE IGNORE RedundantModifier FOR NEXT 1 LINES
         public Failing() {
             super(ProviderContextBuilder.of("TEST-FAILING", RateType.DEFERRED).build());
         }
@@ -40,6 +42,8 @@ final class TestExchangeRateProviders {
     public static final class Working extends AbstractRateProvider {
         private static final ProviderContext CONTEXT = ProviderContextBuilder.of("TEST-WORKING", RateType.DEFERRED).build();
 
+        // public: required by the ServiceLoader
+        // CHECKSTYLE IGNORE RedundantModifier FOR NEXT 1 LINES
         public Working() {
             super(CONTEXT);
         }

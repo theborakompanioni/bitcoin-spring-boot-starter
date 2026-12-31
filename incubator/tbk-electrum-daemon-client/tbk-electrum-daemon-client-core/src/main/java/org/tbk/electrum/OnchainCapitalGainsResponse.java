@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 /**
+ * Example response.
  * {
  * "begin": {
  * "BTC_balance": "0.",

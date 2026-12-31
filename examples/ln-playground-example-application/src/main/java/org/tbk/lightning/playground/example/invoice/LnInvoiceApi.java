@@ -5,8 +5,6 @@ import fr.acinq.bitcoin.ByteVector32;
 import fr.acinq.lightning.CltvExpiryDelta;
 import fr.acinq.lightning.MilliSatoshi;
 import fr.acinq.lightning.payment.Bolt11Invoice;
-import fr.acinq.lightning.payment.Bolt12Invoice;
-import fr.acinq.lightning.payment.PaymentRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;

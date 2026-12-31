@@ -163,6 +163,7 @@ public class PaymentRequestServiceImpl implements PaymentRequestService {
                 case UNCHANGED -> {
                     return current;
                 }
+                default -> throw new IllegalStateException("Unexpected outcome: " + outcome);
             }
 
             return paymentRequests.save(current);

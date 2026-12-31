@@ -75,6 +75,19 @@ final class JsonRpcClient implements AutoCloseable {
         return call(method, params, jsonMapper.constructType(resultType));
     }
 
+    @Nullable
+    private <T> T call(String method, Map<String, ?> params, JavaType resultType) {
+        long start = System.nanoTime();
+        try {
+            JsonNode result = send(method, params);
+            return result == null || result.isNull() ? null : jsonMapper.treeToValue(result, resultType);
+        } catch (JacksonException e) {
+            throw new ElectrumException("Invalid response for '%s'".formatted(method), e);
+        } finally {
+            log.debug("electrum rpc '{}' took {}ms", method, Duration.ofNanos(System.nanoTime() - start).toMillis());
+        }
+    }
+
     <T> T callNonNull(String method, Map<String, ?> params, Class<T> resultType) {
         return requireResult(method, call(method, params, resultType));
     }
@@ -122,19 +135,6 @@ final class JsonRpcClient implements AutoCloseable {
             }
         }
         return true;
-    }
-
-    @Nullable
-    private <T> T call(String method, Map<String, ?> params, JavaType resultType) {
-        long start = System.nanoTime();
-        try {
-            JsonNode result = send(method, params);
-            return result == null || result.isNull() ? null : jsonMapper.treeToValue(result, resultType);
-        } catch (JacksonException e) {
-            throw new ElectrumException("Invalid response for '%s'".formatted(method), e);
-        } finally {
-            log.debug("electrum rpc '{}' took {}ms", method, Duration.ofNanos(System.nanoTime() - start).toMillis());
-        }
     }
 
     @Nullable
