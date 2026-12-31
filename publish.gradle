@@ -59,3 +59,11 @@ publishing {
         }
     }
 }
+
+// test fixtures are only used within this project
+pluginManager.withPlugin('java-test-fixtures') {
+    ['testFixturesApiElements', 'testFixturesRuntimeElements'].each { variant ->
+        components.java.withVariantsFromConfiguration(configurations[variant]) { skip() }
+    }
+}
+
