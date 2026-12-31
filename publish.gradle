@@ -75,3 +75,10 @@ tasks.withType(Jar).configureEach {
     }
 }
 
+// remove staged artifacts of previous builds, otherwise they would be deployed again
+tasks.withType(PublishToMavenRepository).configureEach {
+    if (name.endsWith('ToStagingDeployRepository')) {
+        dependsOn ':cleanStagingDeploy'
+    }
+}
+
