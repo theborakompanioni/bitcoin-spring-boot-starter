@@ -129,13 +129,22 @@ deploy-snapshot-github version branch='': (_require-snapshot-version version)
     set -euo pipefail
     branch="{{branch}}"
     branch="${branch:-$(git rev-parse --abbrev-ref HEAD)}"
+    if [ "$branch" = "HEAD" ]; then
+        echo "error: detached HEAD - pass the branch explicitly, e.g. 'just deploy-snapshot-github {{version}} devel'" >&2
+        exit 1
+    fi
     echo "Deploying '{{version}}' from branch '$branch' (as pushed to github) - approve the deployment in the workflow run."
     gh workflow run deploy.yml --ref "$branch" -f version="{{version}}"
 
-# verify a deployment without uploading anything, e.g. `just deploy-dry-run 0.17.0`
+# verify a deployment without uploading anything, e.g. `just deploy-dry-run 0.17.0 -Psigning.password="$SIGNING_PASSWORD"`
+# (artifacts are only signed if signing is configured, see publish.gradle)
 [group("release")]
-deploy-dry-run version:
-    @./gradlew --no-parallel -Prelease.version={{version}} clean assemble -PjavadocEnabled publishNebulaPublicationToStagingDeployRepository jreleaserDeploy --dryrun
+[positional-arguments]
+deploy-dry-run version *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    shift # the remaining arguments are passed to gradle as given (quoting preserved)
+    ./gradlew --no-parallel -Prelease.version="{{version}}" -PjavadocEnabled "$@" clean assemble sign publishNebulaPublicationToStagingDeployRepository jreleaserDeploy --dryrun
 
 # install all modules into the local maven repository (~/.m2), e.g. `just install 0.17.0-SNAPSHOT`
 [group("release")]

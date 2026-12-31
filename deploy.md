@@ -67,7 +67,7 @@ No GitHub token is required: JReleaser neither creates tags nor GitHub releases.
 
 Shortcuts:
 - `just deploy-snapshot 0.17.0-SNAPSHOT`: deploy a snapshot
-- `just deploy-dry-run <version>`: verify a deployment without uploading anything
+- `just deploy-dry-run <version> [gradle args]`: verify a deployment without uploading anything
 - `just install 0.17.0-SNAPSHOT`: install all modules into the local maven repository (`~/.m2`)
 
 
