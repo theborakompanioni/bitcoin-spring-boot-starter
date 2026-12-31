@@ -67,3 +67,11 @@ pluginManager.withPlugin('java-test-fixtures') {
     }
 }
 
+// the license requires that both files are passed on
+tasks.withType(Jar).configureEach {
+    metaInf {
+        from rootProject.file('LICENSE')
+        from rootProject.file('NOTICE')
+    }
+}
+
