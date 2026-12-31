@@ -114,7 +114,9 @@ jobs:
         if: failure()
         with:
           name: reports-test
-          path: ./**/build/reports/tests/
+          path: |
+            ./**/build/reports/tests/
+            ./**/build/test-results/
           retention-days: 7
           if-no-files-found: ignore
 
@@ -156,6 +158,8 @@ jobs:
         if: failure()
         with:
           name: reports-container-test
-          path: ./**/build/reports/tests/
+          path: |
+            ./**/build/reports/tests/
+            ./**/build/test-results/
           retention-days: 7
           if-no-files-found: ignore
