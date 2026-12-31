@@ -82,3 +82,30 @@ tasks.withType(PublishToMavenRepository).configureEach {
     }
 }
 
+// a published module must not depend on an unpublished one: users could not resolve it
+def publishedProjectDependencies = {
+    ['api', 'implementation', 'compileOnlyApi', 'runtimeOnly'].collectMany { name ->
+        configurations.findByName(name)?.dependencies?.withType(ProjectDependency)?.collect { it.path } ?: []
+    }.unique()
+}
+afterEvaluate {
+    // with configure on demand, plugins of other projects are only known after their evaluation
+    publishedProjectDependencies().each { evaluationDependsOn(it) }
+}
+def checkPublishedDependencies = tasks.register('checkPublishedDependencies') {
+    group = 'verification'
+    description = 'Fails if this published module depends on modules that are not published.'
+    def modulePath = project.path
+    def unpublished = provider {
+        publishedProjectDependencies().findAll { !rootProject.project(it).tasks.names.contains('checkPublishedDependencies') }
+    }
+    inputs.property('unpublishedDependencies', unpublished)
+    doLast {
+        if (unpublished.get()) {
+            throw new GradleException("${modulePath} is published, but depends on unpublished modules: ${unpublished.get().join(', ')}")
+        }
+    }
+}
+tasks.named('check').configure {
+    dependsOn checkPublishedDependencies
+}
