@@ -37,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - regtest: `BitcoindRegtestTestHelper.createLegacyDefaultWalletIfNecessary` is removed - use `createDescriptorWallet`
 - upgrade: update spring-boot from v3.4.4 to v4.2.1
 - upgrade: update springdoc-openapi from v2.3.0 to v3.3.1
-- upgrade: update xchange from v5.1.0 to v6.0.0
+- upgrade: update xchange from v5.1.0 to v6.1.0
 - upgrade: update protobuf from v3.25.9 to v4 (version managed by spring-boot)
 - upgrade: update cln-grpc-client from v24.11.1 to v25.2.0
 - lnurl: k1 values expire 5 minutes after their creation (instead of 5 minutes after their last access)
@@ -65,12 +65,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - upgrade: update testcontainers from v1.20.4 to v2.0.5
 - upgrade: update lombok from v1.18.30 to v1.18.48
 - upgrade: update sqlite from v3.48.0.0 to v3.55.0.0
-- upgrade: update zxing v3.5.3 to v3.5.4
+- upgrade: update zxing v3.5.3 to v3.6.0
 - upgrade: update hibernate-community-dialects from v6.6.11.Final to v7.4.15.Final (version managed by spring-boot)
 - upgrade: update guava from v33.0.0-jre to v33.8.0-jre
 - upgrade: update secp256k1-kmp from v0.17.1 to v0.26.0
-- upgrade: update bitcoin-kmp from v0.22.1 to v0.34.1
-- upgrade: update lightning-kmp from v1.9.0 to v1.14.0
+- upgrade: update bitcoin-kmp from v0.22.1 to v0.34.2
+- upgrade: update lightning-kmp from v1.9.0 to v1.14.3
 - upgrade: update spring-tor from v0.9.0 to v0.12.0
 
 ### Added

@@ -1,7 +1,7 @@
 [versions]
 jsr354 = "1.1"
 moneta = "1.4.5"
-xchange = "6.0.0"
+xchange = "6.1.0"
 bitcoinj = "0.17.1"
 lightningj = "0.17.4-Beta"
 clnGrpcClient = "25.2.0"
@@ -15,10 +15,10 @@ httpComponentsClient = "4.5.14"
 apacheCommons = "3.22.0"
 jmoleculesBom = "2026.0.0"
 bytebuddyPlugin = "1.18.17"  # keep in sync with ${jmoleculesBom}
-zxing = "3.5.4"
+zxing = "3.6.0"
 acinqSecp256k1Kmp = "0.26.0"
-acinqBitcoinKmp = "0.34.1" # keep in sync with ${acinqSecp256k1Kmp}
-acinqLightningKmp = "1.14.0" # keep in sync with ${acinqBitcoinKmp}
+acinqBitcoinKmp = "0.34.2" # keep in sync with ${acinqSecp256k1Kmp}
+acinqLightningKmp = "1.14.3" # keep in sync with ${acinqBitcoinKmp}
 sqlite = "3.55.0.0"
 lombok = "1.18.48"
 spotbugs = "4.10.5"
@@ -130,7 +130,7 @@ spring-shell-bom = { module = "org.springframework.shell:spring-shell-dependenci
 
 [plugins]
 nebula-release = { id = "nebula.release", version = "21.2.0" }
-nebula-lint = { id = "nebula.lint", version = "21.4.2" }
+nebula-lint = { id = "nebula.lint", version = "21.4.3" }
 nebula-project = { id = "com.netflix.nebula.project", version = "13.1.2" }
 nebula-facet = { id = "com.netflix.nebula.facet", version = "13.1.2" }
 spotbugs = { id = "com.github.spotbugs", version = "6.5.15" }
