@@ -5,8 +5,7 @@ apply plugin: 'com.netflix.nebula.publish-verification'
 // Signing with an ascii-armored key from properties 'signingKey' and 'signingPassword' (e.g. in CI via env
 // variables ORG_GRADLE_PROJECT_signingKey and ORG_GRADLE_PROJECT_signingPassword) or else with a local keyring
 // configured by 'signing.keyId', 'signing.secretKeyRingFile' and 'signing.password'.
-// If 'signingKey' holds a signing subkey (exported with `gpg --export-secret-subkeys`), its id must be passed
-// as 'signingKeyId' (e.g. ORG_GRADLE_PROJECT_signingKeyId), otherwise gradle cannot find the secret key.
+// The key must be a primary key: Maven Central does not support signatures of subkeys (see deploy.md).
 // Blank values count as absent: GitHub passes unset secrets as empty strings.
 def nonBlankProperty = { String name -> (findProperty(name) as String)?.trim() ?: null }
 def inMemorySigningKey = nonBlankProperty('signingKey')
@@ -15,8 +14,7 @@ def signingEnabled = inMemorySigningKey != null || hasProperty('signing.password
 signing {
     // https://docs.gradle.org/current/userguide/signing_plugin.html#sec:signatory_credentials
     if (inMemorySigningKey != null) {
-        // a null key id selects the (primary) key itself
-        useInMemoryPgpKeys(nonBlankProperty('signingKeyId'), inMemorySigningKey, nonBlankProperty('signingPassword') ?: '')
+        useInMemoryPgpKeys(inMemorySigningKey, nonBlankProperty('signingPassword') ?: '')
     }
     sign publishing.publications.nebula
 }
