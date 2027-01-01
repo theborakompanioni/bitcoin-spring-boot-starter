@@ -24,7 +24,7 @@ import java.util.Optional;
 )
 public class LndContainerProperties extends AbstractContainerProperties implements Validator {
 
-    private static final String DEFAULT_DOCKER_IMAGE_NAME = "lightninglabs/lnd:v0.21.8-beta@sha256:f17b2944b1b76396cccbe58feac469b6cefb5f407557ac77f0880f136fb935f9";
+    private static final String DEFAULT_DOCKER_IMAGE_NAME = "lightninglabs/lnd:v0.22.0-beta@sha256:eb31adb18f542bf595e0b6bb8b21c7542efe97ea1b23aea8dc29f16bb8743628";
     private static final DockerImageName defaultDockerImageName = DockerImageName.parse(DEFAULT_DOCKER_IMAGE_NAME);
 
     private static final int DEFAULT_REST_PORT = 8080;

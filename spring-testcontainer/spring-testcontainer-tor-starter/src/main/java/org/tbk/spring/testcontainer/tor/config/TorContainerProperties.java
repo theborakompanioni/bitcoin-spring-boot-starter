@@ -24,7 +24,7 @@ import java.util.Map;
 public class TorContainerProperties extends AbstractContainerProperties implements Validator {
 
     // currently only the image from "btcpayserver" is supported
-    private static final String DEFAULT_DOCKER_IMAGE_NAME = "btcpayserver/tor:0.4.9.18@sha256:d087983bade053ab3d98b7451e0851c17d5b7c568168691728200330ddb9bb6c";
+    private static final String DEFAULT_DOCKER_IMAGE_NAME = "btcpayserver/tor:0.4.9.18-1@sha256:586b9f83c03a7aff13d6be894bae8f6fbea4967a9c4322374886125db18560ec";
     private static final DockerImageName defaultDockerImageName = DockerImageName.parse(DEFAULT_DOCKER_IMAGE_NAME);
 
     private static final Map<String, String> defaultEnvironment = ImmutableMap.<String, String>builder()

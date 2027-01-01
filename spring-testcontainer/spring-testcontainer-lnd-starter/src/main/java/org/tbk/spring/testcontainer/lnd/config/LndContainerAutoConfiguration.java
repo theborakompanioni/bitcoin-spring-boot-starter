@@ -89,7 +89,7 @@ public class LndContainerAutoConfiguration {
 
         WaitStrategy waitAllStrategy = new WaitAllStrategy(WaitAllStrategy.Mode.WITH_OUTER_TIMEOUT)
                 .withStrategy(portWaitStrategy)
-                .withStrategy(Wait.forLogMessage(".*Opened wallet.*", 1));
+                .withStrategy(Wait.forLogMessage(".*LightningWallet opened.*", 1));
 
         return properties.getStartupTimeout()
                 .map(waitAllStrategy::withStartupTimeout)
