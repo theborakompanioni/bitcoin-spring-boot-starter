@@ -117,6 +117,38 @@ spotbugs:
 lint:
     @./gradlew autoLintGradle --no-parallel
 
+# prepare a release: update the changelog, commit and tag - nothing is pushed (see deploy.md), e.g. `just release 0.17.0`
+[group("release")]
+release version:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    fail() { echo "error: $*" >&2; exit 1; }
+    version="{{version}}"
+    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "not a release version: '$version' (expected e.g. '0.17.0')"
+    [ "$(git rev-parse --abbrev-ref HEAD)" = "devel" ] || fail "releases are created from branch 'devel'"
+    [ -z "$(git status --porcelain)" ] || fail "the working tree is not clean"
+    git fetch --quiet --tags origin devel
+    [ "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)" ] || fail "'devel' differs from 'origin/devel'"
+    ! git rev-parse --quiet --verify "refs/tags/$version" > /dev/null || fail "tag '$version' already exists"
+    previous="$(sed -nE 's|^\[Unreleased\]: .*/compare/(.+)\.\.\.HEAD$|\1|p' changelog.md)"
+    [ -n "$previous" ] || fail "changelog.md has no compare link for [Unreleased]"
+    [ "$previous" != "$version" ] && [ "$(printf '%s\n' "$previous" "$version" | sort -V | tail -n 1)" = "$version" ] \
+        || fail "'$version' is not newer than '$previous'"
+    awk '/^## \[Unreleased\]/ { u = 1; next } /^## \[/ { u = 0 } u && /^- / { found = 1 } END { exit !found }' changelog.md \
+        || fail "changelog.md has no entries under [Unreleased]"
+    sed -i -E \
+        -e "s|^## \[Unreleased\]$|&\n\n## [$version] - $(date +%F)|" \
+        -e "s|^\[Unreleased\]: (.*/compare/).+\.\.\.HEAD$|[Unreleased]: \1$version...HEAD\n[$version]: \1$previous...$version|" \
+        changelog.md
+    git commit --quiet -m "chore(release): v$version" -- changelog.md \
+        || fail "commit failed - undo with 'git restore --staged --worktree changelog.md'"
+    git tag -s -m "v$version" "$version" \
+        || fail "the release is committed, but not tagged - retry with 'git tag -s -m v$version $version'"
+    git --no-pager show --format='%h %s' HEAD
+    echo
+    echo "Review the commit, then start the deployment with: git push --atomic origin devel $version"
+    echo "Undo with: git tag -d $version && git reset --hard HEAD~1"
+
 # deploy a snapshot to maven central from this machine (see deploy.md), e.g. `just deploy-snapshot 0.17.0-SNAPSHOT`
 [group("release")]
 deploy-snapshot version: (_require-snapshot-version version)

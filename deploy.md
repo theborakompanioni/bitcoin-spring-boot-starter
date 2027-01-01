@@ -14,7 +14,9 @@ Release tags have no "v" prefix (e.g. `0.17.0`), hence the version must be passe
 Workflow [deploy.yml](.github/workflows/deploy.yml) runs the complete build (incl. all tests) and then deploys.
 The deploy job waits for approval in the environment `maven-central`.
 
-- **Release**: push a release tag, e.g. `git tag 0.17.0 && git push origin 0.17.0`.
+- **Release**: run `just release 0.17.0` on an up-to-date `devel`. It moves the `[Unreleased]` entries of the changelog
+  under the new version, commits and creates a signed tag, but does not push. Review the commit, then push both to start
+  the deployment: `git push --atomic origin devel 0.17.0`.
   After the deployment has been validated, publish it on https://central.sonatype.com/publishing.
 - **Snapshot**: run the workflow manually ("Actions" → "Deploy" → "Run workflow") on the branch to deploy
   and enter a snapshot version, e.g. `0.17.0-SNAPSHOT`, or run `just deploy-snapshot-github 0.17.0-SNAPSHOT [branch]`
@@ -37,6 +39,8 @@ The deploy job waits for approval in the environment `maven-central`.
    - `MAVEN_CENTRAL_TOKEN`: password of the Portal user token
    - `SIGNING_KEY`: the ascii-armored private signing key (`gpg --armor --export-secret-keys <FINGERPRINT>`)
    - `SIGNING_PASSWORD`: the passphrase of the signing key
+
+   Create the environment before pushing a release tag: GitHub creates a missing one without any protection rules.
 
 
 ## Locally
